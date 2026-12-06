@@ -1,0 +1,14 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["apps/web/src"],
+  "locale": "en-IN",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": ["Form", "Scrollbar", "Toast", "CRUD", "Date"],
+  "ownership": { "Date": "native" },
+  "requiredCommands": ["unit", "e2e"],
+  "commands": { "unit": "pnpm check", "e2e": "pnpm test:e2e" },
+  "evidence": {
+    "crudFullFlow": "tests/e2e/profile.spec.ts",
+    "failurePaths": "tests/e2e/profile.spec.ts"
+  }
+}

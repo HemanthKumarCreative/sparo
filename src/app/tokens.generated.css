@@ -1,0 +1,21 @@
+/* Generated from DESIGN.md by ui:tokens; do not edit. */
+:root {
+  --color-primary: #0f3d4c;
+  --color-primary-hover: #0a2c37;
+  --color-ink: #1c1917;
+  --color-muted: #57534e;
+  --color-background: #f6f3ee;
+  --color-surface: #ffffff;
+  --color-border: #e7e5e4;
+  --color-accent: #e6f1f4;
+  --color-danger: #9f1239;
+  --color-success: #0f6e56;
+  --color-focus: #1d4ed8;
+  --font-display: Manrope, Segoe UI, system-ui, sans-serif;
+  --font-body: Manrope, Segoe UI, system-ui, sans-serif;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.25rem;
+  --spacing-field-gap: 1.5rem;
+  --spacing-page-max: 90rem;
+  --spacing-control-height: 3rem;
+}
