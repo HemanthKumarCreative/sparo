@@ -8,6 +8,7 @@ import { ProfileForm } from "./profile-form";
 import { TripPlanner } from "./trip-planner";
 import { MyRides } from "./my-rides";
 import { SignIn } from "./sign-in";
+import { PwaInstallHint } from "./pwa-install-hint";
 import { Icon } from "./workspace-ui";
 import { BrandMark } from "./brand";
 
@@ -263,8 +264,11 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         </section>
       </main>
       <footer className="mx-auto max-w-[var(--spacing-page-max)] border-t border-[var(--color-border)] px-8 py-5 text-xs text-[var(--color-muted)] max-md:px-5">
-        CoStride <span aria-hidden="true">·</span> Shared journeys, clearly
-        coordinated.
+        <p>
+          CoStride <span aria-hidden="true">·</span> Shared journeys, clearly
+          coordinated.
+        </p>
+        {signedIn ? <PwaInstallHint /> : null}
       </footer>
     </>
   );

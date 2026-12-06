@@ -42,7 +42,19 @@ Production builds register `public/sw.js` for a minimal installable shell (no AP
 
 ## Contracts
 
-Domain types and Zod schemas are vendored under `src/contracts` and imported as `@costride/shared` via `tsconfig` paths. `CONTRACT_VERSION` in `src/contracts/index.ts` tracks the bundle version.
+Domain types and Zod schemas are vendored under `src/contracts` and imported as `@costride/shared` via `tsconfig` paths. `CONTRACT_VERSION` in `src/contracts/index.ts` tracks the bundle version. Keep in sync with `costride-api` — see `CONTRACTS.md`.
+
+## E2E auth fixture
+
+Playwright helpers: `tests/e2e/fixtures/otp-auth.ts` mocks OTP request/verify and `/api/me` so UI tests do not need SMS.
+
+## Git remotes
+
+Local git history only until you create a remote:
+
+```bash
+gh repo create costride-web --private --source=. --remote=origin --push
+```
 
 ## Map worker
 
