@@ -40,6 +40,7 @@ export function tripFromDraft(data: TripDraftData): TripRequestData {
     seatsNeeded: settings.seatsNeeded,
     luggageUnits: Number(settings.luggageUnits),
     womenOnly: settings.womenOnly,
+    menOnly: !!settings.menOnly,
     verifiedOnly: settings.verifiedOnly,
   };
 }

@@ -38,6 +38,16 @@ export function ScheduleManage({
   >([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [seatsNeeded, setSeatsNeeded] = useState<1 | 2 | 3>(
+    listing.trip.seatsNeeded,
+  );
+  const [luggageUnits, setLuggageUnits] = useState(listing.trip.luggageUnits);
+  const [womenOnly, setWomenOnly] = useState(listing.trip.womenOnly);
+  const [verifiedOnly, setVerifiedOnly] = useState(listing.trip.verifiedOnly);
+  const [flightNumber, setFlightNumber] = useState(
+    listing.flight_number ?? "",
+  );
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [review, setReview] = useState<Awaited<
     ReturnType<typeof api.viewActivation>
@@ -82,6 +92,50 @@ export function ScheduleManage({
       write.current?.abort();
     };
   }, [refresh]);
+
+  const saveEdit = async () => {
+    if (state !== "ready" || write.current || status !== "OPEN") return;
+    const controller = new AbortController();
+    write.current = controller;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await api.updateSchedule(
+        listing.id,
+        {
+          action: "EDIT",
+          expectedVersion: version,
+          details: {
+            trip: {
+              ...listing.trip,
+              seatsNeeded,
+              luggageUnits,
+              womenOnly,
+              verifiedOnly,
+            },
+            flightNumber: flightNumber.trim() || null,
+          },
+        },
+        crypto.randomUUID(),
+        controller.signal,
+      );
+      if (controller.signal.aborted || !mounted.current) return;
+      setVersion(result.version);
+      setStatus(result.status);
+      setEditing(false);
+      onChanged();
+      setMessage("Schedule details updated.");
+    } catch (error) {
+      if (controller.signal.aborted || !mounted.current) return;
+      fail(error);
+      setMessage(errorText(error));
+      if (error instanceof ApiError && error.code === "SCHEDULE_VERSION_CONFLICT")
+        onChanged();
+    } finally {
+      if (write.current === controller) write.current = null;
+      if (mounted.current) setBusy(false);
+    }
+  };
 
   const runCommand = async (
     action: "RECONFIRM" | "ACTIVATE",
@@ -209,13 +263,99 @@ export function ScheduleManage({
       {listing.flight_number && (
         <p>Flight note: {listing.flight_number}. Delays are not tracked automatically.</p>
       )}
-      {message && <Status error>{message}</Status>}
+      {message && (
+        <Status error={!message.startsWith("Schedule details")}>
+          {message}
+        </Status>
+      )}
+      {status === "OPEN" && editing && (
+        <div className="trip-details-fields" aria-label="Edit schedule">
+          <label className="field">
+            Seats needed
+            <select
+              value={seatsNeeded}
+              onChange={(event) =>
+                setSeatsNeeded(Number(event.target.value) as 1 | 2 | 3)
+              }
+            >
+              <option value={1}>1</option>
+              <option value={2}>2</option>
+              <option value={3}>3</option>
+            </select>
+          </label>
+          <label className="field">
+            Luggage units
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={luggageUnits}
+              onChange={(event) =>
+                setLuggageUnits(Number(event.target.value) || 0)
+              }
+            />
+          </label>
+          <label className="field">
+            Flight note (optional)
+            <input
+              value={flightNumber}
+              maxLength={16}
+              onChange={(event) => setFlightNumber(event.target.value)}
+            />
+          </label>
+          <label className="radio-option">
+            <input
+              type="checkbox"
+              checked={womenOnly}
+              onChange={(event) => setWomenOnly(event.target.checked)}
+            />
+            <span>Women-only preference</span>
+          </label>
+          <label className="radio-option">
+            <input
+              type="checkbox"
+              checked={verifiedOnly}
+              onChange={(event) => setVerifiedOnly(event.target.checked)}
+            />
+            <span>Verified-contact preference</span>
+          </label>
+          <div className="action-row">
+            <Button
+              type="button"
+              busy={busy}
+              disabled={state !== "ready"}
+              onClick={() => void saveEdit()}
+            >
+              Save schedule edits
+            </Button>
+            <Button
+              type="button"
+              emphasis="outline"
+              disabled={busy}
+              onClick={() => setEditing(false)}
+            >
+              Cancel edit
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="action-row">
+        {status === "OPEN" && !editing && (
+          <Button
+            type="button"
+            emphasis="outline"
+            busy={busy}
+            disabled={state !== "ready"}
+            onClick={() => setEditing(true)}
+          >
+            Edit schedule
+          </Button>
+        )}
         {status === "OPEN" && (
           <Button
             type="button"
             busy={busy}
-            disabled={state !== "ready"}
+            disabled={state !== "ready" || editing}
             onClick={() => void runCommand("RECONFIRM")}
           >
             Reconfirm readiness

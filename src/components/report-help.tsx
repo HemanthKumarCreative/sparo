@@ -31,9 +31,9 @@ export function ReportHelp({
   const [preserve, setPreserve] = useState(true)
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
-  const coRiders = pool.riders.filter((r) => r.tgId !== session.profile?.id)
+  const coRiders = pool.riders.filter((r) => r.riderId !== session.profile?.id)
 
-  const submit = async () => {
+  const submit = async (alsoBlock: boolean) => {
     if (busy || state !== "ready" || !subjectId) return
     setBusy(true)
     setMessage("")
@@ -48,9 +48,20 @@ export function ReportHelp({
         },
         crypto.randomUUID(),
       )
-      setMessage(
-        "Report received for operator review. This does not connect you to emergency services.",
-      )
+      let text =
+        "Report received for operator review. This does not connect you to emergency services."
+      if (alsoBlock) {
+        try {
+          const blocked = await api.block(subjectId, crypto.randomUUID())
+          text += blocked.currentPoolRequiresReview
+            ? " Rider blocked. Review your shared ride if it is still active."
+            : " Rider blocked from future matches."
+        } catch {
+          text +=
+            " Block could not be applied; try again from Profile → Blocked riders."
+        }
+      }
+      setMessage(text)
       setNote("")
     } catch (error) {
       setMessage(errorText(error))
@@ -97,7 +108,7 @@ export function ReportHelp({
             >
               <option value="">Select a co-rider</option>
               {coRiders.map((rider, index) => (
-                <option key={rider.tgId} value={rider.tgId}>
+                <option key={rider.riderId} value={rider.riderId}>
                   Co-rider {index + 1}
                 </option>
               ))}
@@ -150,16 +161,27 @@ export function ReportHelp({
             />
             <span>Include a snapshot of recent trip chat as evidence</span>
           </label>
-          <Button
-            type="button"
-            intent="danger"
-            emphasis="outline"
-            busy={busy}
-            disabled={!active || !subjectId || state !== "ready"}
-            onClick={() => void submit()}
-          >
-            Submit report
-          </Button>
+          <div className="action-row">
+            <Button
+              type="button"
+              intent="danger"
+              emphasis="outline"
+              busy={busy}
+              disabled={!active || !subjectId || state !== "ready"}
+              onClick={() => void submit(false)}
+            >
+              Submit report
+            </Button>
+            <Button
+              type="button"
+              intent="danger"
+              busy={busy}
+              disabled={!active || !subjectId || state !== "ready"}
+              onClick={() => void submit(true)}
+            >
+              Report and block
+            </Button>
+          </div>
         </>
       )}
       {message && (

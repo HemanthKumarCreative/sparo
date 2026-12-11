@@ -10,7 +10,7 @@ export function Alert({
     <div
       className={cn(
         "text-sm leading-relaxed",
-        error ? "text-[var(--color-danger)]" : "text-[var(--color-muted)]",
+        error ? "text-danger" : "text-muted",
         className,
       )}
       {...props}

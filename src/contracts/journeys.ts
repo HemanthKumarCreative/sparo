@@ -17,9 +17,10 @@ export const tripSettingsSchema = z
     timeZone: timeZoneSchema.optional(),
     departureStartOccurrence: z.enum(["earlier", "later"]).optional(),
     departureEndOccurrence: z.enum(["earlier", "later"]).optional(),
-    seatsNeeded: z.union([z.literal(1), z.literal(2)]),
+    seatsNeeded: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     luggageUnits: z.string().regex(/^\d{0,2}$/),
     womenOnly: z.boolean(),
+    menOnly: z.boolean().optional(),
     verifiedOnly: z.boolean(),
   })
   .strict();
@@ -30,8 +31,9 @@ export function emptyTripSettings(timeZone?: string): TripSettings {
     departureEnd: "",
     ...(timeZone ? { timeZone: timeZoneSchema.parse(timeZone) } : {}),
     seatsNeeded: 1,
-    luggageUnits: "0",
+    luggageUnits: "1",
     womenOnly: false,
+    menOnly: false,
     verifiedOnly: false,
   };
 }

@@ -35,6 +35,10 @@ export function LiveRoom({
   const [historyBusy, setHistoryBusy] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [familyLink, setFamilyLink] = useState("");
+  const [familyLinkId, setFamilyLinkId] = useState("");
+  const [familyScope, setFamilyScope] = useState<"PROGRESS" | "STATUS_ONLY">(
+    "PROGRESS",
+  );
   const [familyBusy, setFamilyBusy] = useState(false);
   const mounted = useRef(true);
   const sequence = useRef(0);
@@ -100,7 +104,7 @@ export function LiveRoom({
           peer.riderId,
           peer.riderId === session.profile?.id
             ? "You"
-            : `Co-rider ${pool.riders.findIndex((rider) => rider.tgId === peer.riderId) + 1}`,
+            : `Co-rider ${pool.riders.findIndex((rider) => rider.riderId === peer.riderId) + 1}`,
         ]),
       ),
     [realtime.peers, session.profile?.id, pool.riders],
@@ -242,7 +246,7 @@ export function LiveRoom({
                 <strong>
                   {peer.riderId === session.profile?.id
                     ? "You"
-                    : `Co-rider ${pool.riders.findIndex((r) => r.tgId === peer.riderId) + 1}`}
+                    : `Co-rider ${pool.riders.findIndex((r) => r.riderId === peer.riderId) + 1}`}
                 </strong>
                 <p className="coordinates">
                   {peer.point.lat.toFixed(6)}, {peer.point.lng.toFixed(6)}
@@ -267,41 +271,93 @@ export function LiveRoom({
               <h4>Family trip link</h4>
               <p className="field-help">
                 Short-lived read-only link. No chat, payments or other
-                riders&apos; exact pins.
+                riders&apos; exact pins. Progress includes approximate areas;
+                status-only shares trip phase without areas.
               </p>
               {familyLink ? (
-                <p>
-                  Share:{" "}
-                  <code>
-                    {typeof window !== "undefined"
-                      ? `${window.location.origin}/share/${familyLink}`
-                      : `/share/${familyLink}`}
-                  </code>
-                </p>
+                <div className="trip-details-fields">
+                  <p>
+                    Share:{" "}
+                    <code>
+                      {typeof window !== "undefined"
+                        ? `${window.location.origin}/share/${familyLink}`
+                        : `/share/${familyLink}`}
+                    </code>
+                  </p>
+                  <Button
+                    type="button"
+                    intent="danger"
+                    emphasis="outline"
+                    busy={familyBusy}
+                    disabled={state !== "ready" || !familyLinkId}
+                    onClick={async () => {
+                      if (!familyLinkId) return;
+                      setFamilyBusy(true);
+                      try {
+                        await api.revokeFamilyLink(
+                          familyLinkId,
+                          crypto.randomUUID(),
+                        );
+                        if (mounted.current) {
+                          setFamilyLink("");
+                          setFamilyLinkId("");
+                          setMessage("Family link revoked.");
+                        }
+                      } catch (error) {
+                        if (mounted.current) setMessage(errorText(error));
+                      } finally {
+                        if (mounted.current) setFamilyBusy(false);
+                      }
+                    }}
+                  >
+                    Revoke link
+                  </Button>
+                </div>
               ) : (
-                <Button
-                  type="button"
-                  emphasis="outline"
-                  busy={familyBusy}
-                  disabled={state !== "ready"}
-                  onClick={async () => {
-                    setFamilyBusy(true);
-                    try {
-                      const link = await api.createFamilyLink(
-                        pool.id,
-                        { scope: "PROGRESS" },
-                        crypto.randomUUID(),
-                      );
-                      if (mounted.current) setFamilyLink(link.token);
-                    } catch (error) {
-                      if (mounted.current) setMessage(errorText(error));
-                    } finally {
-                      if (mounted.current) setFamilyBusy(false);
-                    }
-                  }}
-                >
-                  Create family link
-                </Button>
+                <div className="trip-details-fields">
+                  <label className="field">
+                    Link detail
+                    <select
+                      value={familyScope}
+                      onChange={(event) =>
+                        setFamilyScope(
+                          event.target.value as "PROGRESS" | "STATUS_ONLY",
+                        )
+                      }
+                      aria-label="Family link scope"
+                      disabled={familyBusy}
+                    >
+                      <option value="PROGRESS">Progress with areas</option>
+                      <option value="STATUS_ONLY">Status only</option>
+                    </select>
+                  </label>
+                  <Button
+                    type="button"
+                    emphasis="outline"
+                    busy={familyBusy}
+                    disabled={state !== "ready"}
+                    onClick={async () => {
+                      setFamilyBusy(true);
+                      try {
+                        const link = await api.createFamilyLink(
+                          pool.id,
+                          { scope: familyScope },
+                          crypto.randomUUID(),
+                        );
+                        if (mounted.current) {
+                          setFamilyLink(link.token);
+                          setFamilyLinkId(link.linkId);
+                        }
+                      } catch (error) {
+                        if (mounted.current) setMessage(errorText(error));
+                      } finally {
+                        if (mounted.current) setFamilyBusy(false);
+                      }
+                    }}
+                  >
+                    Create family link
+                  </Button>
+                </div>
               )}
             </div>
           )}

@@ -4,16 +4,26 @@ import {
   ArrowRight,
   Calendar,
   Car,
+  CarFront,
   Check,
+  ChevronDown,
   Globe,
+  LocateFixed,
   MapPin,
   MessageCircle,
+  Minus,
+  Plus,
   Route,
+  Search,
   Shield,
   UserRound,
   Wallet,
+  X,
   type LucideIcon,
+  type LucideProps,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ICON_SIZE, ICON_STROKE } from "../lib/icons";
 
 export type IconName =
   | "route"
@@ -26,7 +36,14 @@ export type IconName =
   | "wallet"
   | "arrow"
   | "check"
-  | "globe";
+  | "globe"
+  | "search"
+  | "close"
+  | "plus"
+  | "minus"
+  | "chevronDown"
+  | "locate"
+  | "car";
 
 const icons: Record<IconName, LucideIcon> = {
   route: Route,
@@ -40,11 +57,37 @@ const icons: Record<IconName, LucideIcon> = {
   arrow: ArrowRight,
   check: Check,
   globe: Globe,
+  search: Search,
+  close: X,
+  plus: Plus,
+  minus: Minus,
+  chevronDown: ChevronDown,
+  locate: LocateFixed,
+  car: CarFront,
 };
 
-export function Icon({ name }: { name: IconName }) {
+export type IconSize = keyof typeof ICON_SIZE;
+
+export function Icon({
+  name,
+  size = "md",
+  className,
+  ...props
+}: {
+  name: IconName;
+  size?: IconSize;
+  className?: string;
+} & Omit<LucideProps, "size" | "strokeWidth" | "ref">) {
   const Mark = icons[name];
-  return <Mark className="icon" size={22} strokeWidth={1.65} aria-hidden="true" />;
+  return (
+    <Mark
+      className={cn("icon", className)}
+      size={ICON_SIZE[size]}
+      strokeWidth={ICON_STROKE}
+      aria-hidden="true"
+      {...props}
+    />
+  );
 }
 export function EmptyState({
   icon = "route",
@@ -60,7 +103,7 @@ export function EmptyState({
   return (
     <div className="empty-state">
       <span className="empty-symbol">
-        <Icon name={icon} />
+        <Icon name={icon} size="lg" />
       </span>
       <h3>{title}</h3>
       <p>{children}</p>
@@ -89,7 +132,11 @@ export function Disclosure({
     >
       <summary>
         <span>{title}</span>
-        <span aria-hidden="true">+</span>
+        <Icon
+          name="chevronDown"
+          size="sm"
+          className="disclosure-chevron"
+        />
       </summary>
       <div className="disclosure-body">{children}</div>
     </details>

@@ -1,8 +1,10 @@
 import { familyShareViewSchema } from "@costride/shared";
+import { BrandMark, BRAND_NAME } from "../../../components/brand";
+import { handleDemoRequest } from "../../../lib/demo/handlers";
+import { isDemoMode } from "../../../lib/demo/mode";
 import { getApiOrigin } from "../../../lib/api-origin";
-import { BrandMark } from "../../../components/brand";
 
-export const metadata = { title: "Shared trip progress · CoStride" };
+export const metadata = { title: `Shared trip progress · ${BRAND_NAME}` };
 const stamp = (value: string) =>
   new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
@@ -11,6 +13,12 @@ const stamp = (value: string) =>
   }).format(new Date(value)) + " UTC";
 
 async function loadShare(token: string) {
+  if (isDemoMode()) {
+    const parsed = familyShareViewSchema.safeParse(
+      await handleDemoRequest(`share/${encodeURIComponent(token)}`),
+    );
+    return parsed.success ? parsed.data : null;
+  }
   const origin = getApiOrigin();
   const response = await fetch(
     `${origin}/api/share/${encodeURIComponent(token)}`,
@@ -36,7 +44,7 @@ export default async function FamilySharePage({
     return (
       <main className="share-view mx-auto grid max-w-xl gap-4 px-6 py-16">
         <p className="wordmark">
-          <BrandMark /> CoStride
+          <BrandMark /> {BRAND_NAME}
         </p>
         <p className="eyebrow">Shared journey</p>
         <h1>Trip share unavailable</h1>
@@ -49,7 +57,7 @@ export default async function FamilySharePage({
     return (
       <main className="share-view mx-auto grid max-w-xl gap-4 px-6 py-16">
         <p className="wordmark">
-          <BrandMark /> CoStride
+          <BrandMark /> {BRAND_NAME}
         </p>
         <p className="eyebrow">Shared journey</p>
         <h1>Trip share unavailable</h1>
@@ -65,7 +73,7 @@ export default async function FamilySharePage({
   return (
     <main className="share-view mx-auto grid max-w-xl gap-4 px-6 py-16">
       <p className="wordmark">
-        <BrandMark /> CoStride
+        <BrandMark /> {BRAND_NAME}
       </p>
       <p className="eyebrow">A little peace of mind</p>
       <h1>Shared trip progress</h1>

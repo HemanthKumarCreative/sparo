@@ -18,7 +18,7 @@ import {
   ComboBoxStateContext,
   Text,
 } from "react-aria-components"
-import { ChevronDown, MapPin, Search, X } from "lucide-react"
+import { Icon } from "./workspace-ui"
 import { PlaceCredits } from "./place-credits"
 import type { PlaceSearchResult } from "../hooks/use-place-search"
 
@@ -56,7 +56,7 @@ function PlaceSearchActions({
   }, [disabled])
   return (
     <>
-      {hasQuery && (
+      {hasQuery ? (
         <button
           type="button"
           className="place-action"
@@ -69,9 +69,9 @@ function PlaceSearchActions({
             combo?.close()
           }}
         >
-          <X size={18} strokeWidth={1.85} aria-hidden="true" />
+          <Icon name="close" size="md" />
         </button>
-      )}
+      ) : null}
       <button
         type="button"
         className="place-action place-action-toggle"
@@ -90,12 +90,8 @@ function PlaceSearchActions({
           })
         }}
       >
-        <ChevronDown
-          className="place-chevron"
-          size={18}
-          strokeWidth={1.85}
-          aria-hidden="true"
-        />
+        <span className="sr-only">Suggestions</span>
+        <Icon name="chevronDown" size="md" className="place-chevron" />
       </button>
     </>
   )
@@ -165,16 +161,21 @@ export function PlaceSearchCombobox({
         menuTrigger="input"
         onOpenChange={onOpenChange}
       >
-        <Label>Search {label}</Label>
+        <Label className="sr-only">Search {label}</Label>
         <Group className="place-input-group" ref={searchGroup}>
           <span className="place-leading" aria-hidden="true">
-            <Search size={18} strokeWidth={1.85} />
+            <Icon name="search" size="md" />
           </span>
           <Input
             ref={searchInput}
             maxLength={200}
             autoComplete="off"
-            placeholder={`Search ${label}, landmark, or area`}
+            enterKeyHint="search"
+            placeholder={
+              label === "pickup"
+                ? "Search pickup"
+                : "Where do you want to go?"
+            }
             onCompositionStart={() => {
               onCompositionStart?.()
               setComposing(true)
@@ -193,13 +194,18 @@ export function PlaceSearchCombobox({
             clear={onClear}
           />
         </Group>
-        <Text slot="description" className="field-help">
-          Type at least 2 characters. Select a suggestion, then confirm its pin.
+        <Text slot="description" className="sr-only">
+          Type at least 2 characters, then choose a suggestion.
         </Text>
         <Popover
           className="place-popover"
-          style={{ width: popupWidth }}
-          placement="bottom start"
+          style={{
+            width: popupWidth ? Math.max(popupWidth, 280) : undefined,
+          }}
+          placement="bottom"
+          offset={6}
+          containerPadding={12}
+          shouldFlip
           shouldCloseOnInteractOutside={(target) =>
             !searchGroup.current?.contains(target)
           }
@@ -209,14 +215,14 @@ export function PlaceSearchCombobox({
             aria-busy={searching}
             renderEmptyState={() => (
               <div className="place-empty">
-                <MapPin size={18} strokeWidth={1.85} aria-hidden="true" />
+                <Icon name="pin" size="md" />
                 <p>
                   {searching
-                    ? "Searching places…"
+                    ? "Searching…"
                     : searchError ||
                       (query.trim().length < 2
-                        ? "Enter at least 2 characters."
-                        : "No suggestions. Try a different name or enter coordinates.")}
+                        ? "Type at least 2 characters."
+                        : "No matches. Try another name.")}
                 </p>
               </div>
             )}
@@ -231,7 +237,7 @@ export function PlaceSearchCombobox({
                 >
                   <span className="sr-only">{item.label}</span>
                   <span className="place-option-mark" aria-hidden="true">
-                    <MapPin size={16} strokeWidth={1.85} />
+                    <Icon name="pin" size="sm" />
                   </span>
                   <span className="place-option-copy" aria-hidden="true">
                     <span className="place-option-title">{lines.primary}</span>
@@ -248,7 +254,9 @@ export function PlaceSearchCombobox({
           <PlaceCredits html={searchCredits} />
         </Popover>
       </ComboBox>
-      <PlaceCredits html={selectedCredits} />
+      <div className="max-md:hidden">
+        <PlaceCredits html={selectedCredits} />
+      </div>
     </>
   )
 }

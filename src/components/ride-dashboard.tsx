@@ -19,6 +19,7 @@ import { SettlementPanel } from "./settlement-panel";
 import { LeaveReplan } from "./leave-replan";
 import { ReportHelp } from "./report-help";
 import { FeedbackPanel } from "./feedback-panel";
+import { BlocksPanel } from "./blocks-panel";
 
 export function RideDashboard({
   pool,
@@ -97,7 +98,7 @@ export function RideDashboard({
                         {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"} ·{" "}
                         {stop.riderId === session.profile?.id
                           ? "You"
-                          : `Co-rider ${pool.riders.findIndex((r) => r.tgId === stop.riderId) + 1}`}
+                          : `Co-rider ${pool.riders.findIndex((r) => r.riderId === stop.riderId) + 1}`}
                       </strong>
                       <p>{stop.point.label}</p>
                       <p className="coordinates field-help">
@@ -215,6 +216,7 @@ export function RideDashboard({
               poolId={pool.id}
               version={pool.version}
               routeVersion={pool.route_version}
+              riders={pool.riders}
               session={session}
               active={ready}
               onChanged={onChanged}
@@ -261,6 +263,16 @@ export function RideDashboard({
             </EmptyState>
           )}
           <FeedbackPanel pool={pool} session={session} active={ready} />
+          <BlocksPanel
+            session={session}
+            active={ready}
+            candidates={pool.riders
+              .filter((rider) => rider.riderId !== session.profile?.id)
+              .map((rider, index) => ({
+                id: rider.riderId,
+                label: `Co-rider ${index + 1}`,
+              }))}
+          />
         </>
       ),
     },

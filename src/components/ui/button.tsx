@@ -1,18 +1,17 @@
-import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { Slot } from "@radix-ui/react-slot"
+import { cva, type VariantProps } from "class-variance-authority"
+import type { ComponentProps } from "react"
+import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] text-sm font-semibold transition-colors duration-[var(--motion-base,220ms)] disabled:cursor-not-allowed disabled:opacity-60",
   {
     variants: {
       emphasis: {
-        solid: "bg-[var(--color-primary)] text-[var(--color-surface)] hover:bg-[var(--color-primary-hover)]",
+        solid: "bg-primary text-on-primary hover:bg-primary-hover",
         outline:
-          "border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-primary)] hover:bg-[var(--color-background)]",
-        ghost:
-          "bg-transparent text-[var(--color-muted)] hover:bg-[var(--color-background)]",
+          "border border-border bg-surface text-primary hover:bg-background",
+        ghost: "bg-transparent text-muted hover:bg-background",
       },
       intent: {
         brand: "",
@@ -22,43 +21,47 @@ const buttonVariants = cva(
     },
     compoundVariants: [
       {
+        emphasis: "outline",
+        intent: "neutral",
+        class:
+          "border-border bg-surface text-ink hover:bg-background",
+      },
+      {
         emphasis: "solid",
         intent: "danger",
-        class:
-          "bg-[var(--color-danger)] text-[var(--color-surface)] hover:bg-[var(--color-ink)]",
+        class: "bg-danger text-on-primary hover:bg-ink",
       },
       {
         emphasis: "outline",
         intent: "danger",
         class:
-          "border-[var(--color-danger)] bg-transparent text-[var(--color-danger)] hover:bg-[var(--error-surface)]",
+          "border-danger bg-transparent text-danger hover:bg-[var(--error-surface)]",
       },
       {
         emphasis: "ghost",
         intent: "danger",
-        class:
-          "bg-transparent text-[var(--color-danger)] hover:bg-[var(--error-surface)]",
+        class: "bg-transparent text-danger hover:bg-[var(--error-surface)]",
       },
     ],
     defaultVariants: { emphasis: "solid", intent: "brand" },
   },
-);
+)
 
-export function ShadcnButton({
+export const ShadcnButton = ({
   className,
   emphasis,
   intent,
   asChild = false,
   ...props
 }: ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : "button";
+  VariantProps<typeof buttonVariants> & { asChild?: boolean }) => {
+  const Comp = asChild ? Slot : "button"
   return (
     <Comp
       className={cn(buttonVariants({ emphasis, intent }), className)}
       {...props}
     />
-  );
+  )
 }
 
-export { buttonVariants };
+export { buttonVariants }

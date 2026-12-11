@@ -10,6 +10,8 @@ import {
   type MemberPool,
 } from "@costride/shared";
 import { getPublicApiOrigin } from "./api-origin";
+import { isDemoMode } from "./demo/mode";
+import { demoStore } from "./demo/store";
 
 export type RealtimeState =
   | "idle"
@@ -46,6 +48,18 @@ export class PoolRealtime {
     this.state = "connecting";
     this.lastError = "";
     this.subscribeChanged();
+
+    if (isDemoMode()) {
+      void token;
+      setTimeout(() => {
+        if (generation !== this.generation) return;
+        this.state = "connected";
+        this.lastError = "";
+        this.subscribeChanged();
+      }, 40);
+      return;
+    }
+
     const socket = io(getPublicApiOrigin(), {
       path: "/socket.io",
       transports: ["websocket", "polling"],
@@ -115,11 +129,39 @@ export class PoolRealtime {
   }
 
   joinPool(poolId: string) {
+    if (isDemoMode()) {
+      if (this.state !== "connected") return;
+      const store = demoStore.get();
+      this.snapshot = store.pool?.id === poolId ? store.pool : null;
+      this.messages = store.messages.filter((m) => m.poolId === poolId);
+      this.peers = store.peers.filter((p) => p.poolId === poolId);
+      this.subscribeChanged();
+      return;
+    }
     if (!this.socket || this.state !== "connected") return;
     this.socket.emit("room.subscribe", { poolId });
   }
 
   sendChat(poolId: string, clientMessageId: string, text: string) {
+    if (isDemoMode()) {
+      if (this.state !== "connected") return;
+      const store = demoStore.get();
+      const message = {
+        poolId,
+        messageId: crypto.randomUUID(),
+        clientMessageId,
+        senderId: store.profile.id,
+        senderName: store.profile.display_name,
+        text,
+        sentAt: new Date().toISOString(),
+      };
+      demoStore.set({
+        messages: [...store.messages, message].slice(-50),
+      });
+      this.messages = [...this.messages, message].slice(-50);
+      this.subscribeChanged();
+      return;
+    }
     if (!this.socket || this.state !== "connected") return;
     this.socket.emit("chat.send", { poolId, clientMessageId, text });
   }
@@ -133,6 +175,26 @@ export class PoolRealtime {
       sequence: number;
     },
   ) {
+    if (isDemoMode()) {
+      if (this.state !== "connected") return;
+      const store = demoStore.get();
+      const peer = {
+        poolId,
+        riderId: store.profile.id,
+        point: body.point,
+        accuracyM: body.accuracyM,
+        observedAt: body.observedAt,
+        sequence: body.sequence,
+      };
+      const rest = store.peers.filter(
+        (item) =>
+          !(item.poolId === poolId && item.riderId === store.profile.id),
+      );
+      demoStore.set({ peers: [...rest, peer] });
+      this.peers = [...this.peers.filter((p) => p.riderId !== peer.riderId), peer];
+      this.subscribeChanged();
+      return;
+    }
     if (!this.socket || this.state !== "connected") return;
     this.socket.emit("location.update", {
       poolId,

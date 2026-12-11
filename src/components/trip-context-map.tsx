@@ -1,0 +1,231 @@
+"use client"
+import { useEffect, useRef, useState } from "react"
+import type { Map as LibreMap, Marker } from "maplibre-gl"
+import type { Point } from "@costride/shared"
+import type { MapConfig } from "../../map-config.mjs"
+import { mapStyle } from "../lib/map-style"
+import { Button, Status } from "./ui"
+
+type Stop = { point: Point; label: string }
+
+const line = (
+  pickup: Point,
+  drop: Point,
+  geometry?: [number, number][],
+) => ({
+  type: "Feature" as const,
+  properties: {},
+  geometry: {
+    type: "LineString" as const,
+    coordinates:
+      geometry && geometry.length >= 2
+        ? geometry
+        : [
+            [pickup.lng, pickup.lat],
+            [drop.lng, drop.lat],
+          ],
+  },
+})
+
+const pin = (kind: "pickup" | "drop") => {
+  const root = document.createElement("div")
+  root.className = "route-pin"
+  root.dataset.kind = kind
+  root.setAttribute("aria-hidden", "true")
+  root.innerHTML =
+    `<span class="route-pin-label">${kind === "pickup" ? "Pickup" : "Drop"}</span>` +
+    `<span class="route-pin-stem"></span>` +
+    `<span class="route-pin-head"><span class="route-pin-dot"></span></span>`
+  return root
+}
+
+export function TripContextMap({
+  pickup,
+  drop,
+  geometry,
+  config,
+  onEdit,
+}: {
+  pickup: Stop
+  drop: Stop
+  geometry?: [number, number][]
+  config: MapConfig | null
+  onEdit: (kind: "pickup" | "drop") => void
+}) {
+  const element = useRef<HTMLDivElement>(null)
+  const map = useRef<LibreMap | null>(null)
+  const markers = useRef<Marker[]>([])
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading",
+  )
+  const [attempt, setAttempt] = useState(0)
+  const pickupKey = `${pickup.point.lat},${pickup.point.lng}`
+  const dropKey = `${drop.point.lat},${drop.point.lng}`
+  const geometryKey = geometry?.map((pair) => pair.join(",")).join(";") ?? ""
+
+  useEffect(() => {
+    if (!config || !element.current) return
+    let cancelled = false
+    let failed = false
+    setStatus("loading")
+    const timeout = setTimeout(() => {
+      if (!cancelled) {
+        failed = true
+        setStatus("failed")
+      }
+    }, 12000)
+    void import("maplibre-gl").then(
+      ({ Map, LngLatBounds, Marker, setWorkerUrl, getVersion }) => {
+        if (cancelled || !element.current) return
+        setWorkerUrl(`/vendor/maplibre-worker-${getVersion()}.mjs`)
+        const bounds = new LngLatBounds()
+        bounds.extend([pickup.point.lng, pickup.point.lat])
+        bounds.extend([drop.point.lng, drop.point.lat])
+        const instance = new Map({
+          container: element.current,
+          style: mapStyle(config),
+          bounds,
+          fitBoundsOptions: { padding: 72, maxZoom: 15, duration: 0 },
+          minZoom: 0,
+          maxZoom: 19,
+          attributionControl: false,
+          dragRotate: false,
+          pitchWithRotate: false,
+          touchPitch: false,
+          cooperativeGestures: false,
+          renderWorldCopies: true,
+        })
+        map.current = instance
+        instance.touchZoomRotate.disableRotation()
+        instance.getCanvas().setAttribute(
+          "aria-label",
+          `Route from ${pickup.label} to ${drop.label}. Drag to move the map. Pickup and drop stay listed below.`,
+        )
+        const pickupMarker = new Marker({
+          element: pin("pickup"),
+          anchor: "bottom",
+        }).setLngLat([pickup.point.lng, pickup.point.lat])
+        const dropMarker = new Marker({
+          element: pin("drop"),
+          anchor: "bottom",
+        }).setLngLat([drop.point.lng, drop.point.lat])
+        markers.current = [pickupMarker, dropMarker]
+        instance.on("load", () => {
+          if (cancelled) return
+          const color = getComputedStyle(document.documentElement)
+            .getPropertyValue("--color-primary")
+            .trim()
+          instance.addSource("context-route", {
+            type: "geojson",
+            data: line(pickup.point, drop.point, geometry),
+          })
+          instance.addLayer({
+            id: "context-route",
+            type: "line",
+            source: "context-route",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": color || "#0f766e", "line-width": 5 },
+          })
+          pickupMarker.addTo(instance)
+          dropMarker.addTo(instance)
+          clearTimeout(timeout)
+          if (!failed) setStatus("ready")
+        })
+        instance.on("error", () => {
+          if (!cancelled) {
+            failed = true
+            clearTimeout(timeout)
+            setStatus("failed")
+          }
+        })
+      },
+    )
+    return () => {
+      cancelled = true
+      clearTimeout(timeout)
+      markers.current.forEach((marker) => marker.remove())
+      markers.current = []
+      map.current?.remove()
+      map.current = null
+    }
+    // Mount once per config retry. Point updates are applied below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, attempt])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || status !== "ready") return
+    void import("maplibre-gl").then(({ LngLatBounds, GeoJSONSource }) => {
+      const source = instance.getSource("context-route")
+      if (source instanceof GeoJSONSource)
+        source.setData(line(pickup.point, drop.point, geometry))
+      markers.current[0]?.setLngLat([pickup.point.lng, pickup.point.lat])
+      markers.current[1]?.setLngLat([drop.point.lng, drop.point.lat])
+      const bounds = new LngLatBounds()
+      const coords =
+        geometry && geometry.length >= 2
+          ? geometry
+          : [
+              [pickup.point.lng, pickup.point.lat] as [number, number],
+              [drop.point.lng, drop.point.lat] as [number, number],
+            ]
+      coords.forEach((pair) => bounds.extend(pair))
+      instance.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 })
+    })
+  }, [pickupKey, dropKey, geometryKey, status, pickup, drop, geometry])
+
+  if (!config)
+    return (
+      <p className="map-fallback">
+        The map is unavailable. Pickup and drop stay listed below.
+      </p>
+    )
+
+  return (
+    <div className="trip-review-map">
+      <div className="map-frame" aria-busy={status === "loading"}>
+        <div ref={element} className="location-map" />
+        <div className="route-place-chips">
+          {(
+            [
+              ["drop", "Destination", drop.label],
+              ["pickup", "Pickup", pickup.label],
+            ] as const
+          ).map(([kind, title, label]) => (
+            <Button
+              key={kind}
+              type="button"
+              emphasis="outline"
+              className="route-place-chip"
+              data-kind={kind}
+              onClick={() => onEdit(kind)}
+              aria-label={`Change ${title.toLowerCase()}, ${label}`}
+            >
+              <span className="route-place-mark" data-kind={kind} aria-hidden="true" />
+              <span className="route-place-copy">
+                <span className="route-place-title">{title}</span>
+                <span className="route-place-label">{label}</span>
+              </span>
+            </Button>
+          ))}
+        </div>
+        {status === "loading" && (
+          <div className="map-message" role="status">
+            Loading map…
+          </div>
+        )}
+      </div>
+      {status === "failed" && (
+        <Status error>
+          The map couldn’t load. Your pickup and drop are unchanged.{" "}
+          <Button emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
+            Retry map
+          </Button>
+        </Status>
+      )}
+      <p className="sr-only">
+        Pickup {pickup.label}. Drop {drop.label}.
+      </p>
+    </div>
+  )
+}

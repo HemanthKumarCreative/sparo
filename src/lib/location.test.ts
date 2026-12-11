@@ -1,4 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEMO_CURRENT_LOCATION } from "./demo/mode";
+
+vi.mock("./demo/mode", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./demo/mode")>();
+  return {
+    ...actual,
+    isDemoMode: vi.fn(() => false),
+  };
+});
+
+import { isDemoMode } from "./demo/mode";
 import { locate } from "./location";
 
 function setupBrowser() {
@@ -21,6 +32,10 @@ function setupBrowser() {
 }
 
 describe("browser geolocation", () => {
+  beforeEach(() => {
+    vi.mocked(isDemoMode).mockReturnValue(false);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -64,5 +79,19 @@ describe("browser geolocation", () => {
     const result = locate(controller.signal);
     controller.abort();
     await expect(result).rejects.toMatchObject({ code: "ABORTED" });
+  });
+
+  it("uses Innovative Multiplex Marathahalli in demo mode", async () => {
+    vi.mocked(isDemoMode).mockReturnValue(true);
+    const { browser } = setupBrowser();
+    const result = await locate(new AbortController().signal, {
+      automatic: true,
+    });
+    expect(result).toMatchObject({
+      point: DEMO_CURRENT_LOCATION.point,
+      source: "BROWSER",
+      accuracyM: 18,
+    });
+    expect(browser).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,8 @@
 import { z } from "zod"
 import { myProfileSchema, phoneE164Schema } from "@costride/shared"
 import { getPublicApiOrigin } from "../api-origin"
+import { handleDemoRequest } from "../demo/handlers"
+import { isDemoMode } from "../demo/mode"
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +22,11 @@ export class RiderApiClient {
     this.token = undefined
     this.expiresAt = 0
   }
+  /** Restore an in-memory Bearer session (used by demo-mode bootstrap). */
+  restoreSession(token: string, expiresAt: number) {
+    this.token = token
+    this.expiresAt = expiresAt
+  }
   sessionToken() {
     return this.token
   }
@@ -36,6 +43,18 @@ export class RiderApiClient {
     } = {},
   ) {
     const generation = this.generation
+    if (isDemoMode()) {
+      if (options.signal?.aborted || generation !== this.generation)
+        throw new ApiError("ABORTED", 0)
+      const raw = await handleDemoRequest(path, {
+        method: options.method,
+        body: options.body,
+        signal: options.signal,
+      })
+      if (options.signal?.aborted || generation !== this.generation)
+        throw new ApiError("ABORTED", 0)
+      return raw
+    }
     const timeout = new AbortController()
     const timer = setTimeout(() => timeout.abort(), 12000)
     const parts = [timeout.signal]
@@ -193,6 +212,15 @@ export function errorText(error: unknown): string {
     INVALID_OTP: "That code didn’t work. Check the SMS and try again.",
     OTP_EXPIRED: "That code expired. Request a new one.",
     OTP_RATE_LIMITED: "Too many code requests. Wait a moment, then try again.",
+    RECEIPTS_UNAVAILABLE:
+      "Receipt storage is temporarily unavailable. You can still submit a fare without a file.",
+    TRANSFER_UNAVAILABLE:
+      "Booking transfer is not available for that rider right now. Refresh and try again.",
+    REALTIME_UNAVAILABLE:
+      "Live chat and location sharing are temporarily unavailable.",
+    PLACES_UNAVAILABLE:
+      "Place search is temporarily unavailable. Try again shortly.",
+    INVALID_BLOCK: "You cannot block that rider.",
   }
   if (routeErrors[error.code]) return routeErrors[error.code]!
   if (error.status === 403)

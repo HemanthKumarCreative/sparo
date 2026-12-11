@@ -4,21 +4,51 @@ import type { Map as LibreMap } from "maplibre-gl";
 import type { Point } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { Button, Status } from "./ui";
+import { Icon } from "./workspace-ui";
 import { mapStyle } from "../lib/map-style";
 import { MapCredits } from "./map-credits";
-const initial: Point = { lat: 20, lng: 0 };
+import { cn } from "@/lib/utils";
+import { DEMO_CURRENT_LOCATION, isDemoMode } from "../lib/demo/mode";
+/** City overview when no pin / bias — Bengaluru service area. */
+const cityCentre: Point = { lat: 12.9716, lng: 77.5946 };
+const streetZoom = 16;
+const overviewZoom = 12;
+const emptyCamera = (
+  pinKind: "pickup" | "drop",
+  bias: Point | null | undefined,
+) => {
+  if (bias) return { center: bias, zoom: overviewZoom };
+  // Pickup-only: demo GPS so the map opens on the assumed current location.
+  if (pinKind === "pickup" && isDemoMode())
+    return { center: { ...DEMO_CURRENT_LOCATION.point }, zoom: streetZoom };
+  return { center: cityCentre, zoom: 11 };
+};
 export function LocationMap({
   point,
   config,
   disabled,
   onChange,
   onInteraction,
+  onLocate,
+  locateBusy = false,
+  locateDisabled = false,
+  pinKind = "pickup",
+  placeLabel = null,
+  bias = null,
 }: {
   point: Point | null;
   config: MapConfig | null;
   disabled: boolean;
   onChange: (point: Point) => void;
   onInteraction: () => void;
+  onLocate?: () => void;
+  locateBusy?: boolean;
+  locateDisabled?: boolean;
+  pinKind?: "pickup" | "drop";
+  /** Resolved address shown as Rapido-style chip over the map. */
+  placeLabel?: string | null;
+  /** Camera hint when unset (e.g. pickup for empty drop) — never auto-selects. */
+  bias?: Point | null;
 }) {
   const element = useRef<HTMLDivElement>(null),
     map = useRef<LibreMap | null>(null),
@@ -29,6 +59,8 @@ export function LocationMap({
   change.current = onChange;
   current.current = point;
   blocked.current = disabled;
+  const unset = !point;
+  const camera = emptyCamera(pinKind, bias);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
       "loading",
     ),
@@ -47,19 +79,22 @@ export function LocationMap({
     void import("maplibre-gl")
       .then(({ Map, setWorkerUrl, getVersion }) => {
         if (cancelled || !element.current) return;
-        const center = current.current ?? initial;
+        const start = current.current ?? camera.center;
+        const startZoom = current.current ? streetZoom : camera.zoom;
         setWorkerUrl(`/vendor/maplibre-worker-${getVersion()}.mjs`);
         const instance = new Map({
           container: element.current,
-          center: [center.lng, center.lat],
-          zoom: current.current ? 16 : 1,
+          center: [start.lng, start.lat],
+          zoom: startZoom,
           minZoom: 0,
           maxZoom: 19,
           attributionControl: false,
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
-          cooperativeGestures: true,
+          // One-finger pan like ride apps; zoom buttons + keyboard remain as
+          // non-drag alternatives (WCAG dragging movements).
+          cooperativeGestures: false,
           renderWorldCopies: true,
           style: mapStyle(config),
         });
@@ -69,7 +104,7 @@ export function LocationMap({
           .getCanvas()
           .setAttribute(
             "aria-label",
-            "Location map. Use arrow keys to move the pin; plus and minus to zoom. Coordinates below offer another way to choose.",
+            "Location map. Drag with one finger to move the pin, or use arrow keys and zoom controls. Place search is another way to choose.",
           );
         instance.on("load", () => {
           if (!cancelled) {
@@ -131,7 +166,7 @@ export function LocationMap({
     syncing.current = true;
     instance.jumpTo({
       center: [point.lng, point.lat],
-      zoom: Math.max(15, instance.getZoom()),
+      zoom: Math.max(streetZoom, instance.getZoom()),
     });
     syncing.current = false;
   }, [point]);
@@ -149,11 +184,21 @@ export function LocationMap({
       else handler.enable();
     }
   }, [disabled, status]);
+  useEffect(() => {
+    const frame = element.current?.parentElement;
+    const instance = map.current;
+    if (!frame || !instance || status !== "ready") return;
+    const observer = new ResizeObserver(() => {
+      instance.resize();
+    });
+    observer.observe(frame);
+    instance.resize();
+    return () => observer.disconnect();
+  }, [status]);
   if (!config)
     return (
       <p className="map-fallback">
-        The map is unavailable. Use place search or enter latitude and longitude
-        to choose your pin.
+        The map is unavailable. Use place search to choose your pin.
       </p>
     );
   return (
@@ -163,58 +208,109 @@ export function LocationMap({
       onKeyDownCapture={onInteraction}
       onWheelCapture={onInteraction}
     >
-      <div className="map-frame" aria-busy={status === "loading"}>
+      <div
+        className={cn("map-frame", placeLabel && "map-frame-with-chip")}
+        aria-busy={status === "loading"}
+      >
         <div ref={element} className="location-map" />
-        <span className="centre-pin" aria-hidden="true">
-          +
-        </span>
+        <div
+          className="centre-pin"
+          data-kind={pinKind}
+          data-unset={unset || undefined}
+          aria-hidden="true"
+        >
+          <span className="centre-pin-label">
+            {pinKind === "pickup"
+              ? "Pickup point"
+              : unset
+                ? "Set drop point"
+                : "Drop point"}
+          </span>
+          <span className="centre-pin-stem" />
+          <span className="centre-pin-head">
+            <span className="centre-pin-dot" />
+          </span>
+        </div>
+        {placeLabel ? (
+          <div
+            className="map-place-chip"
+            data-kind={pinKind}
+            role="status"
+          >
+            <span className="map-place-chip-mark" aria-hidden="true" />
+            <p className="map-place-chip-text">{placeLabel}</p>
+          </div>
+        ) : null}
+        <div className="map-controls map-controls-zoom" aria-label="Zoom">
+          <Button
+            emphasis="outline"
+            className="map-control-btn"
+            disabled={disabled || status !== "ready"}
+            onClick={() => map.current?.zoomIn({ duration: 0 })}
+            aria-label="Zoom in"
+          >
+            <Icon name="plus" size="md" />
+          </Button>
+          <Button
+            emphasis="outline"
+            className="map-control-btn"
+            disabled={disabled || status !== "ready"}
+            onClick={() => map.current?.zoomOut({ duration: 0 })}
+            aria-label="Zoom out"
+          >
+            <Icon name="minus" size="md" />
+          </Button>
+        </div>
+        <div className="map-controls map-controls-actions" aria-label="Map actions">
+          {onLocate ? (
+            <Button
+              emphasis="outline"
+              intent="neutral"
+              className={cn(
+                "map-control-btn map-control-locate",
+                locateBusy && "map-control-busy",
+              )}
+              disabled={disabled || locateDisabled || locateBusy}
+              busy={locateBusy}
+              aria-label="Use current location"
+              onClick={() => onLocate()}
+            >
+              <Icon name="locate" size="md" />
+            </Button>
+          ) : null}
+          <Button
+            emphasis="outline"
+            className="map-control-btn map-control-centre"
+            disabled={disabled || status !== "ready"}
+            onClick={() => {
+              const at = map.current?.getCenter().wrap()
+              if (at)
+                onChange({
+                  lat: Number(at.lat.toFixed(6)),
+                  lng: Number(at.lng.toFixed(6)),
+                })
+            }}
+          >
+            Use map centre
+          </Button>
+        </div>
         {status === "loading" && (
           <div className="map-message" role="status">
             Loading map…
           </div>
         )}
       </div>
-      <div className="map-controls" aria-label="Map controls">
-        <Button
-          emphasis="outline"
-          disabled={disabled || status !== "ready"}
-          onClick={() => map.current?.zoomIn({ duration: 0 })}
-          aria-label="Zoom in"
-        >
-          +
-        </Button>
-        <Button
-          emphasis="outline"
-          disabled={disabled || status !== "ready"}
-          onClick={() => map.current?.zoomOut({ duration: 0 })}
-          aria-label="Zoom out"
-        >
-          −
-        </Button>
-        <Button
-          emphasis="outline"
-          disabled={disabled || status !== "ready"}
-          onClick={() => {
-            const at = map.current?.getCenter().wrap();
-            if (at)
-              onChange({
-                lat: Number(at.lat.toFixed(6)),
-                lng: Number(at.lng.toFixed(6)),
-              });
-          }}
-        >
-          Use map centre
-        </Button>
-      </div>
-      <p className="field-help">
-        Move the map beneath the pin. Use two fingers on touch screens.
+      <p className="field-help max-md:hidden">
+        Drag the map under the pin with one finger, or use zoom and arrow keys.
       </p>
-      <MapCredits config={config} />
+      <div className="max-md:hidden">
+        <MapCredits config={config} />
+      </div>
       {status === "failed" && (
         <>
           <Status error>
-            The map couldn’t load. Your selected coordinates are unchanged.
-            Search or enter coordinates below.
+            The map couldn’t load. Your selected pin is unchanged. Search for a
+            place instead.
           </Status>
           <Button emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
             Retry map

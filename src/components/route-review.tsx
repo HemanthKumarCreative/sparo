@@ -11,11 +11,13 @@ export function RouteReview({
   config,
   edit,
   timeZone,
+  showMap = true,
 }: {
   preview: RoutePreview;
   config: MapConfig | null;
   edit: (kind: "pickup" | "drop") => void;
   timeZone: string;
+  showMap?: boolean;
 }) {
   return (
     <section
@@ -49,7 +51,7 @@ export function RouteReview({
         confirm a safe crossing, usable curb, correct carriageway or terminal
         access.
       </p>
-      <RouteMap route={preview.route} config={config} />
+      {showMap ? <RouteMap route={preview.route} config={config} /> : null}
       {preview.route.waypoints.map((point, i) => (
         <div
           className="my-5 border-l-[3px] border-[var(--color-primary)] py-2 ps-4 [&_p]:mb-2 [&_p]:text-[0.8rem]"

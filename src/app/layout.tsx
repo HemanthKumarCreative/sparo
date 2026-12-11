@@ -1,45 +1,51 @@
-import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
-import { Manrope } from "next/font/google";
-import "maplibre-gl/dist/maplibre-gl.css";
-import "./globals.css";
-import "./workspace.css";
-import { ServiceWorkerRegister } from "../components/service-worker-register";
+import type { Metadata, Viewport } from "next"
+import type { ReactNode } from "react"
+import { Outfit, Work_Sans } from "next/font/google"
+import "maplibre-gl/dist/maplibre-gl.css"
+import "./globals.css"
+import "./workspace.css"
+import { ServiceWorkerRegister } from "../components/service-worker-register"
 
-const manrope = Manrope({
+const outfit = Outfit({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-manrope",
-});
+  variable: "--font-outfit",
+})
+
+const workSans = Work_Sans({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-work-sans",
+})
 
 export const metadata: Metadata = {
-  title: "CoStride · Go together",
+  title: "Sparo · Share a Spare, Save Every Mile",
   description:
-    "Plan a shared journey, find co-riders and coordinate your trip with CoStride.",
+    "Heading out from the same spot? Sparo matches commuters starting at the same point with spare seats heading toward their drop-off—cutting fuel waste, traffic, and daily travel costs in one shared ride.",
   robots: { index: false, follow: false },
-  applicationName: "CostRide",
+  applicationName: "Sparo",
   appleWebApp: {
     capable: true,
-    title: "CostRide",
+    title: "Sparo",
     statusBarStyle: "default",
   },
   manifest: "/manifest.webmanifest",
-};
+}
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#12675b",
-};
+  themeColor: "#0F766E",
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-IN" className={manrope.variable}>
-      <body>
+    <html lang="en-IN" className={`${outfit.variable} ${workSans.variable}`}>
+      <body className="bg-background font-body text-ink antialiased">
         {children}
         <ServiceWorkerRegister />
       </body>
     </html>
-  );
+  )
 }

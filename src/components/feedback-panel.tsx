@@ -28,7 +28,7 @@ export function FeedbackPanel({
   const [note, setNote] = useState("")
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
-  const coRiders = pool.riders.filter((r) => r.tgId !== session.profile?.id)
+  const coRiders = pool.riders.filter((r) => r.riderId !== session.profile?.id)
 
   const submit = async () => {
     if (busy || state !== "ready" || !subjectId) return
@@ -41,9 +41,17 @@ export function FeedbackPanel({
         crypto.randomUUID(),
       )
       let text = "Feedback saved."
-      if (result.blockSuggested)
-        text +=
-          " Open blocked riders in your profile to stop future matches."
+      if (result.blockSuggested || rating === "BLOCK") {
+        try {
+          const blocked = await api.block(subjectId, crypto.randomUUID())
+          text += blocked.currentPoolRequiresReview
+            ? " Rider blocked. Review your shared ride if it is still active."
+            : " Rider blocked from future matches."
+        } catch {
+          text +=
+            " Block was suggested but could not be applied; try again from Profile → Blocked riders."
+        }
+      }
       setMessage(text)
       setNote("")
     } catch (error) {
@@ -76,7 +84,7 @@ export function FeedbackPanel({
             >
               <option value="">Select a co-rider</option>
               {coRiders.map((rider, index) => (
-                <option key={rider.tgId} value={rider.tgId}>
+                <option key={rider.riderId} value={rider.riderId}>
                   Co-rider {index + 1}
                 </option>
               ))}

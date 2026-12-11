@@ -1,18 +1,45 @@
 /* Generated from DESIGN.md by ui:tokens; do not edit. */
 :root {
-  --color-primary: #0f3d4c;
-  --color-primary-hover: #0a2c37;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-background: #f6f3ee;
+  --color-primary: #0f766e;
+  --color-primary-hover: #0d5f59;
+  --color-on-primary: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-background: #f0fdfa;
   --color-surface: #ffffff;
-  --color-border: #e7e5e4;
-  --color-accent: #e6f1f4;
-  --color-danger: #9f1239;
-  --color-success: #0f6e56;
-  --color-focus: #1d4ed8;
-  --font-display: Manrope, Segoe UI, system-ui, sans-serif;
-  --font-body: Manrope, Segoe UI, system-ui, sans-serif;
+  --color-border: #b6e5de;
+  --color-accent: #ccfbf1;
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+  --color-focus: #0f766e;
+  --font-display: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
+  --font-body: var(--font-work-sans), "Segoe UI", system-ui, sans-serif;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.25rem;
+  --spacing-field-gap: 1.5rem;
+  --spacing-page-max: 90rem;
+  --spacing-control-height: 3rem;
+  --surface-soft: color-mix(in srgb, var(--color-accent) 55%, var(--color-background));
+  --surface-dark: var(--color-primary);
+  --text-on-dark: var(--color-on-primary);
+  --error-surface: #fff1f2;
+}
+
+@theme inline {
+  --color-primary: #0f766e;
+  --color-primary-hover: #0d5f59;
+  --color-on-primary: #ffffff;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-background: #f0fdfa;
+  --color-surface: #ffffff;
+  --color-border: #b6e5de;
+  --color-accent: #ccfbf1;
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+  --color-focus: #0f766e;
+  --font-display: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
+  --font-body: var(--font-work-sans), "Segoe UI", system-ui, sans-serif;
   --radius-control: 0.75rem;
   --radius-panel: 1.25rem;
   --spacing-field-gap: 1.5rem;

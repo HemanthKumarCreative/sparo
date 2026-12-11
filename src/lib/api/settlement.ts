@@ -15,7 +15,13 @@ import {
   deletionRequestSchema,
   deletionRequestResultSchema,
   blocksListSchema,
+  blockMutationResultSchema,
+  receiptUploadSchema,
+  receiptViewSchema,
+  defaultPolicy,
 } from "@costride/shared"
+import { isDemoMode } from "../demo/mode"
+import { ApiError } from "./client"
 import { TravelBookingApi } from "./travel-booking"
 
 export class SettlementApi extends TravelBookingApi {
@@ -27,19 +33,23 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async block(subjectId: string, key: string, signal?: AbortSignal) {
-    return this.request("blocks", {
-      method: "POST",
-      body: { subjectId },
-      key,
-      ...(signal ? { signal } : {}),
-    })
+    return blockMutationResultSchema.parse(
+      await this.request("blocks", {
+        method: "POST",
+        body: { subjectId: z.uuid().parse(subjectId) },
+        key,
+        ...(signal ? { signal } : {}),
+      }),
+    )
   }
   async unblock(subjectId: string, key: string, signal?: AbortSignal) {
-    return this.request(`blocks/${subjectId}`, {
-      method: "DELETE",
-      key,
-      ...(signal ? { signal } : {}),
-    })
+    return blockMutationResultSchema.parse(
+      await this.request(`blocks/${z.uuid().parse(subjectId)}`, {
+        method: "DELETE",
+        key,
+        ...(signal ? { signal } : {}),
+      }),
+    )
   }
   async createReport(body: unknown, key: string, signal?: AbortSignal) {
     return reportResultSchema.parse(
@@ -87,6 +97,92 @@ export class SettlementApi extends TravelBookingApi {
         ...(signal ? { signal } : {}),
       }),
     )
+  }
+  async revokeFamilyLink(linkId: string, key: string, signal?: AbortSignal) {
+    await this.request(`family-links/${z.uuid().parse(linkId)}`, {
+      method: "DELETE",
+      key,
+      ...(signal ? { signal } : {}),
+    })
+  }
+  async uploadReceipt(
+    poolId: string,
+    body: unknown,
+    signal?: AbortSignal,
+  ) {
+    return receiptViewSchema.parse(
+      await this.request(`pools/${z.uuid().parse(poolId)}/receipts`, {
+        method: "POST",
+        body: receiptUploadSchema.parse(body),
+        ...(signal ? { signal } : {}),
+      }),
+    )
+  }
+  async downloadReceipt(
+    poolId: string,
+    receiptId: string,
+    signal?: AbortSignal,
+  ) {
+    const generation = this.generation
+    if (isDemoMode()) {
+      if (signal?.aborted || generation !== this.generation)
+        throw new ApiError("ABORTED", 0)
+      z.uuid().parse(poolId)
+      z.uuid().parse(receiptId)
+      const blob = new Blob(["Sparo demo receipt"], { type: "text/plain" })
+      return { blob, contentType: "text/plain" }
+    }
+    const timeout = new AbortController()
+    const timer = setTimeout(() => timeout.abort(), 12000)
+    const parts = [timeout.signal]
+    if (signal) parts.unshift(signal)
+    const combined =
+      typeof AbortSignal.any === "function"
+        ? AbortSignal.any(parts)
+        : timeout.signal
+    try {
+      const response = await fetch(
+        this.apiUrl(
+          `pools/${z.uuid().parse(poolId)}/receipts/${z.uuid().parse(receiptId)}`,
+        ),
+        {
+          method: "GET",
+          signal: combined,
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          headers: {
+            ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          },
+        },
+      )
+      if (signal?.aborted || generation !== this.generation)
+        throw new ApiError("ABORTED", 0)
+      if (!response.ok) {
+        const raw: unknown = await response.json().catch(() => undefined)
+        const parsed = z
+          .object({ error: z.object({ code: z.string() }) })
+          .safeParse(raw)
+        throw new ApiError(
+          parsed.success ? parsed.data.error.code : "SERVICE_UNAVAILABLE",
+          response.status,
+        )
+      }
+      const blob = await response.blob()
+      if (signal?.aborted || generation !== this.generation)
+        throw new ApiError("ABORTED", 0)
+      if (blob.size > defaultPolicy.receiptMaxBytes)
+        throw new ApiError("INVALID_INPUT", 400)
+      return {
+        blob,
+        contentType: response.headers.get("Content-Type") ?? blob.type,
+      }
+    } catch (error) {
+      if (error instanceof ApiError) throw error
+      throw new ApiError(signal?.aborted ? "ABORTED" : "NETWORK_UNCERTAIN", 0)
+    } finally {
+      clearTimeout(timer)
+    }
   }
   async requestDeletion(body: unknown, key: string, signal?: AbortSignal) {
     return deletionRequestResultSchema.parse(

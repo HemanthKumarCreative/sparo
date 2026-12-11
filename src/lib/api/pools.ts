@@ -149,6 +149,13 @@ export class PoolsApi extends PlacesApi {
       }),
     )
   }
+  async viewJoinRequest(requestId: string, signal: AbortSignal) {
+    return ownJoinRequestSchema.parse(
+      await this.request(`join-requests/${z.uuid().parse(requestId)}`, {
+        signal,
+      }),
+    )
+  }
   async reviewJoin(requestId: string, signal: AbortSignal) {
     return joinReviewSchema.parse(
       await this.request(`join-requests/${z.uuid().parse(requestId)}/review`, {

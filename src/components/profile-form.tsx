@@ -14,6 +14,7 @@ import {
 import type { useRiderSession } from "../lib/use-rider-session";
 import { Button, ConfirmDialog, FormField, Status } from "./ui";
 import { BlocksPanel } from "./blocks-panel";
+import { TrustSummaryPanel } from "./trust-summary";
 import { Disclosure, Icon } from "./workspace-ui";
 type Session = ReturnType<typeof useRiderSession>;
 const genderLabels: Record<Profile["gender"], string> = {
@@ -370,7 +371,7 @@ export function ProfileForm({
               </span>
             </div>
             <p className="field-help">
-              Your sign-in phone is {profile.id}. Refresh if another device updated
+              Signed in with a verified phone. Refresh if another device updated
               your profile.
             </p>
             <div className="actions">
@@ -386,6 +387,9 @@ export function ProfileForm({
               </Button>
             </div>
           </section>
+          <Disclosure title="Trust summary">
+            <TrustSummaryPanel session={session} active={canEdit} />
+          </Disclosure>
           <Disclosure title="Blocked riders">
             <BlocksPanel session={session} active={canEdit} />
           </Disclosure>

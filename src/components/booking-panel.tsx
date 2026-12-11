@@ -32,6 +32,7 @@ export function BookingPanel({
   const [plate, setPlate] = useState("");
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("");
+  const [transferRecipient, setTransferRecipient] = useState("");
   const read = useRef<AbortController | null>(null);
   const write = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
@@ -128,6 +129,13 @@ export function BookingPanel({
   const ownerName =
     booking.members.find((m) => m.id === booking.bookerId)?.displayName ??
     "Unassigned";
+  const transferTargets = booking.members.filter((m) => m.id !== actor);
+  const canRequestTransfer =
+    booking.canManage && !booking.transfer && transferTargets.length > 0;
+  const canDeclineTransfer =
+    !!booking.transfer && booking.transfer.recipientId === actor;
+  const canCancelTransfer =
+    !!booking.transfer && booking.transfer.fromId === actor;
   return (
     <section aria-label="Cab booking" className="booking-panel">
       <h3>Cab booking</h3>
@@ -159,8 +167,10 @@ export function BookingPanel({
           Transfer pending until{" "}
           {localTimestamp(booking.transfer.expiresAt, timeZone)}.
           {booking.canAcceptTransfer
-            ? " You may accept responsibility below."
-            : " Waiting for the named recipient."}
+            ? " You may accept or decline responsibility below."
+            : canCancelTransfer
+              ? " You can cancel this transfer while it is pending."
+              : " Waiting for the named recipient."}
         </Status>
       )}
       {booking.cab && (
@@ -215,6 +225,44 @@ export function BookingPanel({
           </Button>
         </div>
       )}
+      {canRequestTransfer && (
+        <div className="cab-form">
+          <h4>Transfer booking responsibility</h4>
+          <label>
+            Recipient
+            <select
+              value={transferRecipient}
+              onChange={(e) => setTransferRecipient(e.target.value)}
+              aria-label="Transfer recipient"
+            >
+              <option value="">Select a co-rider</option>
+              {transferTargets.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.displayName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            emphasis="outline"
+            disabled={!active || busy || !transferRecipient}
+            onClick={() =>
+              void mutate(
+                {
+                  action: "REQUEST_TRANSFER",
+                  expectedVersion: booking.version,
+                  recipientId: transferRecipient,
+                  handoverConfirmed: true,
+                },
+                () => setTransferRecipient(""),
+              )
+            }
+          >
+            Request transfer
+          </Button>
+        </div>
+      )}
       {booking.canAcceptTransfer && booking.transfer && (
         <Button
           type="button"
@@ -230,6 +278,39 @@ export function BookingPanel({
           }
         >
           Accept booking transfer
+        </Button>
+      )}
+      {canDeclineTransfer && booking.transfer && (
+        <Button
+          type="button"
+          intent="danger"
+          emphasis="outline"
+          disabled={!active || busy}
+          onClick={() =>
+            void mutate({
+              action: "DECLINE_TRANSFER",
+              expectedVersion: booking.version,
+              transferId: booking.transfer!.id,
+            })
+          }
+        >
+          Decline transfer
+        </Button>
+      )}
+      {canCancelTransfer && booking.transfer && (
+        <Button
+          type="button"
+          emphasis="ghost"
+          disabled={!active || busy}
+          onClick={() =>
+            void mutate({
+              action: "CANCEL_TRANSFER",
+              expectedVersion: booking.version,
+              transferId: booking.transfer!.id,
+            })
+          }
+        >
+          Cancel transfer request
         </Button>
       )}
       {booking.canManage && (

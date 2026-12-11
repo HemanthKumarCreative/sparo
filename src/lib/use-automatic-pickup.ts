@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react"
 import type { LocationDraft } from "@costride/shared"
-import { locate, locationErrorText } from "./location"
+import { locate } from "./location"
 
 const isEmptyPickup = (value: LocationDraft) =>
   !value.point &&
@@ -70,6 +70,7 @@ export function useAutomaticPickup({
             return
           }
           if (JSON.stringify(latest.current) !== snapshot) return
+          const observedAt = observation.observedAt
           change.current({
             ...initial,
             point: observation.point,
@@ -77,18 +78,17 @@ export function useAutomaticPickup({
             latitude: String(observation.point.lat),
             longitude: String(observation.point.lng),
             accuracyM: observation.accuracyM,
-            observedAt: observation.observedAt,
-            confirmedAt: null,
+            observedAt,
+            // Default pickup: current location until the rider searches or moves the pin.
+            confirmedAt: observedAt,
           })
-          setMessage(
-            "Current location found. Check the pin on the map, then confirm pickup.",
-          )
+          setMessage("")
         })
-        .catch((error: unknown) => {
-          if (cancelled || controller.signal.aborted) {
-            return
-          }
-          setMessage(locationErrorText(error))
+        .catch(() => {
+          // Silent fallback: map + search stay available. Surface errors only
+          // when the rider taps the locate control.
+          if (cancelled || controller.signal.aborted) return
+          setMessage("")
         })
         .finally(() => {
           if (active.current === controller) {

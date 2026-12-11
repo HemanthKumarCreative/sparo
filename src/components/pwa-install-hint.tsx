@@ -47,14 +47,14 @@ export const PwaInstallHint = () => {
 
   return (
     <p className="mt-2 flex flex-wrap items-center gap-3 text-[0.8rem] text-[var(--color-muted)]">
-      <span>Install CostRide on this device for quicker access.</span>
+      <span>Install Sparo on this device for quicker access.</span>
       <Button
         type="button"
         emphasis="outline"
         intent="neutral"
         className="!min-h-11 !px-3 !text-[0.8rem]"
         onClick={() => void handleInstall()}
-        aria-label="Install CostRide"
+        aria-label="Install Sparo"
       >
         Install app
       </Button>

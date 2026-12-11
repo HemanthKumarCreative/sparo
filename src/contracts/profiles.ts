@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { phoneE164Schema } from "./schemas";
+import { riderIdSchema } from "./schemas";
 import { vpaSchema } from "./upi";
 export const genderSchema = z.enum(["WOMAN", "MAN", "OTHER", "UNDISCLOSED"]);
 export const displayNameSchema = z
@@ -37,7 +37,7 @@ export const profileUpdateSchema = z
   );
 export const profileSchema = z
   .object({
-    id: phoneE164Schema,
+    id: riderIdSchema,
     display_name: z.string().min(1).max(128),
     gender: genderSchema,
     contact_shared: z.boolean(),

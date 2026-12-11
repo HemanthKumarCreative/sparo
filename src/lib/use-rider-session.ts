@@ -2,18 +2,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MyProfile, Profile } from "@costride/shared";
 import { ApiError, errorText, RiderApi } from "./api";
+import { isDemoMode } from "./demo/mode";
+import { demoStore } from "./demo/store";
 
 type State = "signed_out" | "otp_sent" | "ready" | "expired" | "error";
 
+const readDemoBootstrap = () => {
+  if (typeof window === "undefined" || !isDemoMode()) return null
+  const demo = demoStore.get()
+  if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now()) return null
+  return demo
+}
+
 export function useRiderSession() {
-  const [api] = useState(() => new RiderApi());
-  const [state, setState] = useState<State>("signed_out");
-  const [profile, setProfile] = useState<MyProfile | null>(null);
-  const [message, setMessage] = useState("");
-  const [otpPhone, setOtpPhone] = useState("");
-  const mounted = useRef(true);
-  const inFlight = useRef(false);
-  const controller = useRef<AbortController | null>(null);
+  const [api] = useState(() => {
+    const client = new RiderApi()
+    const demo = readDemoBootstrap()
+    if (demo) client.restoreSession(demo.token!, demo.expiresAt)
+    return client
+  })
+  const [state, setState] = useState<State>(() =>
+    readDemoBootstrap() ? "ready" : "signed_out",
+  )
+  const [profile, setProfile] = useState<MyProfile | null>(
+    () => readDemoBootstrap()?.profile ?? null,
+  )
+  const [message, setMessage] = useState("")
+  const [otpPhone, setOtpPhone] = useState("")
+  const mounted = useRef(true)
+  const inFlight = useRef(false)
+  const controller = useRef<AbortController | null>(null)
+  const demoBootstrapped = useRef(!!readDemoBootstrap())
 
   const publish = useCallback((next: Profile | MyProfile) => {
     if (!mounted.current) return;
@@ -103,8 +122,20 @@ export function useRiderSession() {
   );
 
   const bootstrap = useCallback(() => {
-    /* Memory-only session: remain signed out until OTP completes. */
-  }, []);
+    /* Real auth: memory-only until OTP. Demo: restore sessionStorage. */
+    if (!isDemoMode() || demoBootstrapped.current) return;
+    demoBootstrapped.current = true;
+    const demo = demoStore.get();
+    if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now()) return;
+    api.restoreSession(demo.token, demo.expiresAt);
+    setProfile(demo.profile);
+    setState("ready");
+    setMessage("");
+  }, [api]);
+
+  useEffect(() => {
+    bootstrap();
+  }, [bootstrap]);
 
   const refresh = useCallback(
     async (announceFailure = false) => {
@@ -147,6 +178,7 @@ export function useRiderSession() {
     const expires = setTimeout(
       () => {
         api.clear();
+        if (isDemoMode()) demoStore.signOut();
         setProfile(null);
         setState("expired");
         setMessage(
@@ -178,6 +210,7 @@ export function useRiderSession() {
     async (signal: AbortSignal) => {
       controller.current?.abort();
       await api.logout(signal);
+      if (isDemoMode()) demoStore.signOut();
       setProfile(null);
       setOtpPhone("");
       setState("signed_out");

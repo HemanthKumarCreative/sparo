@@ -10,16 +10,20 @@ import { MyRides } from "./my-rides";
 import { SignIn } from "./sign-in";
 import { PwaInstallHint } from "./pwa-install-hint";
 import { Icon } from "./workspace-ui";
-import { BrandMark } from "./brand";
-
-const navButton =
-  "!w-full !justify-start !border-0 !min-h-[54px] !rounded-xl !px-3.5 !text-[0.9rem] !text-[var(--color-muted)] aria-[current=page]:!bg-[var(--surface-dark)] aria-[current=page]:!text-[var(--text-on-dark)] aria-[current=page]:hover:!bg-[var(--color-primary)] aria-[current=page]:hover:!text-white [&_.button-label]:!w-full [&_.button-label]:!justify-start [&_.button-label]:!gap-2.5 max-md:!min-h-[54px] max-md:!justify-center max-md:!px-1 max-md:!py-2 max-md:!text-xs max-md:[&_.button-label]:!flex-col max-md:[&_.button-label]:!justify-center max-md:[&_.button-label]:!gap-1";
+import {
+  BrandMark,
+  BRAND_NAME,
+  BRAND_TAGLINE,
+} from "./brand";
 import {
   InviteRecovery,
   hasRideDeepLink,
   readJoinRequestDeepLink,
   readPoolDeepLink,
 } from "./invite-recovery";
+
+const tabButton =
+  "!flex !min-h-12 !w-full !flex-col !items-center !justify-center !gap-0.5 !rounded-xl !border-0 !px-2 !py-1.5 !text-[0.7rem] !font-semibold !text-[var(--color-muted)] aria-[current=page]:!bg-[color-mix(in_srgb,var(--color-primary)_12%,var(--color-surface))] aria-[current=page]:!text-[var(--color-primary)] [&_.button-label]:!flex [&_.button-label]:!flex-col [&_.button-label]:!items-center [&_.button-label]:!justify-center [&_.button-label]:!gap-0.5 [&_.icon]:!size-5";
 
 export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const session = useRiderSession();
@@ -63,159 +67,76 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   useEffect(() => {
     document.title = session.profile
       ? screen === "rides"
-        ? "My rides · CoStride"
+        ? `My rides · ${BRAND_NAME}`
         : screen === "trip"
-          ? "Plan a ride · CoStride"
-          : "Your profile · CoStride"
+          ? `Plan a ride · ${BRAND_NAME}`
+          : `Your profile · ${BRAND_NAME}`
       : showSignIn
-        ? "Sign in · CoStride"
-        : "CoStride";
+        ? `Sign in · ${BRAND_NAME}`
+        : BRAND_NAME;
   }, [session.profile, screen, showSignIn]);
 
   return (
-    <>
-      <a
-        className="absolute -top-40 left-4 z-50 bg-[var(--color-surface)] p-4 focus:top-4"
-        href="#main"
-      >
+    <div
+      className={cn(
+        !signedIn && "sparo-auth-root flex min-h-[100dvh] flex-col bg-background",
+      )}
+    >
+      <a className="sparo-skip-link" href="#main">
         Skip to main content
       </a>
-      <header className="mx-auto flex min-h-[86px] max-w-[var(--spacing-page-max)] items-center justify-between gap-6 border-b border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-surface)_88%,transparent)] px-8 py-5 max-md:min-h-14 max-md:gap-4 max-md:px-5 max-md:py-2">
-        <span className="flex items-center gap-3 text-[1.5rem] font-bold tracking-tight text-[var(--color-primary)] max-md:text-[1.35rem]">
-          <BrandMark />
-          CoStride
-        </span>
-        <span className="me-auto inline-flex items-center gap-2 border-s border-[var(--color-border)] ps-7 text-[0.78rem] text-[var(--color-muted)] max-md:hidden [&_.icon]:size-[17px]">
-          <Icon name="globe" /> Shared journeys, wherever you go
-        </span>
-        {activeProfile && (
-          <span className="flex max-w-60 items-center gap-2.5 text-sm font-semibold max-md:ms-auto max-[380px]:[&>span:last-child]:hidden">
-            <span className="avatar" aria-hidden="true">
-              {activeProfile.display_name.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="truncate">{activeProfile.display_name}</span>
-          </span>
-        )}
-      </header>
-      <main
-        id="main"
+      <header
         className={cn(
-          "mx-auto grid max-w-[var(--spacing-page-max)] items-start gap-[clamp(1.5rem,4vw,4rem)] px-8 pt-10 pb-16 max-[1199px]:grid-cols-[170px_minmax(0,1fr)] max-[1199px]:gap-7 max-[1199px]:px-6 max-md:block max-md:px-4 max-md:py-0 max-md:pb-8 max-[380px]:px-3",
+          "z-10 border-b border-border bg-surface/88",
           signedIn
-            ? "grid-cols-[205px_minmax(0,1fr)]"
-            : "max-w-[76rem] grid-cols-[1.1fr_1fr] items-center gap-20 py-16 max-[1199px]:grid-cols-2 max-[1199px]:gap-10 max-md:py-6",
+            ? "mx-auto flex min-h-[86px] w-full max-w-page-max items-center justify-between gap-6 px-8 py-5 max-md:min-h-14 max-md:gap-4 max-md:px-5 max-md:py-2"
+            : "flex min-h-14 w-full shrink-0 items-center px-5 py-3 sm:min-h-[4.5rem] sm:px-8 sm:py-4",
         )}
-        tabIndex={-1}
       >
-        {signedIn ? (
-          <aside className="sticky top-8 min-w-0 max-md:static max-md:py-3.5">
-            <p className="eyebrow px-3.5 py-1.5 max-md:hidden">Your travel space</p>
-            <nav
-              className="grid gap-2 max-md:grid-cols-3 max-md:gap-1.5 max-md:rounded-[0.9rem] max-md:border max-md:border-[var(--color-border)] max-md:bg-[var(--color-surface)] max-md:p-1.5"
-              aria-label="CoStride sections"
-            >
-              <Button
-                className={navButton}
-                emphasis="ghost"
-                aria-current={screen === "trip" ? "page" : undefined}
-                onClick={openTrip}
-              >
-                <Icon name="route" />
-                <span>Plan a ride</span>
-                <span className="ms-auto max-md:hidden" aria-hidden="true">
-                  ↗
-                </span>
-              </Button>
-              <Button
-                className={navButton}
-                emphasis="ghost"
-                aria-current={screen === "rides" ? "page" : undefined}
-                onClick={openRides}
-              >
-                <Icon name="rides" />
-                <span>My rides</span>
-                {activeProfile.pool_id && (
-                  <span
-                    className="ms-auto size-1.5 rounded-full bg-current max-md:hidden"
-                    aria-hidden="true"
-                  />
-                )}
-              </Button>
-              <Button
-                className={navButton}
-                emphasis="ghost"
-                aria-current={screen === "profile" ? "page" : undefined}
-                onClick={() => setScreen("profile")}
-              >
-                <Icon name="person" />
-                <span>Your profile</span>
-              </Button>
-            </nav>
-            <div className="mt-12 rounded-[var(--radius-panel)] bg-[var(--color-accent)] px-4 py-5 max-md:hidden [&_.icon]:mb-4 [&_.icon]:text-[var(--color-primary)]">
-              <Icon name="route" />
-              <h2 className="text-base">Going the same way.</h2>
-              <p className="text-[0.81rem]">
-                Find your co-riders, agree the route, and share the journey.
-              </p>
-              <p className="field-help border-t border-[var(--color-border)] pt-3">
-                Arrange the cab together. CoStride keeps everyone in the loop.
-              </p>
-            </div>
-          </aside>
-        ) : (
-          <aside className="max-md:px-1 max-md:py-4">
-            <p className="eyebrow">A better way to go together</p>
-            <h2 className="text-[clamp(2.5rem,5vw,4.5rem)] font-semibold leading-none tracking-tight max-md:text-[2.7rem]">
-              A shared route.
-              <br />A little company.
-            </h2>
-            <p className="max-w-[40ch] text-[var(--color-muted)] max-md:hidden">
-              Find people heading your way. Plan the ride together, from your
-              first pickup to the last stop.
-            </p>
-            <ol className="my-8 grid list-none gap-5 p-0 max-md:hidden">
-              <li className="flex items-center gap-4 text-sm font-semibold">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--color-accent)] text-[var(--color-primary)]">
-                  <Icon name="pin" />
-                </span>
-                <span>
-                  Choose your route
-                  <small className="mt-1 block text-[0.8rem] font-normal text-[var(--color-muted)]">
-                    Start here. Go anywhere.
-                  </small>
-                </span>
-              </li>
-              <li className="flex items-center gap-4 text-sm font-semibold">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--color-accent)] text-[var(--color-primary)]">
-                  <Icon name="person" />
-                </span>
-                <span>
-                  Meet your co-riders
-                  <small className="mt-1 block text-[0.8rem] font-normal text-[var(--color-muted)]">
-                    Review the journey before joining.
-                  </small>
-                </span>
-              </li>
-              <li className="flex items-center gap-4 text-sm font-semibold">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--color-accent)] text-[var(--color-primary)]">
-                  <Icon name="rides" />
-                </span>
-                <span>
-                  Travel together
-                  <small className="mt-1 block text-[0.8rem] font-normal text-[var(--color-muted)]">
-                    Coordinate your cab, chat and costs.
-                  </small>
-                </span>
-              </li>
-            </ol>
-            <p className="field-help">
-              You and your co-riders arrange the cab independently.
-            </p>
-          </aside>
-        )}
-        <section className="min-w-0 max-md:pt-1" aria-label="CoStride">
+        <div
+          className={cn(
+            "flex w-full items-center justify-between gap-4",
+            !signedIn && "mx-auto max-w-md",
+          )}
+        >
+          <span className="flex items-center gap-3 font-display text-[1.35rem] font-bold tracking-tight text-primary sm:text-[1.5rem]">
+            <BrandMark />
+            {BRAND_NAME}
+          </span>
           {signedIn ? (
             <>
+              <span className="me-auto max-w-[34ch] border-s border-border ps-7 text-[0.78rem] leading-snug text-muted max-md:hidden">
+                {BRAND_TAGLINE}
+              </span>
+              {activeProfile && (
+                <span
+                  className="ms-auto flex items-center"
+                  aria-label={activeProfile.display_name}
+                  title={activeProfile.display_name}
+                >
+                  <span className="avatar" aria-hidden="true">
+                    {activeProfile.display_name.slice(0, 1).toUpperCase()}
+                  </span>
+                </span>
+              )}
+            </>
+          ) : null}
+        </div>
+      </header>
+
+      {signedIn ? (
+        <>
+          <main
+            id="main"
+            data-screen={screen}
+            className={cn(
+              "mx-auto grid max-w-[var(--spacing-page-max)] grid-cols-1 items-start gap-[clamp(1.5rem,4vw,4rem)] px-8 pt-10 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] max-[1199px]:gap-7 max-[1199px]:px-6 max-md:block max-md:px-4 max-md:py-0 max-md:pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] max-[380px]:px-3",
+              screen === "trip" &&
+                "max-md:!px-0 max-md:!pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]",
+            )}
+            tabIndex={-1}
+          >
+            <section className="min-w-0 w-full" aria-label={BRAND_NAME}>
               {session.message && session.state !== "ready" && (
                 <div className="reconnect mb-4">
                   <Status error>{session.message}</Status>
@@ -226,8 +147,8 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               )}
               <div hidden={screen !== "profile"}>
                 <ProfileForm
-                  key={activeProfile.id}
-                  profile={activeProfile}
+                  key={activeProfile!.id}
+                  profile={activeProfile!}
                   session={session}
                   onPlan={openTrip}
                 />
@@ -235,7 +156,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               {tripOpened && (
                 <div hidden={screen !== "trip"}>
                   <TripPlanner
-                    key={activeProfile.id}
+                    key={activeProfile!.id}
                     session={session}
                     config={mapConfig}
                     active={screen === "trip"}
@@ -249,7 +170,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                   {deepLinkNote && <Status>{deepLinkNote}</Status>}
                   <InviteRecovery session={session} onOpenRides={openRides} />
                   <MyRides
-                    key={activeProfile.id}
+                    key={activeProfile!.id}
                     session={session}
                     active={screen === "rides"}
                     onPlan={openTrip}
@@ -257,19 +178,73 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                   />
                 </div>
               )}
-            </>
-          ) : showSignIn || session.state === "error" ? (
-            <SignIn session={session} />
-          ) : null}
-        </section>
-      </main>
-      <footer className="mx-auto max-w-[var(--spacing-page-max)] border-t border-[var(--color-border)] px-8 py-5 text-xs text-[var(--color-muted)] max-md:px-5">
-        <p>
-          CoStride <span aria-hidden="true">·</span> Shared journeys, clearly
-          coordinated.
-        </p>
-        {signedIn ? <PwaInstallHint /> : null}
-      </footer>
-    </>
+              {screen !== "trip" ? (
+                <div className="mt-8 max-md:px-4 max-[380px]:px-3">
+                  <PwaInstallHint />
+                </div>
+              ) : null}
+            </section>
+          </main>
+          <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-surface)_94%,transparent)] shadow-[0_-8px_24px_rgb(15_61_76/0.08)] backdrop-blur-sm">
+            <div className="mx-auto max-w-[var(--spacing-page-max)] px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] max-md:px-2">
+              <nav
+                className="grid grid-cols-3 gap-1"
+                aria-label={`${BRAND_NAME} sections`}
+              >
+                <Button
+                  className={tabButton}
+                  emphasis="ghost"
+                  aria-current={screen === "rides" ? "page" : undefined}
+                  onClick={openRides}
+                >
+                  <Icon name="rides" />
+                  <span className="inline-flex items-center gap-1">
+                    My rides
+                    {activeProfile?.pool_id ? (
+                      <span
+                        className="size-1.5 rounded-full bg-current"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </span>
+                </Button>
+                <Button
+                  className={tabButton}
+                  emphasis="ghost"
+                  aria-current={screen === "trip" ? "page" : undefined}
+                  onClick={openTrip}
+                >
+                  <Icon name="route" />
+                  <span>Plan a ride</span>
+                </Button>
+                <Button
+                  className={tabButton}
+                  emphasis="ghost"
+                  aria-current={screen === "profile" ? "page" : undefined}
+                  onClick={() => setScreen("profile")}
+                >
+                  <Icon name="person" />
+                  <span>Your profile</span>
+                </Button>
+              </nav>
+            </div>
+          </footer>
+        </>
+      ) : (
+        <main
+          id="main"
+          className="sparo-auth-shell relative flex flex-1 flex-col justify-center px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-md:px-4 max-md:py-6"
+          tabIndex={-1}
+        >
+          <div className="relative z-10 mx-auto w-full max-w-md">
+            <section aria-label="Sign in">
+              {showSignIn || session.state === "error" ? (
+                <SignIn session={session} />
+              ) : null}
+            </section>
+          </div>
+        </main>
+      )}
+    </div>
   );
 }

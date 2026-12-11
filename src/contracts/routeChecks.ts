@@ -40,7 +40,7 @@ export function checkRoute(
     throw new Error("Invalid route configuration");
   if (legs.length !== stops.length - 1 || stops.length !== riders.length * 2)
     throw new Error("Incomplete route");
-  const members = new Map(riders.map((r) => [r.tgId, r]));
+  const members = new Map(riders.map((r) => [r.riderId, r]));
   if (
     members.size !== riders.length ||
     new Set(stops.map((s) => s.id)).size !== stops.length
@@ -66,7 +66,7 @@ export function checkRoute(
     if (stop.point.lat !== expected.lat || stop.point.lng !== expected.lng)
       throw new Error("Stop does not match confirmed pin");
     if (stop.kind === "PICKUP") {
-      if (onboard.has(rider.tgId) || finished.has(rider.tgId))
+      if (onboard.has(rider.riderId) || finished.has(rider.riderId))
         throw new Error("Repeated pickup");
       const eta = departureMs + seconds * 1000;
       if (
@@ -74,13 +74,13 @@ export function checkRoute(
         eta > Date.parse(rider.departureWindow.end)
       )
         throw new Error("Pickup outside accepted window");
-      onboard.set(rider.tgId, { distance, seconds });
+      onboard.set(rider.riderId, { distance, seconds });
       seats += rider.seatsNeeded;
       luggage += rider.luggageUnits;
       if (seats > capacity.seats || luggage > capacity.luggage)
         throw new Error("Segment capacity exceeded");
     } else {
-      const pickup = onboard.get(rider.tgId);
+      const pickup = onboard.get(rider.riderId);
       if (!pickup) throw new Error("Drop before pickup or repeated drop");
       const distanceM = distance - pickup.distance,
         durationS = seconds - pickup.seconds;
@@ -89,9 +89,9 @@ export function checkRoute(
         durationS - rider.soloDurationS > defaultPolicy.maxAddedSeconds
       )
         throw new Error("Rider detour exceeded");
-      metrics.push({ riderId: rider.tgId, distanceM, durationS });
-      onboard.delete(rider.tgId);
-      finished.add(rider.tgId);
+      metrics.push({ riderId: rider.riderId, distanceM, durationS });
+      onboard.delete(rider.riderId);
+      finished.add(rider.riderId);
       seats -= rider.seatsNeeded;
       luggage -= rider.luggageUnits;
     }

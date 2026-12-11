@@ -1,6 +1,6 @@
 # CostRide Web — Figma / UI rules (PWA)
 
-Product visual source of truth: [`DESIGN.md`](DESIGN.md). Behaviour: [`UX-CONTRACT.md`](UX-CONTRACT.md).
+Product visual source of truth: [`DESIGN.md`](DESIGN.md) + locked system [`design-system/sparo/MASTER.md`](design-system/sparo/MASTER.md). Behaviour: [`UX-CONTRACT.md`](UX-CONTRACT.md).
 
 This is a **standalone Progressive Web App** (not a Telegram Mini App). API lives in sibling `costride-api`.
 
@@ -33,6 +33,7 @@ Never hardcode hex colors/fonts/radii — use `var(--color-*)`, `var(--font-*)`,
 - Breakpoint `@media (max-width: 799px)`: task-first; context column hidden
 - Controls ≥48px; safe-area via `env(safe-area-inset-*)`
 - Light theme only
+- **Mobile-only product:** `DeviceGate` serves `RiderApp` on narrow/touch/standalone; desktop gets `MarketingLanding` (install PWA guidance) only
 
 ## Contracts
 

@@ -4,7 +4,10 @@ import { cn } from "@/lib/utils";
 import { Alert } from "./alert";
 import { ShadcnButton } from "./button";
 import { Dialog } from "./dialog";
+import { Input } from "./input";
 import { Label } from "./label";
+
+export { Input };
 
 export function Button({
   busy,
@@ -87,7 +90,7 @@ export function ConfirmDialog({
   busy,
   message,
   title = "Discard changes and sign out?",
-  description = "Unsaved profile or trip edits will be lost. Your rides, saved profile and saved trip draft stay in CoStride.",
+  description = "Unsaved profile or trip edits will be lost. Your rides, saved profile and saved trip draft stay in Sparo.",
   confirmLabel = "Discard and sign out",
   cancelLabel = "Keep editing",
   children,

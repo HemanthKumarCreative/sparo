@@ -1,4 +1,5 @@
 import { pointSchema, type Point } from "@costride/shared";
+import { DEMO_CURRENT_LOCATION, isDemoMode } from "./demo/mode";
 
 export class LocationError extends Error {
   constructor(readonly code: "DENIED" | "UNAVAILABLE" | "TIMEOUT" | "ABORTED") {
@@ -75,6 +76,16 @@ export async function locate(
   signal: AbortSignal,
   { automatic = false }: { automatic?: boolean } = {},
 ): Promise<Observation> {
+  // Demo: fixed “device GPS” at Innovative Multiplex Marathahalli — no browser prompt.
+  if (isDemoMode()) {
+    void automatic;
+    if (signal.aborted) throw new LocationError("ABORTED");
+    return observation(
+      DEMO_CURRENT_LOCATION.point.lat,
+      DEMO_CURRENT_LOCATION.point.lng,
+      18,
+    );
+  }
   if (!navigator.geolocation) throw new LocationError("UNAVAILABLE");
   return bounded<Observation>(signal, 8500, (resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
@@ -113,8 +124,8 @@ export async function locate(
 
 export function locationErrorText(error: unknown) {
   if (error instanceof LocationError && error.code === "DENIED")
-    return "Location access was declined. Search for a place or enter coordinates; your existing pin is unchanged.";
+    return "Location off — search a place instead.";
   if (error instanceof LocationError && error.code === "TIMEOUT")
-    return "Your location took too long. Try again, search for a place or enter coordinates.";
-  return "Your device couldn’t provide a current location. Search for a place or enter coordinates.";
+    return "Your location took too long. Try again or search for a place.";
+  return "Your device couldn’t provide a current location. Search for a place instead.";
 }

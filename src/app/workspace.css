@@ -1,9 +1,5 @@
 /* Workspace composition. Shared controls and map mechanics live in globals.css. */
 :root {
-  --surface-soft: #f3f7f8;
-  --surface-dark: #0f3d4c;
-  --text-on-dark: #f6f3ee;
-  --error-surface: #fff1f2;
   --space-panel: clamp(1rem, 2.5vw, 2rem);
 }
 [hidden] {
@@ -509,12 +505,18 @@ label:has(> select) {
 .disclosure > summary:hover {
   background: var(--surface-soft);
 }
-.disclosure > summary > span:last-child {
-  font-size: 1.25rem;
-  font-weight: 400;
+.disclosure > summary .disclosure-chevron {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  transition: transform 0.18s ease;
 }
-.disclosure[open] > summary > span:last-child {
-  transform: rotate(45deg);
+.disclosure[open] > summary .disclosure-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .disclosure > summary .disclosure-chevron {
+    transition: none;
+  }
 }
 .disclosure-body {
   padding: 0.25rem 1.2rem 1.25rem;
@@ -606,7 +608,8 @@ label:has(> select) {
 }
 @media (max-width: 799px) {
   .place-popover {
-    max-height: min(70dvh, var(--available-height));
+    max-height: min(50dvh, var(--available-height, 50dvh));
+    z-index: 70;
   }
 }
 .map-frame {
@@ -617,8 +620,8 @@ label:has(> select) {
   gap: 0.45rem;
   margin-block: 0.75rem 0.5rem;
 }
-.map-controls .button {
-  padding: 0.55rem 0.8rem;
+.map-controls .button.map-control-btn {
+  padding: 0;
 }
 .map-credit {
   font-size: 0.7rem;
@@ -1064,6 +1067,8 @@ label:has(> select) {
   min-height: 8rem;
   max-height: 28rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .chat-list li {
   max-width: 88%;
@@ -1203,6 +1208,52 @@ label:has(> select) {
   align-items: center;
   gap: 5rem;
   padding-block: 4rem;
+}
+
+@keyframes sparo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sparo-sign-in,
+.sparo-marketing-hero-copy {
+  animation: sparo-enter var(--motion-enter, 380ms) var(--ease-standard, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.sparo-sign-in {
+  animation-delay: 80ms;
+}
+
+/* Auth: fill remaining viewport, soft wash so a lean form doesn’t feel abandoned */
+.sparo-auth-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      90% 55% at 50% 0%,
+      color-mix(in srgb, var(--color-accent) 75%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      70% 50% at 50% 100%,
+      color-mix(in srgb, var(--color-primary) 8%, transparent),
+      transparent 65%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparo-sign-in,
+  .sparo-marketing-hero-copy {
+    animation: none;
+  }
 }
 .welcome-story h2 {
   font-size: clamp(2.5rem, 5vw, 4.5rem);
@@ -1532,7 +1583,8 @@ label:has(> select) {
   .map-frame {
     height: 19rem;
   }
-  .map-controls .button:last-child {
+  .map-controls:not(.map-controls-zoom):not(.map-controls-actions)
+    .button:last-child {
     flex-grow: 1;
   }
   .route-summary {

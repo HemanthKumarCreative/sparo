@@ -1,10 +1,6 @@
 import { z } from "zod"
 import { publicAreaSchema } from "./matches"
-
-const riderIdSchema = z
-  .string()
-  .regex(/^[1-9]\d{0,18}$/)
-  .refine((v) => BigInt(v) <= 9223372036854775807n)
+import { riderIdSchema } from "./schemas"
 
 export const reportCategorySchema = z.enum([
   "HARASSMENT",
@@ -95,6 +91,7 @@ export const trustSummarySchema = z
     historyStatus: z.enum(["AVAILABLE", "UNAVAILABLE"]),
   })
   .strict()
+export type TrustSummary = z.infer<typeof trustSummarySchema>
 export const deletionRequestSchema = z
   .object({
     rationale: z.string().trim().min(1).max(500).optional(),
@@ -116,5 +113,12 @@ export const blocksListSchema = z
       }),
     ),
     nextCursor: z.string().nullable(),
+  })
+  .strict()
+export const blockMutationResultSchema = z
+  .object({
+    subjectId: z.uuid(),
+    blocked: z.boolean(),
+    currentPoolRequiresReview: z.boolean().optional(),
   })
   .strict()

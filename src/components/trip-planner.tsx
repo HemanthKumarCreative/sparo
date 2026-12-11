@@ -14,13 +14,6 @@ import { LocationEditor } from "./location-editor";
 import { TripRouteStep } from "./trip-route-step";
 import { Icon } from "./workspace-ui";
 
-const stepButton = (current: boolean) =>
-  cn(
-    "!min-h-12 !justify-start !border-[var(--color-border)] !px-4 !py-3 !text-[0.86rem] max-md:!justify-center max-md:!rounded-[0.6rem] max-md:!px-1.5 max-md:!py-2 max-md:!text-[0.72rem]",
-    current &&
-      "!border-[var(--color-primary)] !bg-[var(--color-accent)] !text-[var(--color-primary)] hover:!bg-[var(--color-accent)]",
-  );
-
 function placeSummary(value: LocationDraft) {
   return value.point
     ? `${value.landmark || "Selected pin"} · ${value.point.lat.toFixed(6)}, ${value.point.lng.toFixed(6)}`
@@ -40,7 +33,7 @@ export function TripPlanner({
   onOpenRides: () => void;
 }) {
   const draft = useTripDraft(session),
-    [step, setStep] = useState<"pickup" | "drop" | "review">("pickup"),
+    [step, setStep] = useState<"pickup" | "drop" | "review">("drop"),
     [clearing, setClearing] = useState(false),
     title = useRef<HTMLHeadingElement>(null),
     restored = useRef(false),
@@ -48,60 +41,40 @@ export function TripPlanner({
   useEffect(() => {
     if (draft.loaded && !restored.current) {
       restored.current = true;
-      if (draft.data.pickup.confirmedAt)
-        setStep(draft.data.drop.confirmedAt ? "review" : "drop");
+      // Destination-first: drop → pickup → review
+      if (draft.data.drop.confirmedAt && draft.data.pickup.confirmedAt)
+        setStep("review");
+      else if (draft.data.drop.confirmedAt) setStep("pickup");
+      else setStep("drop");
     }
   }, [draft.loaded, draft.data]);
   useEffect(() => {
     if (active) title.current?.focus();
   }, [step, active, focusToken]);
   const canEdit = session.state === "ready",
-    bothConfirmed =
-      !!draft.data.pickup.confirmedAt && !!draft.data.drop.confirmedAt,
-    locating = step !== "review";
-  const renderStepNav = () => (
-    <nav
-      className="grid grid-cols-3 gap-2 max-md:gap-1.5"
-      aria-label="Location steps"
-    >
-      <Button
-        className={stepButton(step === "pickup")}
-        emphasis={step === "pickup" ? "solid" : "outline"}
-        aria-current={step === "pickup" ? "step" : undefined}
-        onClick={() => setStep("pickup")}
-      >
-        1 · Pickup {draft.data.pickup.confirmedAt ? "✓" : ""}
-      </Button>
-      <Button
-        className={stepButton(step === "drop")}
-        emphasis={step === "drop" ? "solid" : "outline"}
-        aria-current={step === "drop" ? "step" : undefined}
-        onClick={() => setStep("drop")}
-      >
-        2 · Destination {draft.data.drop.confirmedAt ? "✓" : ""}
-      </Button>
-      <Button
-        className={stepButton(step === "review")}
-        emphasis={step === "review" ? "solid" : "outline"}
-        aria-current={step === "review" ? "step" : undefined}
-        disabled={!bothConfirmed}
-        onClick={() => setStep("review")}
-      >
-        Review pins
-      </Button>
-    </nav>
-  );
+    locating = step !== "review"
+  const locatingTitle =
+    step === "drop"
+      ? "Where do you want to go?"
+      : step === "pickup"
+        ? "Set pickup"
+        : "Review your ride"
+  const advance = () => {
+    setStep((current) =>
+      current === "drop" ? "pickup" : current === "pickup" ? "review" : current,
+    )
+  }
   return (
     <div
       className={cn(
-        locating &&
-          "max-md:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))]",
+        (locating || step === "review") && "trip-locating-shell",
+        step === "review" && "trip-review-shell",
       )}
     >
       <header
         className={cn(
           "mb-8 flex items-start justify-between gap-6 max-md:mb-6 max-md:gap-4",
-          locating && "max-md:mb-3 max-md:items-center",
+          (locating || step === "review") && "max-md:sr-only max-md:mb-0",
         )}
       >
         <div className="min-w-0">
@@ -113,9 +86,11 @@ export function TripPlanner({
           <h1
             ref={title}
             tabIndex={-1}
-            className={cn(locating && "max-md:!text-[1.45rem] max-md:!mb-0")}
+            className={cn(
+              locating && "max-md:outline-none",
+            )}
           >
-            Where are you going?
+            {locating ? locatingTitle : "Where are you going?"}
           </h1>
           <p
             className={cn(
@@ -155,7 +130,10 @@ export function TripPlanner({
       ) : (
         <>
           <div
-            className="flex items-center gap-2 text-[0.78rem] font-semibold text-[var(--color-primary)] before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']"
+            className={cn(
+              "flex items-center gap-2 text-[0.78rem] font-semibold text-[var(--color-primary)] before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
+              locating && "max-md:sr-only",
+            )}
             role="status"
           >
             {draft.busy
@@ -246,8 +224,12 @@ export function TripPlanner({
                 <Button
                   emphasis="outline"
                   onClick={() => {
-                    draft.resolveConflict(false);
-                    setStep("pickup");
+                    const saved = draft.remote?.draft?.data
+                    draft.resolveConflict(false)
+                    if (saved?.drop.confirmedAt && saved.pickup.confirmedAt)
+                      setStep("review")
+                    else if (saved?.drop.confirmedAt) setStep("pickup")
+                    else setStep("drop")
                   }}
                 >
                   Use saved draft
@@ -258,17 +240,11 @@ export function TripPlanner({
               </div>
             </section>
           )}
-          {locating && (
-            <p className="mb-3 hidden text-[0.78rem] font-semibold text-[var(--color-muted)] max-md:block">
-              Step {step === "pickup" ? "1" : "2"} of 3 ·{" "}
-              {step === "pickup" ? "Pickup" : "Destination"}
-            </p>
-          )}
           <div className="flex flex-col">
             <div
               className={cn(
                 "rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-surface)] p-[clamp(1rem,2.5vw,2rem)] shadow-[0_1px_2px_rgb(28_25_23/0.04),0_12px_32px_rgb(15_61_76/0.05)] max-md:p-[1.15rem]",
-                locating
+                locating || step === "review"
                   ? "order-2 max-md:order-1 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none"
                   : "order-2",
               )}
@@ -281,84 +257,34 @@ export function TripPlanner({
                   session={session}
                   config={config}
                   automaticLocationAttempted={automaticLocationAttempted}
+                  mapBias={
+                    step === "pickup" ? draft.data.drop.point : null
+                  }
                   onChange={(next) =>
                     draft.update((prior) => ({ ...prior, [step]: next }))
                   }
-                  onConfirmed={() =>
-                    setStep(step === "pickup" ? "drop" : "review")
-                  }
+                  onPlaceChosen={advance}
                 />
               )}
               {step === "review" && (
-                <section className="pin-review" aria-label="Your selected route">
-                  <h2>
-                    {bothConfirmed
-                      ? "Both pins confirmed"
-                      : "Review your locations"}
-                  </h2>
-                  <div className="route-summary">
-                    {(["pickup", "drop"] as const).map((kind) => (
-                      <div className="review-stop" key={kind}>
-                        <h3>
-                          {kind === "pickup" ? "Pickup" : "Destination"}
-                        </h3>
-                        <p>
-                          {draft.data[kind].landmark ||
-                            draft.data[kind].query ||
-                            (draft.data[kind].point
-                              ? "Selected location"
-                              : "Not selected")}
-                        </p>
-                        <p className="field-help coordinates">
-                          {draft.data[kind].point &&
-                            `${draft.data[kind].point!.lat.toFixed(6)}, ${draft.data[kind].point!.lng.toFixed(6)} · `}
-                          {draft.data[kind].confirmedAt
-                            ? "Pin confirmed by you."
-                            : "This pin still needs your confirmation."}
-                        </p>
-                        <Button
-                          emphasis="outline"
-                          onClick={() => setStep(kind)}
-                        >
-                          Edit {kind === "pickup" ? "pickup" : "destination"}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="field-help">
-                    These are your selected coordinates. Road access and route
-                    feasibility must still be checked before a ride can be
-                    arranged.
-                  </p>
-                  <TripRouteStep
-                    onOpenRides={onOpenRides}
-                    data={draft.data}
-                    session={session}
-                    config={config}
-                    active={active}
-                    edit={setStep}
-                    conflict={draft.conflict}
-                    update={(settings) =>
-                      draft.update((prior) => ({ ...prior, settings }))
-                    }
-                  />
-                </section>
+                <TripRouteStep
+                  onOpenRides={onOpenRides}
+                  data={draft.data}
+                  session={session}
+                  config={config}
+                  active={active}
+                  edit={setStep}
+                  conflict={draft.conflict}
+                  update={(settings) =>
+                    draft.update((prior) => ({ ...prior, settings }))
+                  }
+                />
               )}
-            </div>
-            <div
-              className={cn(
-                "my-6 max-md:my-5",
-                locating
-                  ? "order-1 max-md:order-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:my-0 max-md:border-t max-md:border-[var(--color-border)] max-md:bg-[color-mix(in_srgb,var(--color-surface)_96%,transparent)] max-md:px-3 max-md:pt-2.5 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] max-md:shadow-[0_-8px_24px_rgb(15_61_76/0.08)] max-md:backdrop-blur-sm"
-                  : "order-1",
-              )}
-            >
-              {renderStepNav()}
             </div>
             <div
               className={cn(
                 "draft-actions order-3",
-                locating && "max-md:mt-4",
+                (locating || step === "review") && "max-md:hidden",
               )}
             >
               <p className="field-help">
@@ -380,9 +306,9 @@ export function TripPlanner({
             open={clearing}
             onClose={() => setClearing(false)}
             onConfirm={() => {
-              automaticLocationAttempted.current = true;
+              automaticLocationAttempted.current = false;
               draft.update(emptyTripDraft());
-              setStep("pickup");
+              setStep("drop");
               setClearing(false);
             }}
             busy={false}

@@ -1,7 +1,6 @@
 "use client";
-import { Disclosure, Icon } from "./workspace-ui";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { pointSchema, type Point, type LocationDraft } from "@costride/shared";
+import { type Point, type LocationDraft } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { ApiError } from "../lib/api";
 import {
@@ -11,11 +10,10 @@ import {
   type Observation,
 } from "../lib/location";
 import type { useRiderSession } from "../lib/use-rider-session";
-import { Button, FormField, Status } from "./ui";
+import { Button, Status } from "./ui";
 import { LocationMap } from "./location-map";
 import { PlaceCredits } from "./place-credits";
 import { useAutomaticPickup } from "../lib/use-automatic-pickup";
-import { deviceTimeZone, localTimestamp } from "../lib/time-zone";
 import {
   usePlaceSearch,
   type PlaceSearchResult,
@@ -27,23 +25,26 @@ export function LocationEditor({
   kind,
   value,
   onChange,
-  onConfirmed,
   config,
   session,
   automaticLocationAttempted,
+  mapBias = null,
+  onPlaceChosen,
 }: {
   kind: "pickup" | "drop";
   value: LocationDraft;
   onChange: (next: LocationDraft) => void;
-  onConfirmed: () => void;
   config: MapConfig | null;
   session: ReturnType<typeof useRiderSession>;
   automaticLocationAttempted: RefObject<boolean>;
+  /** Camera context for an unset drop — never applied as the drop pin. */
+  mapBias?: Point | null;
+  /** Rider picked a place. Not called when a saved pin is only displayed. */
+  onPlaceChosen?: () => void;
 }) {
   const label = kind === "pickup" ? "pickup" : "destination",
     { api, fail, state } = session,
-    disabled = state !== "ready";
-  const [observationZone] = useState(deviceTimeZone);
+    disabled = state !== "ready"
   const automatic = useAutomaticPickup({
     enabled: kind === "pickup" && !disabled,
     value,
@@ -76,14 +77,9 @@ export function LocationEditor({
     composing,
     searchActive,
   });
-  const [busy, setBusy] = useState<"location" | "place" | "confirm" | null>(
-    null,
-  );
+  const [busy, setBusy] = useState<"location" | "place" | null>(null);
   const [error, setError] = useState("");
-  const [confirmHint, setConfirmHint] = useState("");
-  const [coordinateError, setCoordinateError] = useState("");
   const [nativeDenied, setNativeDenied] = useState(false);
-  const confirmButton = useRef<HTMLButtonElement>(null);
   const [area, setArea] = useState<
     "checking" | "inside" | "outside" | "unavailable" | null
   >(null);
@@ -95,7 +91,6 @@ export function LocationEditor({
   const change = useRef(onChange);
   const action = useRef<AbortController | null>(null);
   const alive = useRef(true);
-  const coordinate = useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchGroup = useRef<HTMLDivElement>(null);
   const pointSummary = useRef<HTMLParagraphElement>(null);
@@ -157,7 +152,7 @@ export function LocationEditor({
             setReverseMessage(
               response.results.length
                 ? ""
-                : "No nearby address found. Your selected coordinates remain valid for review.",
+                : "No nearby address found. Your selected pin remains valid.",
             );
           }
         })
@@ -165,7 +160,7 @@ export function LocationEditor({
           if (!controller.signal.aborted) {
             fail(caught);
             setReverseMessage(
-              "An address couldn’t be loaded. Check the coordinates and add your own landmark.",
+              "An address couldn’t be loaded. Your selected pin is unchanged.",
             );
           }
         });
@@ -185,24 +180,20 @@ export function LocationEditor({
       setSelectedPlace(null);
       setSelectedCredits([]);
     }
+    const observedAt =
+      observation?.observedAt ?? new Date().toISOString();
     change.current({
       ...current.current,
       point,
       source,
       latitude: String(point.lat),
       longitude: String(point.lng),
-      observedAt: observation?.observedAt ?? new Date().toISOString(),
+      observedAt,
       accuracyM: observation?.accuracyM ?? null,
-      confirmedAt: null,
+      confirmedAt: observedAt,
     });
-    setCoordinateError("");
     setError("");
-    setConfirmHint(
-      source === "BROWSER"
-        ? `Current location filled your ${label}. Check the pin, then confirm — CoStride never confirms for you.`
-        : `Pin selected for your ${label}. Review it, then confirm to continue.`,
-    );
-    requestAnimationFrame(() => confirmButton.current?.focus());
+    onPlaceChosen?.();
   }
   function begin(kind: NonNullable<typeof busy>) {
     if (flight.current || disabled) return null;
@@ -265,100 +256,13 @@ export function LocationEditor({
         setError(
           expired
             ? "Those suggestions expired. Your pin is unchanged. Open the refreshed suggestions and choose again."
-            : "That place couldn’t be loaded. Your pin is unchanged. Choose it again or enter coordinates.",
+            : "That place couldn’t be loaded. Your pin is unchanged. Choose it again.",
         );
       }
     } finally {
       finish(controller);
     }
   }
-  function manual() {
-    automatic.cancel();
-    const lat = value.latitude.trim(),
-      lng = value.longitude.trim(),
-      number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-    const parsed = pointSchema.safeParse({
-      lat: Number(lat),
-      lng: Number(lng),
-    });
-    if (!number.test(lat) || !number.test(lng) || !parsed.success) {
-      setCoordinateError(
-        "Enter a latitude from −90 to 90 and longitude from −180 to 180.",
-      );
-      coordinate.current?.focus();
-      return;
-    }
-    choose(parsed.data, "MANUAL");
-  }
-  async function confirm() {
-    if (!value.point) {
-      setError("Choose a pin before confirming.");
-      coordinate.current?.focus();
-      return;
-    }
-    if (
-      Number(value.latitude) !== value.point.lat ||
-      Number(value.longitude) !== value.point.lng ||
-      !value.latitude.trim() ||
-      !value.longitude.trim()
-    ) {
-      setCoordinateError(
-        "Apply the edited coordinates before confirming this pin.",
-      );
-      coordinate.current?.focus();
-      return;
-    }
-    if (area === "outside") {
-      setError(
-        "This pin is outside the service area. Choose another location before confirming.",
-      );
-      return;
-    }
-    const controller = begin("confirm");
-    if (!controller) return;
-    try {
-      const result = await api.checkLocation(value.point, controller.signal);
-      if (!alive.current || controller.signal.aborted) return;
-      if (!result.inServiceArea) {
-        setArea("outside");
-        setError(
-          "This pin is outside the service area. Choose another location before confirming.",
-        );
-        return;
-      }
-      setConfirmHint("");
-      change.current({
-        ...current.current,
-        confirmedAt: new Date().toISOString(),
-      });
-      onConfirmed();
-    } catch (caught) {
-      if (alive.current && !controller.signal.aborted) {
-        fail(caught);
-        setError(
-          "The service area couldn’t be checked. Your pin is saved as a draft. Retry before confirming.",
-        );
-      }
-    } finally {
-      finish(controller);
-    }
-  }
-  function clearConfirmation() {
-    automatic.cancel();
-    setConfirmHint(`Edit your ${label} pin, then confirm again to continue.`);
-    change.current({ ...current.current, confirmedAt: null });
-  }
-  const pendingConfirm = !!value.point && !value.confirmedAt;
-  const canConfirm =
-    !!value.point &&
-    !disabled &&
-    area !== "outside" &&
-    (busy === null || busy === "confirm");
-  useEffect(() => {
-    if (!pendingConfirm) return;
-    if (value.source !== "BROWSER") return;
-    requestAnimationFrame(() => confirmButton.current?.focus());
-  }, [pendingConfirm, value.source, pointKey]);
   const locked = disabled || !!busy;
   function clearSearch() {
     automatic.cancel();
@@ -370,313 +274,193 @@ export function LocationEditor({
     setSearchError("");
     change.current({ ...current.current, query: "" });
   }
+  const placeName =
+    value.landmark ||
+    selectedPlace?.label ||
+    value.query ||
+    (nearby ? nearby : "")
+  const locateError =
+    error &&
+    (busy === null || busy === "location") &&
+    (nativeDenied || !value.point)
+      ? error
+      : ""
+
+  const searchBlock = (
+    <PlaceSearchCombobox
+      label={label}
+      query={value.query}
+      locked={locked}
+      selectedPlace={selectedPlace}
+      setSelectedPlace={setSelectedPlace}
+      results={results}
+      searching={searching}
+      searchError={searchError}
+      searchCredits={searchCredits}
+      selectedCredits={selectedCredits}
+      popupWidth={popupWidth}
+      searchGroup={searchGroup}
+      searchInput={searchInput}
+      onInputChange={(query) => {
+        automatic.cancel()
+        setSelectedPlace(null)
+        setSelectedCredits([])
+        searchActive.current = true
+        // Keep the default / current pin until the rider picks a new place or moves the map.
+        change.current({
+          ...current.current,
+          query,
+        })
+      }}
+      onSelectPlace={selectPlace}
+      onClear={clearSearch}
+      onOpenChange={(open) => {
+        setMenuOpen(open)
+        if (open && !searchActive.current) {
+          searchActive.current = true
+          if (!results.length) setSearchAttempt((attempt) => attempt + 1)
+        }
+      }}
+      setComposing={setComposing}
+      onCompositionStart={automatic.cancel}
+    />
+  )
+
+  const locatingBusy =
+    busy === "location" || automatic.pending || busy === "place"
+  const lowAccuracy =
+    !!value.point &&
+    value.source === "BROWSER" &&
+    value.accuracyM !== null &&
+    value.accuracyM > 40
+  const detailsActive =
+    !!locateError ||
+    !!searchError ||
+    locatingBusy ||
+    lowAccuracy ||
+    area === "outside" ||
+    area === "unavailable" ||
+    (!!error && !locateError)
+
+  const detailsBlock = (
+    <>
+      {/* MapLibre already shows gesture hints; centre pin is the drag affordance. */}
+      <p ref={pointSummary} tabIndex={-1} className="sr-only">
+        {value.point
+          ? placeName ||
+            `${value.point.lat.toFixed(5)}, ${value.point.lng.toFixed(5)}`
+          : `Search for a ${label}, use current location, or drag the map under the pin.`}
+      </p>
+
+      {locateError ? <Status error>{locateError}</Status> : null}
+      {error && !locateError ? <Status error>{error}</Status> : null}
+      {searchError ? (
+        <div className="grid gap-2">
+          <Status error>{searchError}</Status>
+          <Button
+            emphasis="outline"
+            className="!min-h-12"
+            disabled={locked}
+            onClick={() => {
+              searchActive.current = true
+              setSearchAttempt((n) => n + 1)
+            }}
+          >
+            Retry search
+          </Button>
+        </div>
+      ) : null}
+      {busy === "place" ? <Status>Loading place…</Status> : null}
+      {busy === "location" || automatic.pending ? (
+        <p className="location-gps-note" role="status">
+          Finding your location…
+        </p>
+      ) : null}
+
+      {lowAccuracy ? (
+        <p className="m-0 text-[0.78rem] text-muted">
+          Low GPS accuracy (~{Math.ceil(value.accuracyM!)} m). Nudge the map if
+          needed.
+        </p>
+      ) : null}
+
+      {reverseMessage ? (
+        <p className="field-help max-md:hidden">{reverseMessage}</p>
+      ) : null}
+      <div className="max-md:hidden">
+        <PlaceCredits html={credits} />
+      </div>
+
+      {area === "outside" ? (
+        <Status error>Outside the service area. Move the pin.</Status>
+      ) : null}
+      {area === "unavailable" ? (
+        <div className="grid gap-2">
+          <Status error>Couldn’t verify the service area.</Status>
+          <Button
+            emphasis="outline"
+            disabled={locked}
+            onClick={() => setCheckAttempt((n) => n + 1)}
+          >
+            Retry check
+          </Button>
+        </div>
+      ) : null}
+    </>
+  )
+
   return (
-    <div data-menu-open={menuOpen || undefined} className="location-sheet">
-      <h2 className="mb-1 text-[1.4rem] max-md:mb-0.5 max-md:text-[1.15rem]">
+    <div
+      data-menu-open={menuOpen || undefined}
+      className="location-sheet"
+    >
+      <h2 className="mb-1 text-[1.4rem] max-md:sr-only">
         Choose your {label}
       </h2>
-      <p className="field-help max-md:mb-3 max-md:min-h-0">
-        Search an address or move the map to choose a safe meeting point.
-      </p>
-      <div className="mt-6 grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-start gap-x-8 max-[1199px]:mt-4 max-[1199px]:grid-cols-1 max-md:mt-0">
-        <div className="col-start-1 row-start-1 max-[1199px]:col-auto max-[1199px]:row-auto max-md:contents">
-          <div className="max-md:order-1">
-            <PlaceSearchCombobox
-              label={label}
-              query={value.query}
-              locked={locked}
-              selectedPlace={selectedPlace}
-              setSelectedPlace={setSelectedPlace}
-              results={results}
-              searching={searching}
-              searchError={searchError}
-              searchCredits={searchCredits}
-              selectedCredits={selectedCredits}
-              popupWidth={popupWidth}
-              searchGroup={searchGroup}
-              searchInput={searchInput}
-              onInputChange={(query) => {
-                automatic.cancel();
-                setSelectedPlace(null);
-                setSelectedCredits([]);
-                searchActive.current = true;
-                change.current({ ...current.current, query, confirmedAt: null });
-              }}
-              onSelectPlace={selectPlace}
-              onClear={clearSearch}
-              onOpenChange={(open) => {
-                setMenuOpen(open);
-                if (open && !searchActive.current) {
-                  searchActive.current = true;
-                  if (!results.length)
-                    setSearchAttempt((attempt) => attempt + 1);
-                }
-              }}
-              setComposing={setComposing}
-              onCompositionStart={automatic.cancel}
+
+      <div className="location-compose">
+        <div className="location-search-region">{searchBlock}</div>
+        <div
+          className={cn(
+            "location-map-region",
+            menuOpen && "location-map-region-dimmed",
+          )}
+        >
+          <div className="location-map-shell">
+            <LocationMap
+              point={value.point}
+              config={config}
+              disabled={locked}
+              pinKind={kind}
+              bias={kind === "drop" ? mapBias : null}
+              placeLabel={
+                value.point
+                  ? placeName ||
+                    nearby ||
+                    `${value.point.lat.toFixed(5)}, ${value.point.lng.toFixed(5)}`
+                  : null
+              }
+              onChange={(point) => choose(point, "MAP")}
+              onInteraction={automatic.cancel}
+              onLocate={
+                kind === "pickup" ? () => void useLocation() : undefined
+              }
+              locateBusy={busy === "location" || automatic.pending}
+              locateDisabled={
+                disabled || (busy !== null && busy !== "location")
+              }
             />
-            {searchError && (
-              <>
-                <Status error>{searchError}</Status>
-                <Button
-                  emphasis="outline"
-                  disabled={locked}
-                  onClick={() => {
-                    searchActive.current = true;
-                    setSearchAttempt((n) => n + 1);
-                  }}
-                >
-                  Retry place search
-                </Button>
-              </>
-            )}
           </div>
-          <div
-            className={cn(
-              "mt-3 mb-2 flex flex-wrap gap-2.5 max-md:order-3 [&_.button]:!w-full",
-              menuOpen && "max-md:hidden",
-            )}
-          >
-            <Button
-              emphasis="outline"
-              busy={busy === "location"}
-              disabled={disabled || (busy !== null && busy !== "location")}
-              onClick={() => void useLocation()}
-            >
-              <Icon name="pin" /> Use current location
-            </Button>
-            {nativeDenied && (
-              <Button
-                emphasis="ghost"
-                disabled={locked}
-                onClick={() => void useLocation()}
-              >
-                Try browser location
-              </Button>
-            )}
-          </div>
-          {busy === "place" && <Status>Loading selected place…</Status>}
         </div>
         <div
           className={cn(
-            "col-start-2 row-span-2 row-start-1 min-w-0 max-[1199px]:col-auto max-[1199px]:row-auto max-[1199px]:row-span-1 max-[1199px]:my-4 max-md:order-4",
-            menuOpen && "max-md:hidden",
+            "location-details-region",
+            !detailsActive && "location-details-region-idle",
           )}
         >
-          <LocationMap
-            point={value.point}
-            config={config}
-            disabled={locked}
-            onChange={(point) => choose(point, "MAP")}
-            onInteraction={automatic.cancel}
-          />
-        </div>
-        <div className="col-start-1 row-start-2 min-w-0 max-[1199px]:col-auto max-[1199px]:row-auto max-md:order-2">
-          {/* Cancelling GPS on pointer-down must not move the map or its controls. */}
-          {(automatic.pending || (automatic.message && !value.point)) && (
-            <Status>
-              {automatic.pending
-                ? "Finding your current location… You can still search or enter coordinates."
-                : automatic.message}
-            </Status>
-          )}
-          <p
-            ref={pointSummary}
-            tabIndex={-1}
-            className="my-2 break-words text-[0.8rem] font-medium text-[var(--color-muted)]"
-          >
-            {value.point
-              ? `Selected pin: ${value.point.lat.toFixed(6)}, ${value.point.lng.toFixed(6)}`
-              : "No pin selected yet."}
-          </p>
-          {value.point && (
-            <>
-              {value.source === "BROWSER" ? (
-                <p className="border-l-[3px] border-[var(--color-primary)] bg-[var(--color-background)] px-3 py-2 text-[0.88rem]">
-                  {value.accuracyM === null
-                    ? "Location accuracy is unknown. Check the pin carefully."
-                    : value.accuracyM > 40
-                      ? `Low accuracy: approximately ${Math.ceil(value.accuracyM)} metres. Adjust the pin to a safe pickup or drop-off point.`
-                      : `Device accuracy: approximately ${Math.ceil(value.accuracyM)} metres. Check the pin before confirming.`}
-                  <br />
-                  Observed {localTimestamp(value.observedAt!, observationZone)}.
-                  This is not live tracking.
-                </p>
-              ) : (
-                <p className="field-help">
-                  Chosen manually or from search. Device accuracy does not
-                  apply.
-                </p>
-              )}
-              {nearby && (
-                <p className="break-words text-[0.85rem]">
-                  <strong>Nearby address</strong>
-                  <br />
-                  {nearby}
-                </p>
-              )}
-              {reverseMessage && <p className="field-help">{reverseMessage}</p>}
-              <PlaceCredits html={credits} />
-              {area === "checking" && (
-                <p className="field-help" role="status">
-                  Checking service area…
-                </p>
-              )}
-              {area === "inside" && (
-                <p className="field-help">
-                  Inside the service area. Road access still needs route
-                  validation.
-                </p>
-              )}
-              {area === "outside" && (
-                <Status error>
-                  Outside the service area. Move your pin to another pickup or
-                  destination.
-                </Status>
-              )}
-              {area === "unavailable" && (
-                <>
-                  <Status error>
-                    The service area couldn’t be checked. Your coordinates are
-                    retained.
-                  </Status>
-                  <Button
-                    emphasis="outline"
-                    disabled={locked}
-                    onClick={() => setCheckAttempt((n) => n + 1)}
-                  >
-                    Retry location check
-                  </Button>
-                </>
-              )}
-            </>
-          )}
-          {value.confirmedAt && value.point ? (
-            <div
-              className="my-4 grid gap-2.5 rounded-[0.8rem] border border-[var(--color-border)] bg-[var(--color-accent)] p-4"
-              role="status"
-            >
-              <Status>
-                {kind === "pickup" ? "Pickup" : "Destination"} pin confirmed.
-                You can change it if this is the wrong meeting point.
-              </Status>
-              <Button
-                emphasis="outline"
-                disabled={locked}
-                onClick={clearConfirmation}
-              >
-                Change {label} pin
-              </Button>
-            </div>
-          ) : null}
-          {pendingConfirm ? (
-            <div className="my-4 grid gap-2.5 rounded-[0.8rem] border border-[var(--color-border)] bg-[var(--color-accent)] p-4">
-              <Status>
-                {confirmHint ||
-                  automatic.message ||
-                  `Pin ready for your ${label}. Confirm a safe, reachable point — an address suggestion does not verify which side of the road or terminal is accessible.`}
-              </Status>
-              {error && <Status error>{error}</Status>}
-              <Button
-                ref={confirmButton}
-                busy={busy === "confirm"}
-                disabled={!canConfirm}
-                onClick={() => void confirm()}
-              >
-                Confirm {label} pin
-              </Button>
-              <p className="field-help">
-                Selecting or auto-filling a location never finishes this step on
-                its own.
-              </p>
-            </div>
-          ) : null}
-          {!value.point && error && <Status error>{error}</Status>}
-          <FormField
-            id={`${kind}-landmark`}
-            label="Landmark, gate or road side (optional)"
-            hint="Add a short note for your co-riders. Check terminal, gate and carriageway access."
-          >
-            <input
-              id={`${kind}-landmark`}
-              maxLength={200}
-              autoComplete="off"
-              disabled={locked}
-              value={value.landmark}
-              aria-describedby={`${kind}-landmark-help`}
-              onChange={(event) => {
-                const landmark = event.target.value;
-                automatic.cancel();
-                setConfirmHint("");
-                onChange({
-                  ...value,
-                  landmark,
-                  confirmedAt: null,
-                });
-              }}
-            />
-          </FormField>
-          <Disclosure title="Enter coordinates manually">
-            <div className="mt-2 grid grid-cols-2 gap-3 max-[380px]:grid-cols-1 [&_.field]:mb-0">
-              <FormField
-                id={`${kind}-latitude`}
-                label="Latitude"
-                hint="Decimal degrees, −90 to 90."
-                error={coordinateError}
-              >
-                <input
-                  ref={coordinate}
-                  id={`${kind}-latitude`}
-                  inputMode="decimal"
-                  value={value.latitude}
-                  maxLength={24}
-                  disabled={locked}
-                  aria-invalid={!!coordinateError}
-                  aria-describedby={`${kind}-latitude-help`}
-                  onChange={(event) => {
-                    const latitude = event.target.value;
-                    automatic.cancel();
-                    setCoordinateError("");
-                    setConfirmHint("");
-                    onChange({
-                      ...value,
-                      latitude,
-                      confirmedAt: null,
-                    });
-                  }}
-                />
-              </FormField>
-              <FormField
-                id={`${kind}-longitude`}
-                label="Longitude"
-                hint="Decimal degrees, −180 to 180."
-              >
-                <input
-                  id={`${kind}-longitude`}
-                  inputMode="decimal"
-                  value={value.longitude}
-                  maxLength={24}
-                  disabled={locked}
-                  aria-describedby={`${kind}-longitude-help`}
-                  onChange={(event) => {
-                    const longitude = event.target.value;
-                    automatic.cancel();
-                    setConfirmHint("");
-                    onChange({
-                      ...value,
-                      longitude,
-                      confirmedAt: null,
-                    });
-                  }}
-                />
-              </FormField>
-            </div>
-            <Button emphasis="outline" disabled={locked} onClick={manual}>
-              Apply coordinates
-            </Button>
-          </Disclosure>
+          {detailsBlock}
         </div>
       </div>
     </div>
-  );
+  )
 }

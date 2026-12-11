@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-/** E.164 phone number used for sign-in and profile identity. */
+/** E.164 phone number used for sign-in. */
 export const phoneE164Schema = z
   .string()
   .regex(/^\+[1-9]\d{6,14}$/, "Use international format, e.g. +919876543210");
-/** Numeric rider identifier returned by the API for pools and legs. */
-export const riderIdSchema = z.string().regex(/^[1-9]\d{0,18}$/);
+/** UUID rider identifier returned by the API for pools and legs. */
+export const riderIdSchema = z.uuid();
 export const pointSchema = z
   .object({
     lat: z.number().min(-90).max(90),
@@ -48,10 +48,10 @@ export const paymentStatusSchema = z.enum([
   "DISPUTED",
 ]);
 export const riderLegSchema = z.object({
-  tgId: riderIdSchema,
+  riderId: riderIdSchema,
   pickup: geoPointSchema,
   drop: geoPointSchema,
-  seatsNeeded: z.union([z.literal(1), z.literal(2)]),
+  seatsNeeded: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   luggageUnits: z.number().int().min(0).max(20),
   soloDistanceM: z.number().int().positive().max(1_000_000),
   soloDurationS: z.number().int().min(0).max(86400),
@@ -74,9 +74,10 @@ export const tripRequestSchema = z
     pickup: geoPointSchema,
     drop: geoPointSchema,
     departureWindow: departureWindowSchema,
-    seatsNeeded: z.union([z.literal(1), z.literal(2)]),
+    seatsNeeded: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     luggageUnits: z.number().int().min(0).max(20),
     womenOnly: z.boolean(),
+    menOnly: z.boolean().optional(),
     verifiedOnly: z.boolean(),
   })
   .strict();

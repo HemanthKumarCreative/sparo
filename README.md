@@ -31,6 +31,16 @@ pnpm dev
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Sign in with a phone number that your API accepts; sessions are held in memory in the tab only.
 
+### Demo mode (no API)
+
+Set in `.env.local`:
+
+```env
+NEXT_PUBLIC_DEMO_MODE=true
+```
+
+Restart the Next.js server. The PWA uses in-memory fixtures — no OTP SMS, REST, or Socket.IO calls. Sign in with any +91 number and code `000000` (any 4–8 digit code also works). A banner confirms demo mode is on.
+
 ## Production build
 
 ```bash

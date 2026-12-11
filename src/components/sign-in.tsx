@@ -1,159 +1,240 @@
-"use client";
-import { useRef, useState, type FormEvent } from "react";
-import { phoneE164Schema } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
-import { Button, FormField, Status } from "./ui";
+"use client"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { phoneE164Schema } from "@costride/shared"
+import type { useRiderSession } from "../lib/use-rider-session"
+import { DEMO_OTP_CODE, isDemoMode } from "../lib/demo/mode"
+import { Button, FormField, Status } from "./ui"
 
-type Session = ReturnType<typeof useRiderSession>;
+type Session = ReturnType<typeof useRiderSession>
 
-const normalizePhone = (value: string) => {
-  const trimmed = value.trim().replace(/\s+/g, "");
-  if (trimmed.startsWith("+")) return trimmed;
-  if (/^\d{10}$/.test(trimmed)) return `+91${trimmed}`;
-  return trimmed;
-};
+const COUNTRY_CODE = "+91"
+const NATIONAL_LEN = 10
 
-export function SignIn({ session }: { session: Session }) {
-  const [phone, setPhone] = useState(session.otpPhone || "");
-  const [code, setCode] = useState("");
-  const [fieldError, setFieldError] = useState("");
-  const [busy, setBusy] = useState<"phone" | "code" | null>(null);
-  const codeRef = useRef<HTMLInputElement>(null);
-  const otpStep = session.state === "otp_sent";
+const toNationalDigits = (value: string) => {
+  const digits = value.replace(/\D/g, "")
+  if (value.trim().startsWith("+91")) return digits.slice(-NATIONAL_LEN)
+  if (digits.length > NATIONAL_LEN) return digits.slice(-NATIONAL_LEN)
+  return digits.slice(0, NATIONAL_LEN)
+}
 
-  async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = normalizePhone(phone);
-    const parsed = phoneE164Schema.safeParse(normalized);
-    if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? "Enter a valid phone number.");
-      return;
+const toE164 = (national: string) =>
+  `${COUNTRY_CODE}${toNationalDigits(national)}`
+
+const maskPhone = (e164: string) => {
+  const digits = e164.replace(/\D/g, "")
+  if (digits.length < 4) return e164
+  return `${COUNTRY_CODE} •••• ${digits.slice(-4)}`
+}
+
+export const SignIn = ({ session }: { session: Session }) => {
+  const [national, setNational] = useState(() =>
+    toNationalDigits(session.otpPhone || ""),
+  )
+  const [code, setCode] = useState("")
+  const [fieldError, setFieldError] = useState("")
+  const [busy, setBusy] = useState<"phone" | "code" | null>(null)
+  const phoneRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const otpStep = session.state === "otp_sent"
+  const activeE164 = session.otpPhone || toE164(national)
+
+  useEffect(() => {
+    if (!otpStep) return
+    codeRef.current?.focus()
+  }, [otpStep])
+
+  const handlePhoneChange = (raw: string) => {
+    setNational(toNationalDigits(raw))
+    setFieldError("")
+  }
+
+  const handlePhoneSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const e164 = toE164(national)
+    if (national.length !== NATIONAL_LEN) {
+      setFieldError("Enter your 10-digit mobile number.")
+      phoneRef.current?.focus()
+      return
     }
-    setFieldError("");
-    setBusy("phone");
+    const parsed = phoneE164Schema.safeParse(e164)
+    if (!parsed.success) {
+      setFieldError(
+        parsed.error.issues[0]?.message ?? "Enter a valid phone number.",
+      )
+      phoneRef.current?.focus()
+      return
+    }
+    setFieldError("")
+    setBusy("phone")
     try {
-      await session.requestOtp(parsed.data);
-      codeRef.current?.focus();
+      await session.requestOtp(parsed.data)
     } finally {
-      setBusy(null);
+      setBusy(null)
     }
   }
 
-  async function handleCodeSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = normalizePhone(phone || session.otpPhone);
-    const digits = code.trim().replace(/\s/g, "");
+  const handleCodeSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const digits = code.trim().replace(/[\s-]/g, "")
     if (!/^\d{4,8}$/.test(digits)) {
-      setFieldError("Enter the code from your SMS.");
-      codeRef.current?.focus();
-      return;
+      setFieldError("Enter the SMS code.")
+      codeRef.current?.focus()
+      return
     }
-    setFieldError("");
-    setBusy("code");
+    setFieldError("")
+    setBusy("code")
     try {
-      await session.verifyOtp(normalized, digits);
+      await session.verifyOtp(activeE164, digits)
     } finally {
-      setBusy(null);
+      setBusy(null)
     }
+  }
+
+  const handleUseDifferentNumber = () => {
+    setCode("")
+    setFieldError("")
+    setNational(toNationalDigits(session.otpPhone || national))
+    session.resetSignIn()
   }
 
   return (
-    <div className="rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-surface)] p-9 max-md:p-6">
-      <span className="eyebrow mb-5 block">Welcome aboard</span>
-      <h1 className="text-[1.9rem]">
-        {otpStep ? "Enter your code" : "Sign in with your phone"}
-      </h1>
-      <p className="intro mb-4">
-        {otpStep
-          ? "We sent a one-time code by SMS. It expires shortly."
-          : "Use the mobile number you ride with. No separate password."}
-      </p>
-      {session.message && (
-        <div className="connect-status mb-4">
-          <Status error={session.state === "error" || session.state === "expired"}>
-            {session.message}
-          </Status>
+    <div className="sparo-sign-in relative overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface p-6 shadow-[0_12px_40px_color-mix(in_srgb,var(--color-ink)_8%,transparent)] sm:p-8">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(120%_80%_at_0%_0%,color-mix(in_srgb,var(--color-accent)_85%,transparent),transparent_70%)]"
+        aria-hidden="true"
+      />
+      <div className="relative grid gap-6">
+        <div className="grid gap-1.5">
+          <h1 className="m-0 font-display text-[1.65rem] font-bold tracking-tight text-ink sm:text-[1.85rem]">
+            {otpStep ? "Enter your code" : "Sign in with your phone"}
+          </h1>
+          {otpStep ? (
+            <p className="m-0 text-[0.95rem] leading-relaxed text-muted">
+              Sent to {maskPhone(activeE164)}
+              {isDemoMode() ? ` · demo code ${DEMO_OTP_CODE}` : ""}
+            </p>
+          ) : (
+            <p className="m-0 text-[0.95rem] leading-relaxed text-muted">
+              {isDemoMode()
+                ? "Demo mode — any Indian mobile works; use code 000000."
+                : "We’ll text you a one-time code."}
+            </p>
+          )}
         </div>
-      )}
-      {!otpStep ? (
-        <form noValidate onSubmit={(e) => void handlePhoneSubmit(e)} className="grid gap-[var(--spacing-field-gap)]">
-          <FormField
-            id="sign-in-phone"
-            label="Phone number"
-            hint="Include country code, e.g. +91 98765 43210"
-            error={fieldError}
+
+        {session.message ? (
+          <div className="connect-status">
+            <Status
+              error={session.state === "error" || session.state === "expired"}
+            >
+              {session.message}
+            </Status>
+          </div>
+        ) : null}
+
+        {!otpStep ? (
+          <form
+            noValidate
+            onSubmit={(e) => void handlePhoneSubmit(e)}
+            className="grid gap-5"
           >
-            <input
+            <FormField
               id="sign-in-phone"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+91XXXXXXXXXX"
-              className="min-h-[var(--spacing-control-height)] w-full"
-              value={phone}
+              label="Phone number"
+              hint="10-digit Indian mobile number"
+              error={fieldError}
+            >
+              <div
+                className="phone-field"
+                data-invalid={fieldError ? "true" : undefined}
+                data-disabled={busy !== null ? "true" : undefined}
+              >
+                <span className="phone-field-prefix" aria-hidden="true">
+                  {COUNTRY_CODE}
+                </span>
+                <input
+                  ref={phoneRef}
+                  id="sign-in-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  enterKeyHint="send"
+                  maxLength={NATIONAL_LEN}
+                  placeholder="9876543210"
+                  value={national}
+                  disabled={busy !== null}
+                  aria-invalid={!!fieldError}
+                  aria-describedby="sign-in-phone-help"
+                  aria-label={`Phone number, country code ${COUNTRY_CODE}`}
+                  onChange={(e) => handlePhoneChange(e.target.value)}
+                />
+              </div>
+            </FormField>
+            <Button
+              type="submit"
+              className="!w-full !min-h-12"
+              busy={busy === "phone"}
               disabled={busy !== null}
-              aria-invalid={!!fieldError}
-              aria-describedby="sign-in-phone-help"
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldError("");
-              }}
-            />
-          </FormField>
-          <Button type="submit" className="!w-full" busy={busy === "phone"} disabled={busy !== null}>
-            Send sign-in code
-          </Button>
-        </form>
-      ) : (
-        <form noValidate onSubmit={(e) => void handleCodeSubmit(e)} className="grid gap-[var(--spacing-field-gap)]">
-          <FormField
-            id="sign-in-code"
-            label="Sign-in code"
-            hint="Enter the digits from your SMS"
-            error={fieldError}
+            >
+              {busy === "phone" ? "Sending…" : "Send code"}
+            </Button>
+          </form>
+        ) : (
+          <form
+            noValidate
+            onSubmit={(e) => void handleCodeSubmit(e)}
+            className="grid gap-5"
           >
-            <input
-              ref={codeRef}
+            <FormField
               id="sign-in-code"
-              name="code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={8}
-              className="min-h-[var(--spacing-control-height)] w-full tracking-widest"
-              value={code}
-              disabled={busy !== null}
-              aria-invalid={!!fieldError}
-              aria-describedby="sign-in-code-help"
-              onChange={(e) => {
-                setCode(e.target.value);
-                setFieldError("");
-              }}
-            />
-          </FormField>
-          <Button type="submit" className="!w-full" busy={busy === "code"} disabled={busy !== null}>
-            Verify and continue
-          </Button>
-          <Button
-            type="button"
-            emphasis="ghost"
-            intent="neutral"
-            className="!w-full"
-            disabled={busy !== null}
-            onClick={() => {
-              setCode("");
-              setFieldError("");
-              session.resetSignIn();
-            }}
-          >
-            Use a different number
-          </Button>
-        </form>
-      )}
-      <p className="mt-6 text-[0.78rem] text-[var(--color-muted)]">
-        Sessions stay in this browser tab only until you sign out or the code expires.
-      </p>
+              label="SMS code"
+              hint="Digits from your text message"
+              error={fieldError}
+            >
+              <input
+                ref={codeRef}
+                id="sign-in-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                enterKeyHint="done"
+                maxLength={8}
+                className="sparo-field-input tracking-[0.35em]"
+                value={code}
+                disabled={busy !== null}
+                aria-invalid={!!fieldError}
+                aria-describedby="sign-in-code-help"
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, "").slice(0, 8))
+                  setFieldError("")
+                }}
+              />
+            </FormField>
+            <div className="grid gap-3">
+              <Button
+                type="submit"
+                className="!w-full !min-h-12"
+                busy={busy === "code"}
+                disabled={busy !== null}
+              >
+                {busy === "code" ? "Verifying…" : "Verify"}
+              </Button>
+              <Button
+                type="button"
+                emphasis="ghost"
+                intent="neutral"
+                className="!w-full !min-h-12"
+                disabled={busy !== null}
+                onClick={handleUseDifferentNumber}
+              >
+                Use a different number
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
-  );
+  )
 }
