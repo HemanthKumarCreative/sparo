@@ -671,7 +671,7 @@ Auth + Idempotency-Key. Rate limit: **5 / minute**. Status **201**.
 }
 ```
 
-Pending requests expire after ~2 minutes (`joinExpirySeconds`).
+Pending requests expire with the target ride’s open window (`discovery_expires_at` for `OPEN` pools, otherwise `departure_end`).
 
 ### `GET /api/join-requests/:id`
 

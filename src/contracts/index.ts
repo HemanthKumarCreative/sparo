@@ -1,4 +1,4 @@
-export const CONTRACT_VERSION = "1.1.3";
+export const CONTRACT_VERSION = "1.1.7";
 
 export * from "./schemas";
 export * from "./config";

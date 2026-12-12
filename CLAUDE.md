@@ -33,7 +33,7 @@ Never hardcode hex colors/fonts/radii — use `var(--color-*)`, `var(--font-*)`,
 - Breakpoint `@media (max-width: 799px)`: task-first; context column hidden
 - Controls ≥48px; safe-area via `env(safe-area-inset-*)`
 - Light theme only
-- **Phone UI everywhere:** `DeviceGate` always serves `RiderApp`; viewports ≥800px get a centered phone-width frame (~27rem) so the mobile UI is preserved on desktop
+- **DeviceGate:** phone/tablet/PWA → `RiderApp` in `app-phone` shell (`@container/app-phone`, fixed chrome); desktop/laptop browsers → `MarketingLanding`
 
 ## Contracts
 

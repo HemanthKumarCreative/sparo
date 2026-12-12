@@ -163,6 +163,7 @@ const buildMatchCard = (now: number): PublicMatchCard => {
     pickupCompatibility: "REQUESTED_PIN_ON_CHECKED_ROUTE",
     estimatedPickupAt: start,
     addedSeconds: 240,
+    fitPercent: 92,
     inVehicleDistanceM: 28_400,
     quoteType: "UNAVAILABLE",
     requiresMemberConsent: false,
@@ -384,8 +385,15 @@ export const demoStore = {
         .map((s) => `${s.kind}: ${s.point.label}`)
         .join(" → "),
       transfer: null,
-      canClaim: !pool.booker_id,
-      canManage: pool.booker_id === DEMO_IDS.me || !pool.booker_id,
+      canClaim:
+        !pool.booker_id &&
+        (pool.status === "LOCKED" ||
+          (pool.status === "OPEN" && pool.riders.length === 1)),
+      canManage:
+        !!pool.booker_id &&
+        pool.booker_id === DEMO_IDS.me &&
+        (pool.status === "BOOKING_IN_PROGRESS" ||
+          pool.status === "CAB_CONFIRMED"),
       canAcceptTransfer: false,
     }
     state = { ...state, booking }

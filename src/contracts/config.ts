@@ -1,7 +1,7 @@
 import { z } from "zod";
 export const policySchema = z
   .object({
-    liveOverlapSeconds: z.number().int().positive().default(900),
+    liveOverlapSeconds: z.number().int().positive().default(1800),
     scheduledOverlapSeconds: z.number().int().positive().default(1800),
     scheduledMinSeconds: z.number().int().positive().default(1800),
     scheduledMaxSeconds: z.number().int().positive().default(43200),
@@ -23,7 +23,8 @@ export const policySchema = z
     chatBuffer: z.number().int().positive().default(50),
     searchesPerMinute: z.number().int().positive().default(20),
     joinsPerMinute: z.number().int().positive().default(5),
-    joinExpirySeconds: z.number().int().positive().default(120),
+    /** Informational: join requests expire with the pool discovery window. */
+    joinExpirySeconds: z.number().int().positive().default(1800),
     chatMaxChars: z.number().int().positive().default(500),
     noShowWarningSeconds: z.number().int().positive().default(180),
     noShowFinalWarningSeconds: z.number().int().positive().default(60),

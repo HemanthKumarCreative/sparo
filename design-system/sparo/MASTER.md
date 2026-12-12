@@ -77,7 +77,7 @@ Adapted from ui-ux-pro-max **Real Estate/Property (trust teal)** + **EV eco gree
 | `--spacing-control-height` | `3rem` (48px) — Android-first touch |
 | `--spacing-field-gap` | `1.5rem` |
 | `--spacing-page-max` | `90rem` app shell · marketing content `72rem` (`max-w-6xl`) |
-| Breakpoint | `799px` task-first; `800px+` DeviceGate phone frame |
+| Breakpoint | `799px` task-first; `800px+` desktop marketing landing |
 
 Safe areas: `env(safe-area-inset-*)` on shell padding and fixed chrome.
 
@@ -121,7 +121,7 @@ Do **not** add Material / MUI / another icon pack.
 1. Controls ≥ **48px** tall; ≥8px gap between targets  
 2. `touch-action: manipulation` on buttons/links  
 3. Document scroll primary; no fixed footers over editable fields on auth  
-4. `DeviceGate`: always `RiderApp`; ≥800px centered phone-width frame (~27rem)
+4. `DeviceGate`: phone/tablet/PWA → `RiderApp` in `app-phone` shell; desktop → `MarketingLanding`
 5. Loading gate shows brand-colored placeholder (no blank “Loading…”)  
 6. OTP: paste allowed, `autocomplete` set, values preserved on error  
 7. **Scroll:** no fat custom bars · touch = overlay/hidden chrome · desktop = thin thumb · `overflow-x: clip` · `overscroll-behavior-y: contain` · smooth anchors with reduced-motion → `auto` · `scroll-padding` for sticky header / bottom nav

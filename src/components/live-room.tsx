@@ -16,7 +16,7 @@ import { ApiError, errorText } from "../lib/api"
 import type { MapConfig } from "../../map-config.mjs"
 import { deviceTimeZone, localTimeCompact } from "../lib/time-zone"
 import { Button, Status } from "./ui"
-import { EmptyState, Icon } from "./workspace-ui"
+import { Icon } from "./workspace-ui"
 import { LivePeerMap } from "./live-peer-map"
 import { cn } from "@/lib/utils"
 
@@ -64,7 +64,8 @@ export function LiveRoom({
   const [shareBusy, setShareBusy] = useState(false)
   const [sendBusy, setSendBusy] = useState(false)
   const [liveSharing, setLiveSharing] = useState(false)
-  const [toolsOpen, setToolsOpen] = useState(false)
+  const [attachOpen, setAttachOpen] = useState(false)
+  const [familyOpen, setFamilyOpen] = useState(false)
   const [familyLink, setFamilyLink] = useState("")
   const [familyLinkId, setFamilyLinkId] = useState("")
   const [familyScope, setFamilyScope] = useState<"PROGRESS" | "STATUS_ONLY">(
@@ -287,7 +288,7 @@ export function LiveRoom({
           ? "Offline · REST chat"
           : "Ready"
   const composerHelp =
-    "Everyone on this ride sees the same thread. Align on fare here, or leave from Route if you cannot agree."
+    "Message everyone on this ride. Enter sends · Shift+Enter for a new line."
 
   const handleSend = async () => {
     const text = draft.trim()
@@ -328,12 +329,8 @@ export function LiveRoom({
   }
 
   const handleComposerFocus = () => {
-    // Keep the focused composer clear of sticky ride tabs / app footer.
+    // Composer is shell chrome under the stream — avoid nested scrollIntoView jumps.
     window.setTimeout(() => {
-      composerRef.current?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      })
       inputRef.current?.focus({ preventScroll: true })
     }, 50)
   }
@@ -364,7 +361,7 @@ export function LiveRoom({
   }
 
   return (
-    <section aria-label="Ride chat" className="live-room">
+    <section aria-label="Ride group chat" className="live-room">
       <header className="live-room-bar">
         <p className="live-room-bar-copy">
           <span
@@ -380,7 +377,7 @@ export function LiveRoom({
           </span>
           <span>
             {pool.riders.length}{" "}
-            {pool.riders.length === 1 ? "rider" : "riders"} in this room
+            {pool.riders.length === 1 ? "rider" : "riders"}
           </span>
         </p>
       </header>
@@ -395,67 +392,94 @@ export function LiveRoom({
         onScroll={handleStreamScroll}
       >
         {!timeline.length && !historyBusy ? (
-          <EmptyState icon="chat" title="Start the ride conversation">
-            One shared room for everyone on this trip. Chat about pickup, fare,
-            and plans — share a pin when you need to meet.
-          </EmptyState>
+          <div className="live-room-empty">
+            <Icon name="chat" size="lg" aria-hidden="true" />
+            <p>Messages to this ride group appear here.</p>
+          </div>
         ) : null}
 
         <ul className="live-room-feed">
-          {timeline.map((item) => {
+          {timeline.map((item, index) => {
+            const previous = timeline[index - 1]
             if (item.kind === "chat") {
               const own = item.message.senderId === session.profile?.id
+              const sameSender =
+                previous?.kind === "chat" &&
+                previous.message.senderId === item.message.senderId
+              const showSender = !own && !sameSender
               return (
                 <li
                   key={`chat:${item.message.messageId}`}
-                  className="live-room-bubble"
+                  className={cn(
+                    "live-room-bubble",
+                    sameSender && "live-room-bubble--stacked",
+                  )}
                   data-own={own}
                 >
-                  <div className="live-room-bubble-meta">
-                    <strong>
+                  {showSender ? (
+                    <span className="live-room-bubble-sender">
                       {riderLabel(
                         item.message.senderId,
                         session.profile?.id,
                         pool.riders,
                         item.message.senderName,
                       )}
-                    </strong>
-                    <time dateTime={item.message.sentAt}>
-                      {localTimeCompact(item.message.sentAt, zone)}
-                    </time>
-                  </div>
-                  <p>{item.message.text}</p>
+                    </span>
+                  ) : null}
+                  <p className="live-room-bubble-text">{item.message.text}</p>
+                  <time
+                    className="live-room-bubble-time"
+                    dateTime={item.message.sentAt}
+                  >
+                    {localTimeCompact(item.message.sentAt, zone)}
+                  </time>
                 </li>
               )
             }
             const own = item.peer.riderId === session.profile?.id
+            const samePeer =
+              previous?.kind === "location" &&
+              previous.peer.riderId === item.peer.riderId
             return (
               <li
                 key={`loc:${item.peer.riderId}:${item.peer.sequence}`}
-                className="live-room-event"
+                className={cn(
+                  "live-room-bubble",
+                  "live-room-bubble--location",
+                  samePeer && "live-room-bubble--stacked",
+                )}
                 data-own={own}
               >
-                <div className="live-room-event-head">
-                  <Icon name="locate" aria-hidden="true" />
-                  <strong>
+                {!own && !samePeer ? (
+                  <span className="live-room-bubble-sender">
                     {riderLabel(
                       item.peer.riderId,
                       session.profile?.id,
                       pool.riders,
-                    )}{" "}
-                    shared a location
-                  </strong>
-                  <time dateTime={item.peer.observedAt}>
-                    {localTimeCompact(item.peer.observedAt, zone)}
-                  </time>
+                    )}
+                  </span>
+                ) : null}
+                <div className="live-room-location-card">
+                  <span className="live-room-location-mark" aria-hidden="true">
+                    <Icon name="locate" />
+                  </span>
+                  <div className="live-room-location-copy">
+                    <strong>Location</strong>
+                    <span>
+                      {item.peer.point.lat.toFixed(5)},{" "}
+                      {item.peer.point.lng.toFixed(5)}
+                      {item.peer.accuracyM !== null
+                        ? ` · ~${Math.round(item.peer.accuracyM)} m`
+                        : ""}
+                    </span>
+                  </div>
                 </div>
-                <p className="live-room-event-copy">
-                  {item.peer.point.lat.toFixed(5)},{" "}
-                  {item.peer.point.lng.toFixed(5)}
-                  {item.peer.accuracyM !== null
-                    ? ` · about ${Math.round(item.peer.accuracyM)} m`
-                    : ""}
-                </p>
+                <time
+                  className="live-room-bubble-time"
+                  dateTime={item.peer.observedAt}
+                >
+                  {localTimeCompact(item.peer.observedAt, zone)}
+                </time>
               </li>
             )
           })}
@@ -463,175 +487,209 @@ export function LiveRoom({
         <div ref={endRef} />
       </div>
 
-      <div className="live-room-composer" ref={composerRef}>
-        <div className="live-room-tools" role="toolbar" aria-label="Chat tools">
+      {attachOpen ? (
+        <div
+          className="live-room-attach"
+          role="toolbar"
+          aria-label="Chat attachments"
+        >
           <Button
             type="button"
-            emphasis="outline"
-            className="live-room-tool"
+            emphasis="ghost"
+            className="live-room-attach-item"
             busy={shareBusy}
             disabled={!canType}
-            onClick={handleShareLocation}
-            aria-label="Share my current location in chat"
+            onClick={() => {
+              handleShareLocation()
+              setAttachOpen(false)
+            }}
           >
-            <Icon name="locate" aria-hidden="true" />
-            <span>Share pin</span>
+            <span className="live-room-attach-icon" aria-hidden="true">
+              <Icon name="locate" />
+            </span>
+            <span>Location</span>
           </Button>
           <Button
             type="button"
-            emphasis={liveSharing ? "solid" : "outline"}
-            className="live-room-tool"
+            emphasis="ghost"
+            className="live-room-attach-item"
             disabled={!canType}
             aria-pressed={liveSharing}
             onClick={() => setLiveSharing((value) => !value)}
-            aria-label={
-              liveSharing
-                ? "Stop live location sharing"
-                : "Start live location sharing"
-            }
           >
-            <Icon name="pin" aria-hidden="true" />
+            <span
+              className={cn(
+                "live-room-attach-icon",
+                liveSharing && "live-room-attach-icon--on",
+              )}
+              aria-hidden="true"
+            >
+              <Icon name="pin" />
+            </span>
             <span>{liveSharing ? "Live on" : "Live share"}</span>
           </Button>
           {realtime.peers.length > 0 ? (
             <Button
               type="button"
               emphasis="ghost"
-              className="live-room-tool"
+              className="live-room-attach-item"
               aria-expanded={showMap}
               aria-controls="live-room-map"
-              onClick={() => setShowMap((value) => !value)}
+              onClick={() => {
+                setShowMap((value) => !value)
+                setAttachOpen(false)
+              }}
             >
-              <Icon name="route" aria-hidden="true" />
-              <span>{showMap ? "Hide map" : "Show map"}</span>
+              <span className="live-room-attach-icon" aria-hidden="true">
+                <Icon name="route" />
+              </span>
+              <span>{showMap ? "Hide map" : "Peers map"}</span>
             </Button>
           ) : null}
           {showFamily ? (
             <Button
               type="button"
               emphasis="ghost"
-              className="live-room-tool"
-              aria-expanded={toolsOpen}
+              className="live-room-attach-item"
+              aria-expanded={familyOpen}
               aria-controls="live-room-family"
-              onClick={() => setToolsOpen((value) => !value)}
+              onClick={() => {
+                setFamilyOpen((value) => !value)
+                setAttachOpen(false)
+              }}
             >
-              <Icon name="shield" aria-hidden="true" />
+              <span className="live-room-attach-icon" aria-hidden="true">
+                <Icon name="shield" />
+              </span>
               <span>Family</span>
             </Button>
           ) : null}
         </div>
+      ) : null}
 
-        {showMap && realtime.peers.length > 0 ? (
-          <div
-            id="live-room-map"
-            className="live-room-map-card"
-            aria-label="Shared locations map"
-          >
-            <LivePeerMap
-              peers={realtime.peers}
-              config={config}
-              labels={peerLabels}
-            />
-          </div>
-        ) : null}
+      {showMap && realtime.peers.length > 0 ? (
+        <div
+          id="live-room-map"
+          className="live-room-map-card"
+          aria-label="Shared locations map"
+        >
+          <LivePeerMap
+            peers={realtime.peers}
+            config={config}
+            labels={peerLabels}
+          />
+        </div>
+      ) : null}
 
-        {showFamily && toolsOpen ? (
-          <div id="live-room-family" className="live-room-family">
-            <p className="field-help">
-              Optional read-only trip link for family. No chat or payments.
-            </p>
-            {familyLink ? (
-              <div className="live-room-family-row">
-                <code>
-                  {typeof window !== "undefined"
-                    ? `${window.location.origin}/share/${familyLink}`
-                    : `/share/${familyLink}`}
-                </code>
-                <Button
-                  type="button"
-                  intent="danger"
-                  emphasis="outline"
-                  busy={familyBusy}
-                  disabled={state !== "ready" || !familyLinkId}
-                  onClick={async () => {
-                    if (!familyLinkId) return
-                    setFamilyBusy(true)
-                    try {
-                      await api.revokeFamilyLink(familyLinkId, createId())
-                      if (mounted.current) {
-                        setFamilyLink("")
-                        setFamilyLinkId("")
-                      }
-                    } catch (error) {
-                      if (mounted.current) setMessage(errorText(error))
-                    } finally {
-                      if (mounted.current) setFamilyBusy(false)
+      {showFamily && familyOpen ? (
+        <div id="live-room-family" className="live-room-family">
+          <p className="field-help">
+            Optional read-only trip link for family. No chat or payments.
+          </p>
+          {familyLink ? (
+            <div className="live-room-family-row">
+              <code>
+                {typeof window !== "undefined"
+                  ? `${window.location.origin}/share/${familyLink}`
+                  : `/share/${familyLink}`}
+              </code>
+              <Button
+                type="button"
+                intent="danger"
+                emphasis="outline"
+                busy={familyBusy}
+                disabled={state !== "ready" || !familyLinkId}
+                onClick={async () => {
+                  if (!familyLinkId) return
+                  setFamilyBusy(true)
+                  try {
+                    await api.revokeFamilyLink(familyLinkId, createId())
+                    if (mounted.current) {
+                      setFamilyLink("")
+                      setFamilyLinkId("")
                     }
-                  }}
+                  } catch (error) {
+                    if (mounted.current) setMessage(errorText(error))
+                  } finally {
+                    if (mounted.current) setFamilyBusy(false)
+                  }
+                }}
+              >
+                Revoke
+              </Button>
+            </div>
+          ) : (
+            <div className="live-room-family-row">
+              <label className="live-room-family-scope">
+                <span className="sr-only">Family link detail</span>
+                <select
+                  value={familyScope}
+                  onChange={(event) =>
+                    setFamilyScope(
+                      event.target.value as "PROGRESS" | "STATUS_ONLY",
+                    )
+                  }
+                  disabled={familyBusy}
                 >
-                  Revoke
-                </Button>
-              </div>
-            ) : (
-              <div className="live-room-family-row">
-                <label className="live-room-family-scope">
-                  <span className="sr-only">Family link detail</span>
-                  <select
-                    value={familyScope}
-                    onChange={(event) =>
-                      setFamilyScope(
-                        event.target.value as "PROGRESS" | "STATUS_ONLY",
-                      )
+                  <option value="PROGRESS">Progress with areas</option>
+                  <option value="STATUS_ONLY">Status only</option>
+                </select>
+              </label>
+              <Button
+                type="button"
+                emphasis="outline"
+                busy={familyBusy}
+                disabled={state !== "ready"}
+                onClick={async () => {
+                  setFamilyBusy(true)
+                  try {
+                    const link = await api.createFamilyLink(
+                      pool.id,
+                      { scope: familyScope },
+                      createId(),
+                    )
+                    if (mounted.current) {
+                      setFamilyLink(link.token)
+                      setFamilyLinkId(link.linkId)
                     }
-                    disabled={familyBusy}
-                  >
-                    <option value="PROGRESS">Progress with areas</option>
-                    <option value="STATUS_ONLY">Status only</option>
-                  </select>
-                </label>
-                <Button
-                  type="button"
-                  emphasis="outline"
-                  busy={familyBusy}
-                  disabled={state !== "ready"}
-                  onClick={async () => {
-                    setFamilyBusy(true)
-                    try {
-                      const link = await api.createFamilyLink(
-                        pool.id,
-                        { scope: familyScope },
-                        createId(),
-                      )
-                      if (mounted.current) {
-                        setFamilyLink(link.token)
-                        setFamilyLinkId(link.linkId)
-                      }
-                    } catch (error) {
-                      if (mounted.current) setMessage(errorText(error))
-                    } finally {
-                      if (mounted.current) setFamilyBusy(false)
-                    }
-                  }}
-                >
-                  Create link
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : null}
+                  } catch (error) {
+                    if (mounted.current) setMessage(errorText(error))
+                  } finally {
+                    if (mounted.current) setFamilyBusy(false)
+                  }
+                }}
+              >
+                Create link
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : null}
 
+      <div className="live-room-composer" ref={composerRef}>
         <form className="live-room-form" onSubmit={handleSubmit}>
+          <Button
+            type="button"
+            emphasis="ghost"
+            className="live-room-attach-toggle"
+            aria-expanded={attachOpen}
+            aria-label={attachOpen ? "Close attachments" : "Open attachments"}
+            disabled={!canType && !showFamily}
+            onClick={() => setAttachOpen((value) => !value)}
+          >
+            <Icon name={attachOpen ? "close" : "plus"} aria-hidden="true" />
+          </Button>
           <div className="live-room-field">
-            <label className="live-room-label" htmlFor="live-room-input">
+            <label className="sr-only" htmlFor="live-room-input">
               Message
             </label>
             <textarea
               ref={inputRef}
               id="live-room-input"
-              rows={2}
+              rows={1}
               maxLength={500}
               value={draft}
-              placeholder="Type to everyone on this ride"
+              placeholder="Message"
               inputMode="text"
               enterKeyHint="send"
               autoComplete="off"
@@ -652,10 +710,9 @@ export function LiveRoom({
             aria-label="Send message"
           >
             <Icon name="send" aria-hidden="true" />
-            <span>Send</span>
           </Button>
         </form>
-        <p id="live-room-hint" className="field-help live-room-hint">
+        <p id="live-room-hint" className="sr-only">
           {composerHelp}
         </p>
       </div>

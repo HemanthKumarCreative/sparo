@@ -28,8 +28,10 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     [planFocus, setPlanFocus] = useState(0),
     [ridesOpened, setRidesOpened] = useState(false),
     [focusRideId, setFocusRideId] = useState<string | null>(null),
-    [deepLinkNote, setDeepLinkNote] = useState("")
+    [deepLinkNote, setDeepLinkNote] = useState(""),
+    [rideDetailOpen, setRideDetailOpen] = useState(false)
   const entryRouted = useRef(false)
+  const hideAppTabs = screen === "rides" && rideDetailOpen
   const activeProfile =
     session.state === "ready" ? session.profile : null
   const signedIn = !!activeProfile
@@ -52,6 +54,12 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const handleFocusRideConsumed = useCallback(() => {
     setFocusRideId(null)
   }, [])
+  const handleRideDetailOpenChange = useCallback((open: boolean) => {
+    setRideDetailOpen(open)
+  }, [])
+  useEffect(() => {
+    if (screen !== "rides") setRideDetailOpen(false)
+  }, [screen])
   useEffect(() => {
     if (!session.profile) {
       entryRouted.current = false
@@ -79,14 +87,16 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   useEffect(() => {
     document.title = session.profile
       ? screen === "rides"
-        ? `My rides · ${BRAND_NAME}`
+        ? hideAppTabs
+          ? `Ride · ${BRAND_NAME}`
+          : `My rides · ${BRAND_NAME}`
         : screen === "trip"
           ? `Plan a ride · ${BRAND_NAME}`
           : `Your profile · ${BRAND_NAME}`
       : showSignIn
         ? `Sign in · ${BRAND_NAME}`
         : BRAND_NAME
-  }, [session.profile?.id, screen, showSignIn])
+  }, [session.profile?.id, screen, showSignIn, hideAppTabs])
 
   return (
     <div
@@ -100,10 +110,10 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       </a>
       <header
         className={cn(
-          "z-10 border-b border-border bg-surface/88",
+          "relative z-20 shrink-0 border-b border-border bg-surface/88",
           signedIn
-            ? "mx-auto flex min-h-14 w-full items-center justify-between gap-4 px-5 py-2"
-            : "flex min-h-14 w-full shrink-0 items-center px-5 py-3",
+            ? "mx-auto flex min-h-14 w-full items-center justify-between gap-4 px-4 py-2"
+            : "flex min-h-14 w-full items-center px-4 py-3",
         )}
       >
         <div
@@ -136,9 +146,13 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             id="main"
             data-screen={screen}
             className={cn(
-              "mx-auto min-h-0 w-full flex-1 overflow-y-auto px-4 py-0 pb-4 max-[380px]:px-3",
-              screen === "trip" && "!px-0",
+              "mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain px-4 pt-3 pb-3 max-[380px]:px-3",
+              screen === "trip" && "!px-0 !pt-0 !pb-0",
+              /* 16 gutter / 16 top / 8 bottom — same 8dp steps as ride cards */
+              screen === "rides" && "px-4 pt-4 pb-2 max-[380px]:px-3",
+              hideAppTabs && "pb-0",
             )}
+            data-ride-detail={hideAppTabs ? "open" : undefined}
             tabIndex={-1}
           >
             <section className="min-w-0 w-full" aria-label={BRAND_NAME}>
@@ -181,60 +195,64 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                     config={mapConfig}
                     focusRideId={focusRideId}
                     onFocusRideConsumed={handleFocusRideConsumed}
+                    onPlanRide={openTrip}
+                    onDetailOpenChange={handleRideDetailOpenChange}
                   />
                 </div>
               )}
-              {screen !== "trip" ? (
+              {screen !== "trip" && !hideAppTabs ? (
                 <div className="mt-8 px-0 max-[380px]:px-0">
                   <PwaInstallHint />
                 </div>
               ) : null}
             </section>
           </main>
-          <footer className="relative z-40 shrink-0 border-t border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-surface)_94%,transparent)] shadow-[0_-8px_24px_rgb(15_61_76/0.08)] backdrop-blur-sm">
-            <div className="mx-auto w-full px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
-              <nav
-                className="grid grid-cols-3 gap-1"
-                aria-label={`${BRAND_NAME} sections`}
-              >
-                <Button
-                  className={tabButton}
-                  emphasis="ghost"
-                  aria-current={screen === "rides" ? "page" : undefined}
-                  onClick={() => openRides()}
+          {!hideAppTabs ? (
+            <footer className="relative z-40 shrink-0 border-t border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-surface)_96%,transparent)] shadow-[0_-4px_12px_rgb(15_61_76/0.05)] backdrop-blur-sm">
+              <div className="mx-auto w-full px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+                <nav
+                  className="grid grid-cols-3 gap-1"
+                  aria-label={`${BRAND_NAME} sections`}
                 >
-                  <Icon name="rides" />
-                  <span className="inline-flex items-center gap-1">
-                    My rides
-                    {activeProfile?.pool_id ? (
-                      <span
-                        className="size-1.5 rounded-full bg-current"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </span>
-                </Button>
-                <Button
-                  className={tabButton}
-                  emphasis="ghost"
-                  aria-current={screen === "trip" ? "page" : undefined}
-                  onClick={openTrip}
-                >
-                  <Icon name="route" />
-                  <span>Plan a ride</span>
-                </Button>
-                <Button
-                  className={tabButton}
-                  emphasis="ghost"
-                  aria-current={screen === "profile" ? "page" : undefined}
-                  onClick={() => setScreen("profile")}
-                >
-                  <Icon name="person" />
-                  <span>Your profile</span>
-                </Button>
-              </nav>
-            </div>
-          </footer>
+                  <Button
+                    className={tabButton}
+                    emphasis="ghost"
+                    aria-current={screen === "rides" ? "page" : undefined}
+                    onClick={() => openRides()}
+                  >
+                    <Icon name="rides" />
+                    <span className="inline-flex items-center gap-1">
+                      My rides
+                      {activeProfile?.pool_id ? (
+                        <span
+                          className="size-1.5 rounded-full bg-current"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </span>
+                  </Button>
+                  <Button
+                    className={tabButton}
+                    emphasis="ghost"
+                    aria-current={screen === "trip" ? "page" : undefined}
+                    onClick={openTrip}
+                  >
+                    <Icon name="route" />
+                    <span>Plan a ride</span>
+                  </Button>
+                  <Button
+                    className={tabButton}
+                    emphasis="ghost"
+                    aria-current={screen === "profile" ? "page" : undefined}
+                    onClick={() => setScreen("profile")}
+                  >
+                    <Icon name="person" />
+                    <span>Your profile</span>
+                  </Button>
+                </nav>
+              </div>
+            </footer>
+          ) : null}
         </>
       ) : (
         <main

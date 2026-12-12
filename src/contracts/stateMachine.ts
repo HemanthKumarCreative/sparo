@@ -1,6 +1,7 @@
 import { poolStatusSchema, type PoolStatus } from "./schemas";
 const transitions: Record<PoolStatus, readonly PoolStatus[]> = {
-  OPEN: ["LOCKED", "EXPIRED", "CANCELLED"],
+  // Solo host may claim booking directly from OPEN (no co-rider lock step).
+  OPEN: ["LOCKED", "BOOKING_IN_PROGRESS", "EXPIRED", "CANCELLED"],
   LOCKED: ["OPEN", "BOOKING_IN_PROGRESS", "CANCELLED"],
   BOOKING_IN_PROGRESS: ["LOCKED", "CAB_CONFIRMED", "CANCELLED"],
   // Returning to LOCKED requires explicit external-cancellation reconciliation in Booking.

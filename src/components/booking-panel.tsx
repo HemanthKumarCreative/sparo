@@ -14,6 +14,7 @@ export function BookingPanel({
   session,
   active,
   timeZone,
+  departureEnd,
   onChanged,
 }: {
   poolId: string;
@@ -21,6 +22,7 @@ export function BookingPanel({
   session: ReturnType<typeof useRiderSession>;
   active: boolean;
   timeZone: string;
+  departureEnd: string;
   onChanged: () => Promise<void>;
 }) {
   const { api, fail, state, profile } = session;
@@ -34,63 +36,82 @@ export function BookingPanel({
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("");
   const [transferRecipient, setTransferRecipient] = useState("");
-  const read = useRef<AbortController | null>(null);
   const write = useRef<AbortController | null>(null);
-  const load = useCallback(async () => {
-    if (!active || state !== "ready" || read.current) return;
-    const controller = new AbortController();
-    read.current = controller;
-    setBusy(true);
-    setMessage("");
-    try {
-      const view = await api.poolBooking(poolId, controller.signal);
-      if (controller.signal.aborted) return;
-      setBooking(view);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      fail(error);
-      setBooking(null);
-      setMessage(errorText(error));
-    } finally {
-      if (read.current === controller) {
-        read.current = null;
-        setBusy(false);
-      }
-    }
-  }, [active, state, api, poolId, fail]);
+  // Load booking whenever session/pool/version changes. Do not gate on a shared
+  // in-flight ref — abort+skip races were leaving `booking` null (no claim CTA).
   useEffect(() => {
-    void load();
-    return () => read.current?.abort();
-  }, [load, poolId, version]);
+    if (state !== "ready") return
+    const controller = new AbortController()
+    let cancelled = false
+    setBusy(true)
+    setMessage("")
+    void (async () => {
+      try {
+        const view = await api.poolBooking(poolId, controller.signal)
+        if (cancelled || controller.signal.aborted) return
+        setBooking(view)
+      } catch (error) {
+        if (cancelled || controller.signal.aborted) return
+        fail(error)
+        setBooking(null)
+        setMessage(errorText(error))
+      } finally {
+        if (!cancelled) setBusy(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [state, api, poolId, version, fail])
+  const reload = useCallback(() => {
+    if (state !== "ready") return
+    const controller = new AbortController()
+    setBusy(true)
+    setMessage("")
+    void (async () => {
+      try {
+        const view = await api.poolBooking(poolId, controller.signal)
+        if (controller.signal.aborted) return
+        setBooking(view)
+      } catch (error) {
+        if (controller.signal.aborted) return
+        fail(error)
+        setBooking(null)
+        setMessage(errorText(error))
+      } finally {
+        setBusy(false)
+      }
+    })()
+  }, [state, api, poolId, fail])
   const mutate = async (body: unknown, onSuccess?: () => void) => {
-    if (write.current || state !== "ready" || !booking) return;
-    const controller = new AbortController();
-    write.current = controller;
-    read.current?.abort();
-    setBusy(true);
-    setMessage("");
+    if (write.current || state !== "ready" || !booking) return
+    const controller = new AbortController()
+    write.current = controller
+    setBusy(true)
+    setMessage("")
     try {
       await api.updateBooking(
         poolId,
         body,
         createId(),
         controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      onSuccess?.();
-      await onChanged();
-      await load();
+      )
+      if (controller.signal.aborted) return
+      onSuccess?.()
+      await onChanged()
+      reload()
     } catch (error) {
-      if (controller.signal.aborted) return;
-      fail(error);
-      setMessage(errorText(error));
+      if (controller.signal.aborted) return
+      fail(error)
+      setMessage(errorText(error))
     } finally {
       if (write.current === controller) {
-        write.current = null;
-        setBusy(false);
+        write.current = null
+        setBusy(false)
       }
     }
-  };
+  }
   const confirmCab = async () => {
     if (write.current || state !== "ready" || !booking) return;
     const controller = new AbortController();
@@ -111,22 +132,39 @@ export function BookingPanel({
         createId(),
         controller.signal,
       );
-      if (controller.signal.aborted) return;
-      await onChanged();
-      await load();
+      if (controller.signal.aborted) return
+      await onChanged()
+      reload()
     } catch (error) {
-      if (controller.signal.aborted) return;
-      fail(error);
-      setMessage(errorText(error));
+      if (controller.signal.aborted) return
+      fail(error)
+      setMessage(errorText(error))
     } finally {
       if (write.current === controller) {
-        write.current = null;
-        setBusy(false);
+        write.current = null
+        setBusy(false)
       }
     }
-  };
-  if (!booking && busy) return <Status>Loading booking details…</Status>;
-  if (!booking) return message ? <Status error>{message}</Status> : null;
+  }
+  if (!booking && busy) return <Status>Loading booking details…</Status>
+  if (!booking) {
+    return (
+      <section aria-label="Cab booking" className="booking-panel">
+        <h3>Cab booking</h3>
+        <Status error={!!message}>
+          {message || "Could not load booking details."}
+        </Status>
+        <Button
+          type="button"
+          emphasis="outline"
+          disabled={state !== "ready" || busy}
+          onClick={() => reload()}
+        >
+          Retry
+        </Button>
+      </section>
+    )
+  }
   const ownerName =
     booking.members.find((m) => m.id === booking.bookerId)?.displayName ??
     "Unassigned";
@@ -137,6 +175,8 @@ export function BookingPanel({
     !!booking.transfer && booking.transfer.recipientId === actor;
   const canCancelTransfer =
     !!booking.transfer && booking.transfer.fromId === actor;
+  const claimBlocked = !booking.bookerId && !booking.canClaim
+  const departureClosed = Date.parse(departureEnd) <= Date.now()
   return (
     <section aria-label="Cab booking" className="booking-panel">
       <h3>Cab booking</h3>
@@ -149,7 +189,9 @@ export function BookingPanel({
       ) : (
         <p>No one has claimed booking responsibility yet.</p>
       )}
-      {booking.suggestedBookerId && !booking.bookerId && (
+      {booking.suggestedBookerId &&
+      !booking.bookerId &&
+      booking.members.length > 1 ? (
         <p className="field-help">
           Suggested booker:{" "}
           {
@@ -162,7 +204,13 @@ export function BookingPanel({
             : "longest solo route"}
           . Suggestion only — claim explicitly if you will book.
         </p>
-      )}
+      ) : null}
+      {!booking.bookerId && booking.members.length === 1 ? (
+        <p className="field-help">
+          You are the only rider. Claim booking to enter cab details and the
+          fare.
+        </p>
+      ) : null}
       {booking.transfer && (
         <Status>
           Transfer pending until{" "}
@@ -181,7 +229,6 @@ export function BookingPanel({
           verified.
         </p>
       )}
-      <StopHelper booking={booking} actorId={actor} />
       {booking.canClaim && (
         <Button
           type="button"
@@ -193,6 +240,13 @@ export function BookingPanel({
           Claim booking responsibility
         </Button>
       )}
+      {claimBlocked ? (
+        <Status error>
+          {departureClosed && booking.status === "OPEN"
+            ? `Pickup window closed at ${localTimestamp(departureEnd, timeZone)}. Claim is unavailable — plan a new ride.`
+            : "Booking claim is unavailable right now. Refresh the ride, then try again."}
+        </Status>
+      ) : null}
       {booking.canManage && !booking.cab && (
         <div className="cab-form">
           <h4>Report cab details</h4>
@@ -226,6 +280,9 @@ export function BookingPanel({
           </Button>
         </div>
       )}
+      {booking.bookerId ? (
+        <StopHelper booking={booking} actorId={actor} />
+      ) : null}
       {canRequestTransfer && (
         <div className="cab-form">
           <h4>Transfer booking responsibility</h4>

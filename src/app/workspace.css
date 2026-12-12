@@ -1051,26 +1051,36 @@ label:has(> select) {
 .live-room {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   flex: 1 1 auto;
+  overflow-x: clip;
+  background: var(--color-background);
 }
 .live-room-bar {
   display: flex;
   align-items: center;
   flex: none;
-  min-height: 2.25rem;
-  padding: 0.15rem 0.1rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-accent));
 }
 .live-room-bar-copy {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
   color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.4;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 .live-room-bar-status {
   font-weight: 700;
@@ -1080,8 +1090,8 @@ label:has(> select) {
   opacity: 0.55;
 }
 .live-room-pulse {
-  width: 0.55rem;
-  height: 0.55rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 999px;
   background: var(--color-border);
 }
@@ -1091,100 +1101,144 @@ label:has(> select) {
 .live-room-stream {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.15rem;
   flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: 10rem;
-  padding: 0.85rem;
-  overflow-x: hidden;
+  padding: 0.65rem 0.7rem 0.85rem;
+  overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--color-surface) 88%, var(--color-accent));
-  scroll-padding-bottom: 1rem;
-}
-.live-room-stream .empty-state {
-  margin: auto 0;
-  padding: 1.25rem 0.75rem;
   border: 0;
-  background: transparent;
+  border-radius: 0;
+  /* Soft chat wallpaper — brand tokens, not a WhatsApp clone asset */
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent) 42%,
+    var(--color-background)
+  );
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--color-primary) 12%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 16px 16px;
+  scroll-padding-bottom: 0.75rem;
+}
+.live-room-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  margin: auto 0;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--color-muted);
+}
+.live-room-empty .icon {
+  color: var(--color-primary);
+  opacity: 0.7;
+}
+.live-room-empty p {
+  margin: 0;
+  max-width: 22ch;
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 .live-room-feed {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.65rem;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .live-room-bubble {
-  max-width: 88%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.15rem;
+  max-width: min(78%, 22rem);
+  min-width: 0;
   justify-self: start;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.85rem 0.85rem 0.85rem 0.25rem;
+  padding: 0.4rem 0.55rem 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 0.85rem 0.85rem 0.85rem 0.2rem;
   background: var(--color-surface);
+  box-shadow: 0 1px 1px rgb(15 61 76 / 0.06);
+}
+.live-room-bubble--stacked {
+  margin-top: -0.1rem;
 }
 .live-room-bubble[data-own="true"] {
   justify-self: end;
-  border-radius: 0.85rem 0.85rem 0.25rem 0.85rem;
-  background: color-mix(in srgb, var(--color-accent) 70%, var(--color-surface));
+  border-radius: 0.85rem 0.85rem 0.2rem 0.85rem;
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
 }
-.live-room-bubble-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.35rem 0.75rem;
-}
-.live-room-bubble-meta strong {
+.live-room-bubble-sender {
   font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--color-primary);
 }
-.live-room-bubble-meta time,
-.live-room-event-head time {
-  font-size: 0.68rem;
-  color: var(--color-muted);
-}
-.live-room-bubble p {
-  margin: 0.35rem 0 0;
+.live-room-bubble-text {
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
-  line-height: 1.45;
+  font-size: 0.9375rem;
+  line-height: 1.4;
   color: var(--color-ink);
 }
-.live-room-event {
-  justify-self: stretch;
-  padding: 0.7rem 0.8rem;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-accent));
-}
-.live-room-event-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.55rem;
-}
-.live-room-event-head .icon {
-  color: var(--color-primary);
-}
-.live-room-event-head strong {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.8rem;
-  color: var(--color-ink);
-}
-.live-room-event-copy {
-  margin: 0.4rem 0 0;
-  font-size: 0.78rem;
+.live-room-bubble-time {
+  justify-self: end;
+  margin: 0;
+  font-size: 0.65rem;
+  line-height: 1.2;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
+.live-room-bubble--location {
+  max-width: min(82%, 20rem);
+  gap: 0.35rem;
+}
+.live-room-location-card {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+}
+.live-room-location-mark {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+  color: var(--color-primary);
+}
+.live-room-location-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.live-room-location-copy strong {
+  font-size: 0.82rem;
+  color: var(--color-ink);
+}
+.live-room-location-copy span {
+  font-size: 0.72rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .live-room-map-card {
   flex: none;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.35rem 0.65rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   overflow: hidden;
@@ -1198,41 +1252,54 @@ label:has(> select) {
   max-height: 11rem;
   height: 10rem;
 }
-.live-room-composer {
+.live-room-attach {
   display: grid;
-  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: 0.35rem;
   flex: none;
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  margin: 0 -0.15rem;
-  padding: 0.55rem 0.15rem
-    calc(0.35rem + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(
-    to top,
-    var(--color-surface) 78%,
-    color-mix(in srgb, var(--color-surface) 70%, transparent)
-  );
-  scroll-margin-bottom: 6.5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.55rem 0.65rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
-.live-room-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.live-room-tool {
-  min-height: 2.75rem !important;
-  min-width: 2.75rem;
-  padding-inline: 0.8rem !important;
-  gap: 0.4rem;
+.live-room-attach-item {
+  display: grid !important;
+  justify-items: center;
+  gap: 0.3rem !important;
+  min-height: 4.25rem !important;
+  padding: 0.45rem 0.25rem !important;
+  border: 0 !important;
+  border-radius: var(--radius-control) !important;
+  font-size: 0.68rem !important;
+  font-weight: 650 !important;
+  color: var(--color-ink) !important;
   touch-action: manipulation;
 }
-.live-room-tool .icon {
-  flex: none;
+.live-room-attach-item .button-label {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.live-room-attach-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 80%, var(--color-surface));
+  color: var(--color-primary);
+}
+.live-room-attach-icon--on {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 .live-room-family {
   display: grid;
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0.65rem 0.35rem;
   padding: 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -1243,6 +1310,8 @@ label:has(> select) {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .live-room-family-row code {
   flex: 1;
@@ -1251,43 +1320,72 @@ label:has(> select) {
   font-size: 0.75rem;
 }
 .live-room-family-scope {
-  flex: 1;
-  min-width: 9rem;
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 .live-room-family-scope select {
   width: 100%;
   min-height: 2.75rem;
 }
+.live-room-composer {
+  display: grid;
+  gap: 0;
+  flex: none;
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.4rem 0.45rem 0.35rem;
+  border-top: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 94%, var(--color-accent));
+}
 .live-room-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  gap: 0.35rem;
   align-items: end;
+  min-width: 0;
+  max-width: 100%;
+}
+.live-room-attach-toggle {
+  box-sizing: border-box;
+  width: 3rem !important;
+  min-width: 3rem !important;
+  height: 3rem !important;
+  min-height: 3rem !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  color: var(--color-muted) !important;
+  touch-action: manipulation;
+}
+.live-room-attach-toggle .button-label {
+  display: grid;
+  place-items: center;
 }
 .live-room-field {
   display: grid;
-  gap: 0.35rem;
   min-width: 0;
 }
-.live-room-label {
-  font-size: 0.78rem;
-  font-weight: 650;
-  color: var(--color-ink);
-}
 .live-room-form textarea {
+  box-sizing: border-box;
   display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 3rem;
-  max-height: 8rem;
-  resize: vertical;
-  padding: 0.7rem 0.85rem;
+  max-height: 7.5rem;
+  resize: none;
+  field-sizing: content;
+  padding: 0.7rem 0.9rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: 1.35rem;
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-size: 1rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
   touch-action: manipulation;
   -webkit-user-select: text;
   user-select: text;
@@ -1301,13 +1399,24 @@ label:has(> select) {
   outline-offset: 1px;
 }
 .live-room-send {
+  box-sizing: border-box;
+  width: 3rem !important;
+  min-width: 3rem !important;
+  height: 3rem !important;
   min-height: 3rem !important;
-  min-width: 5.5rem;
-  gap: 0.35rem;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
+  border-color: transparent !important;
   touch-action: manipulation;
 }
-.live-room-hint {
-  margin: 0;
+.live-room-send .button-label {
+  display: grid;
+  place-items: center;
+}
+.live-room-send:disabled {
+  opacity: 0.45;
 }
 .cab-form {
   background: var(--surface-soft);
@@ -1340,43 +1449,7 @@ label:has(> select) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
-.fare-total {
-  display: grid;
-  gap: 0.5rem;
-  margin-block: 1.5rem;
-  font-size: 2rem;
-  font-weight: 650;
-  letter-spacing: -0.04em;
-}
-.fare-total span {
-  font-size: 0.75rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--color-muted);
-}
-.fare-allocations {
-  list-style: none;
-  padding: 0;
-  margin-block: 1.5rem;
-}
-.fare-allocations li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-top: 1px solid var(--color-border);
-  padding-block: 0.85rem;
-  font-size: 0.9rem;
-}
-.fare-allocations small {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--color-muted);
-}
-.fare-panel .match-card > .button,
-.settlement-panel .match-card > .button {
-  margin-top: 0.5rem;
-}
+/* Fare / settlement presentation lives in globals.css (ride detail) */
 .welcome-layout {
   grid-template-columns: 1.1fr 1fr;
   max-width: 76rem;

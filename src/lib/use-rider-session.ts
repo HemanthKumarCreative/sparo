@@ -7,6 +7,7 @@ import {
   readAuthSession,
   writeAuthSession,
 } from "./auth/persist";
+import { activityRealtime } from "./activity-realtime";
 import { isDemoMode } from "./demo/mode";
 import { demoStore } from "./demo/store";
 
@@ -209,6 +210,18 @@ export function useRiderSession() {
       inFlight.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (state !== "ready") {
+      activityRealtime.disconnect()
+      return
+    }
+    const token = api.sessionToken()
+    if (token) activityRealtime.connect(token)
+    return () => {
+      activityRealtime.disconnect()
+    }
+  }, [api, state])
 
   useEffect(() => {
     if (state !== "ready") return;

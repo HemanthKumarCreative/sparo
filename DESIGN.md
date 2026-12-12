@@ -44,7 +44,7 @@ Sparo matches commuters who start from the same point with spare seats heading t
 
 Audience: daily urban/suburban Indian commuters. Auth job: trust the brand, enter a phone, continue. Locale `en-IN`.
 
-**Device rule:** rider app on every viewport. Desktop (≥800px) centers a phone-width frame via `DeviceGate` so the mobile UI is preserved.
+**Device rule:** phone/tablet/PWA get the rider app inside the `app-phone` shell; desktop/laptop browsers get the marketing landing (install funnel) via `DeviceGate`.
 
 ## Colors
 

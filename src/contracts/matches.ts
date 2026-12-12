@@ -35,6 +35,7 @@ export const matchSummarySchema = z
     pickupCompatibility: z.literal("REQUESTED_PIN_ON_CHECKED_ROUTE"),
     estimatedPickupAt: z.iso.datetime(),
     addedSeconds: z.number().finite().nonnegative(),
+    fitPercent: z.number().int().min(0).max(100),
     inVehicleDistanceM: z.number().finite().nonnegative(),
     quoteType: z.literal("UNAVAILABLE"),
     requiresMemberConsent: z.boolean(),

@@ -10,7 +10,10 @@ import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduledListings } from "./scheduled-listings"
 import { RideDashboard } from "./ride-dashboard"
 import { EmptyState, Icon } from "./workspace-ui"
+import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
+
+const ARCHIVED_PREVIEW_COUNT = 3
 
 const poolLabels: Record<MemberPool["status"], string> = {
   OPEN: "Waiting for co-riders",
@@ -38,6 +41,15 @@ const poolTone = (status: MemberPool["status"]) => {
   return "live"
 }
 
+/** Pickup start + shared route duration, else longest solo leg. */
+const approximateDropAtMs = (pool: MemberPool) => {
+  const pickupMs = Date.parse(pool.departure_start)
+  const durationS =
+    pool.route?.durationS ??
+    Math.max(0, ...pool.riders.map((rider) => rider.soloDurationS))
+  return pickupMs + durationS * 1000
+}
+
 const isArchivedRide = (pool: MemberPool, now: number) => {
   if (
     pool.status === "COMPLETED" ||
@@ -46,14 +58,14 @@ const isArchivedRide = (pool: MemberPool, now: number) => {
     pool.status === "EXPIRED"
   )
     return true
-  // Keep underway rides in Active even after the pickup clock passes.
+  // Keep underway rides in Active even after the estimated drop clock passes.
   if (
     pool.status === "BOOKING_IN_PROGRESS" ||
     pool.status === "CAB_CONFIRMED" ||
     pool.status === "IN_TRANSIT"
   )
     return false
-  return now >= Date.parse(pool.departure_start)
+  return now >= approximateDropAtMs(pool)
 }
 
 const requestTone = (status: OwnJoinRequest["status"]) => {
@@ -89,12 +101,16 @@ export function MyRides({
   config,
   focusRideId = null,
   onFocusRideConsumed,
+  onPlanRide,
+  onDetailOpenChange,
 }: {
   session: ReturnType<typeof useRiderSession>
   active: boolean
   config: MapConfig | null
   focusRideId?: string | null
   onFocusRideConsumed?: () => void
+  onPlanRide?: () => void
+  onDetailOpenChange?: (open: boolean) => void
 }) {
   const { api, publish, fail, state } = session
   const [pools, setPools] = useState<MemberPool[]>([]),
@@ -108,6 +124,7 @@ export function MyRides({
     [cancelMessage, setCancelMessage] = useState(""),
     [uncertain, setUncertain] = useState(false),
     [selectedRideId, setSelectedRideId] = useState<string | null>(null),
+    [showAllArchived, setShowAllArchived] = useState(false),
     [zone] = useState(deviceTimeZone),
     [now, setNow] = useState(Date.now)
   const title = useRef<HTMLHeadingElement>(null),
@@ -182,6 +199,7 @@ export function MyRides({
 
   useEffect(() => {
     if (active) title.current?.focus()
+    else setShowAllArchived(false)
   }, [active])
 
   useEffect(() => {
@@ -210,9 +228,6 @@ export function MyRides({
       return
     }
     void refresh()
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh()
-    }, 10000)
     const tick = setInterval(() => setNow(Date.now()), 1000)
     const resume = () => {
       if (document.visibilityState === "visible") {
@@ -220,10 +235,17 @@ export function MyRides({
         void refresh()
       }
     }
+    const unsub = activityRealtime.subscribe((event) => {
+      if (
+        event.scopes.includes("rides") ||
+        event.scopes.includes("inbox")
+      )
+        void refresh()
+    })
     document.addEventListener("visibilitychange", resume)
     return () => {
-      clearInterval(timer)
       clearInterval(tick)
+      unsub()
       document.removeEventListener("visibilitychange", resume)
       read.current?.abort()
       read.current = null
@@ -308,9 +330,18 @@ export function MyRides({
         Date.parse(b.departure_start) - Date.parse(a.departure_start) ||
         b.id.localeCompare(a.id),
     )
+  const archivedHasMore = archivedPools.length > ARCHIVED_PREVIEW_COUNT
+  const visibleArchivedPools =
+    showAllArchived || !archivedHasMore
+      ? archivedPools
+      : archivedPools.slice(0, ARCHIVED_PREVIEW_COUNT)
   const selectedPool =
     activePools.find((item) => item.id === selectedRideId) ?? null
   const showingDetail = !!selectedPool
+  useEffect(() => {
+    onDetailOpenChange?.(active && showingDetail)
+    return () => onDetailOpenChange?.(false)
+  }, [active, showingDetail, onDetailOpenChange])
   const pendingRequests = requests.filter((item) => {
     const expired =
       item.status === "PENDING" && now >= Date.parse(item.expiresAt)
@@ -325,12 +356,19 @@ export function MyRides({
 
   const renderRideCard = (pool: MemberPool, interactive: boolean) => {
     const leg = ownLeg(pool, session.profile?.id)
+    const statusLabel = poolLabels[pool.status]
+    const leaveLabel = localTimeCompact(pool.departure_start, zone)
+    const whenKind = interactive ? "Leaves" : "Pickup"
+    const riderCount = pool.riders.length
+    const riderLabel = riderCount === 1 ? "rider" : "riders"
     const body = (
       <>
         <div className="ride-card-top">
-          <span className="ride-card-status">{poolLabels[pool.status]}</span>
+          <span className="ride-card-status">{statusLabel}</span>
           {interactive ? (
-            <Icon name="arrow" className="ride-card-chevron" />
+            <span className="ride-card-affordance" aria-hidden="true">
+              <Icon name="arrow" className="ride-card-chevron" />
+            </span>
           ) : null}
         </div>
         <div className="ride-pin-route ride-pin-route--compact">
@@ -350,31 +388,31 @@ export function MyRides({
           </div>
         </div>
         <div className="ride-card-facts">
-          <span>
-            {interactive ? "Leaves" : "Pickup"}{" "}
-            {localTimeCompact(pool.departure_start, zone)}
+          <span className="ride-card-fact ride-card-fact--when">
+            <span className="ride-card-fact-label">{whenKind}</span>{" "}
+            <time dateTime={pool.departure_start}>{leaveLabel}</time>
           </span>
-          <span>
-            {pool.riders.length}{" "}
-            {pool.riders.length === 1 ? "rider" : "riders"}
+          <span aria-hidden="true" className="ride-card-fact-sep">
+            ·
           </span>
-          {pool.route ? (
-            <span>{(pool.route.distanceM / 1000).toFixed(1)} km</span>
-          ) : null}
+          <span className="ride-card-fact">
+            {riderCount} {riderLabel}
+          </span>
         </div>
       </>
     )
     if (!interactive) {
       return (
-        <div
+        <article
           className={cn(
             "ride-card",
             "ride-card--static",
             `ride-card--${poolTone(pool.status)}`,
           )}
+          aria-label={`${statusLabel}. From ${leg.pickup.label} to ${leg.drop.label}. Pickup ${leaveLabel}. ${riderCount} ${riderLabel}.`}
         >
           {body}
-        </div>
+        </article>
       )
     }
     return (
@@ -382,7 +420,7 @@ export function MyRides({
         type="button"
         className={cn("ride-card", `ride-card--${poolTone(pool.status)}`)}
         onClick={() => setSelectedRideId(pool.id)}
-        aria-label={`Open ride: ${poolLabels[pool.status]}`}
+        aria-label={`Open ride: ${statusLabel}. From ${leg.pickup.label} to ${leg.drop.label}. Leaves ${leaveLabel}. ${riderCount} ${riderLabel}.`}
       >
         {body}
       </button>
@@ -443,12 +481,122 @@ export function MyRides({
           </div>
         ) : checkedAt ? (
           <div className="my-rides-stack">
-            <section className="my-rides-section" aria-label="Active rides">
+            {orderedRequests.length > 0 ? (
+              <section
+                className="my-rides-section"
+                aria-labelledby="join-requests-heading"
+              >
+                <div className="my-rides-section-head">
+                  <h2
+                    id="join-requests-heading"
+                    className="my-rides-section-title"
+                  >
+                    Join requests
+                    <span className="my-rides-count">
+                      {orderedRequests.length}
+                      <span className="sr-only">
+                        {orderedRequests.length === 1
+                          ? " join request"
+                          : " join requests"}
+                      </span>
+                    </span>
+                  </h2>
+                </div>
+                {truncated ? (
+                  <p className="field-help">
+                    Showing your 50 most recent requests.
+                  </p>
+                ) : null}
+                <ul className="ride-card-list" role="list">
+                  {orderedRequests.map((item) => {
+                    const status =
+                      item.status === "PENDING" &&
+                      now >= Date.parse(item.expiresAt)
+                        ? "EXPIRED"
+                        : item.status
+                    return (
+                      <li key={item.requestId} role="listitem">
+                        <article
+                          className={cn(
+                            "ride-card",
+                            "ride-card--static",
+                            `ride-card--${requestTone(status)}`,
+                          )}
+                          aria-label={`${requestLabels[status]} join request`}
+                        >
+                          <div className="ride-card-top">
+                            <span className="ride-card-status">
+                              {requestLabels[status]}
+                            </span>
+                          </div>
+                          <div className="ride-card-facts">
+                            {item.preview ? (
+                              <span className="ride-card-fact">
+                                About{" "}
+                                {Math.ceil(item.preview.rider.durationS / 60)}{" "}
+                                min away
+                              </span>
+                            ) : (
+                              <span className="ride-card-fact">
+                                Route preview unavailable
+                              </span>
+                            )}
+                            {status === "PENDING" ? (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="ride-card-fact-sep"
+                                >
+                                  ·
+                                </span>
+                                <span className="ride-card-fact ride-card-fact--when">
+                                  <span className="ride-card-fact-label">
+                                    Expires
+                                  </span>{" "}
+                                  <time dateTime={item.expiresAt}>
+                                    {localTimeCompact(item.expiresAt, zone)}
+                                  </time>
+                                </span>
+                              </>
+                            ) : status === "ACCEPTED" &&
+                              pools.some((ride) => ride.id === item.poolId) ? (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="ride-card-fact-sep"
+                                >
+                                  ·
+                                </span>
+                                <span className="ride-card-fact">
+                                  Listed in your active rides below
+                                </span>
+                              </>
+                            ) : null}
+                          </div>
+                        </article>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ) : null}
+
+            <section className="my-rides-section" aria-labelledby="active-rides-heading">
               <div className="my-rides-section-head">
-                <h2 className="my-rides-section-title">
+                <h2
+                  id="active-rides-heading"
+                  className="my-rides-section-title"
+                >
                   Active rides
                   {activePools.length ? (
-                    <span className="my-rides-count">{activePools.length}</span>
+                    <span className="my-rides-count">
+                      {activePools.length}
+                      <span className="sr-only">
+                        {activePools.length === 1
+                          ? " active ride"
+                          : " active rides"}
+                      </span>
+                    </span>
                   ) : null}
                 </h2>
                 <Button
@@ -458,103 +606,98 @@ export function MyRides({
                   busy={busy}
                   disabled={state !== "ready" || cancelBusy}
                   onClick={() => void refresh()}
-                  aria-label="Refresh rides"
+                  aria-label={busy ? "Refreshing rides" : "Refresh rides"}
                 >
                   <Icon name="refresh" />
                 </Button>
               </div>
               {activePools.length ? (
-                <ul className="ride-card-list">
+                <ul className="ride-card-list" role="list">
                   {activePools.map((pool) => (
-                    <li key={pool.id}>{renderRideCard(pool, true)}</li>
+                    <li key={pool.id} role="listitem">
+                      {renderRideCard(pool, true)}
+                    </li>
                   ))}
                 </ul>
               ) : (
-                <EmptyState title="No active rides">
-                  Choose your route to find co-riders for your next trip.
+                <EmptyState
+                  className="my-rides-empty"
+                  icon="route"
+                  title="No active rides yet"
+                  action={
+                    onPlanRide ? (
+                      <Button
+                        type="button"
+                        className="my-rides-empty-cta"
+                        onClick={onPlanRide}
+                      >
+                        Plan a ride
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  Rides you plan or join show up here while they are still open.
                 </EmptyState>
               )}
             </section>
 
-            <section className="my-rides-section" aria-label="Archived rides">
-              <h2 className="my-rides-section-title">
-                Archived rides
-                {archivedPools.length ? (
-                  <span className="my-rides-count">{archivedPools.length}</span>
+            <section
+              className="my-rides-section"
+              aria-labelledby="archived-rides-heading"
+            >
+              <div className="my-rides-section-head">
+                <h2
+                  id="archived-rides-heading"
+                  className="my-rides-section-title"
+                >
+                  Archived rides
+                  {archivedPools.length ? (
+                    <span className="my-rides-count">
+                      {archivedPools.length}
+                      <span className="sr-only">
+                        {archivedPools.length === 1
+                          ? " archived ride"
+                          : " archived rides"}
+                      </span>
+                    </span>
+                  ) : null}
+                </h2>
+                {archivedHasMore ? (
+                  <Button
+                    type="button"
+                    emphasis="ghost"
+                    className="my-rides-view-all"
+                    onClick={() => setShowAllArchived((open) => !open)}
+                    aria-expanded={showAllArchived}
+                    aria-controls="archived-rides-list"
+                  >
+                    {showAllArchived ? "Show less" : "View all"}
+                  </Button>
                 ) : null}
-              </h2>
+              </div>
               {archivedPools.length ? (
-                <ul className="ride-card-list">
-                  {archivedPools.map((pool) => (
-                    <li key={pool.id}>{renderRideCard(pool, false)}</li>
+                <ul
+                  id="archived-rides-list"
+                  className="ride-card-list"
+                  role="list"
+                >
+                  {visibleArchivedPools.map((pool) => (
+                    <li key={pool.id} role="listitem">
+                      {renderRideCard(pool, false)}
+                    </li>
                   ))}
                 </ul>
               ) : (
-                <p className="field-help my-rides-archive-empty">
-                  Rides move here after their pickup time has passed.
-                </p>
+                <EmptyState
+                  className="my-rides-empty my-rides-empty--quiet"
+                  icon="calendar"
+                  title="No archived rides yet"
+                >
+                  Completed, cancelled, and expired rides appear here after
+                  their estimated drop time.
+                </EmptyState>
               )}
             </section>
-
-            {orderedRequests.length > 0 ? (
-              <section className="my-rides-section" aria-label="Join requests">
-                <h2 className="my-rides-section-title">
-                  Join requests
-                  <span className="my-rides-count">
-                    {orderedRequests.length}
-                  </span>
-                </h2>
-                {truncated ? (
-                  <p className="field-help">
-                    Showing your 50 most recent requests.
-                  </p>
-                ) : null}
-                <ul className="ride-card-list">
-                  {orderedRequests.map((item) => {
-                    const status =
-                      item.status === "PENDING" &&
-                      now >= Date.parse(item.expiresAt)
-                        ? "EXPIRED"
-                        : item.status
-                    return (
-                      <li
-                        key={item.requestId}
-                        className={cn(
-                          "ride-card",
-                          "ride-card--static",
-                          `ride-card--${requestTone(status)}`,
-                        )}
-                      >
-                        <div className="ride-card-top">
-                          <span className="ride-card-status">
-                            {requestLabels[status]}
-                          </span>
-                        </div>
-                        <div className="ride-card-facts">
-                          {item.preview ? (
-                            <span>
-                              {(item.preview.rider.distanceM / 1000).toFixed(1)}{" "}
-                              km · about{" "}
-                              {Math.ceil(item.preview.rider.durationS / 60)} min
-                            </span>
-                          ) : (
-                            <span>Route preview unavailable</span>
-                          )}
-                          {status === "PENDING" ? (
-                            <span>
-                              Expires {localTimeCompact(item.expiresAt, zone)}
-                            </span>
-                          ) : status === "ACCEPTED" &&
-                            pools.some((ride) => ride.id === item.poolId) ? (
-                            <span>Listed in your active rides above</span>
-                          ) : null}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ) : null}
 
             <ScheduledListings
               session={session}

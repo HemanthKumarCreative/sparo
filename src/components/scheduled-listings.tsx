@@ -7,6 +7,7 @@ import { ApiError, errorText } from "../lib/api"
 import { localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduleManage } from "./schedule-manage"
+import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
 
 const labels: Record<ScheduledListing["status"], string> = {
@@ -103,11 +104,17 @@ export function ScheduledListings({
       return
     }
     void refresh()
-    const timer = setInterval(() => {
+    const resume = () => {
       if (document.visibilityState === "visible") void refresh()
-    }, 15000)
+    }
+    const unsub = activityRealtime.subscribe((event) => {
+      if (event.scopes.includes("schedules") || event.scopes.includes("rides"))
+        void refresh()
+    })
+    document.addEventListener("visibilitychange", resume)
     return () => {
-      clearInterval(timer)
+      unsub()
+      document.removeEventListener("visibilitychange", resume)
       read.current?.abort()
       read.current = null
     }

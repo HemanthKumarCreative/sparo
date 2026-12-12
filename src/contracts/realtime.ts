@@ -98,3 +98,16 @@ export const roomErrorSchema = z
   })
   .strict()
 export type RoomError = z.infer<typeof roomErrorSchema>
+
+/** Push hint: client should refetch the named activity scopes (no payload dump). */
+export const activityInvalidateSchema = z
+  .object({
+    scopes: z
+      .array(z.enum(["rides", "inbox", "schedules"]))
+      .min(1)
+      .max(3),
+    poolId: z.uuid().optional(),
+    at: z.iso.datetime(),
+  })
+  .strict()
+export type ActivityInvalidate = z.infer<typeof activityInvalidateSchema>

@@ -1,57 +1,86 @@
-"use client";
+"use client"
 import { createId } from "@/lib/id"
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   publicAreaCenter,
   liveDepartureValid,
   type LiveSearchResult,
   type PublicMatchCard,
   type TripRequestData,
-} from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
-import { ApiError, errorText } from "../lib/api";
-import { localTimestamp } from "../lib/time-zone";
-import { Button, Status } from "./ui";
+} from "@costride/shared"
+import type { useRiderSession } from "../lib/use-rider-session"
+import { ApiError, errorText } from "../lib/api"
+import { localTimestamp } from "../lib/time-zone"
+import { Button, Status } from "./ui"
+import { cn } from "@/lib/utils"
 
-const minutes = (seconds: number) => Math.ceil(seconds / 60);
+const minutes = (seconds: number) => Math.ceil(seconds / 60)
+
+const leaveSkewMinutes = (
+  match: PublicMatchCard,
+  trip: TripRequestData,
+) =>
+  Math.round(
+    Math.abs(
+      Date.parse(match.departureWindow.start) -
+        Date.parse(trip.departureWindow.start),
+    ) / 60_000,
+  )
+
 function areaLabel(area: PublicMatchCard["pickupArea"]) {
-  const point = publicAreaCenter(area);
-  return `${Math.abs(point.lat).toFixed(2)}° ${point.lat < 0 ? "S" : "N"}, ${Math.abs(point.lng).toFixed(2)}° ${point.lng < 0 ? "W" : "E"}`;
+  const point = publicAreaCenter(area)
+  return `${Math.abs(point.lat).toFixed(2)}° ${point.lat < 0 ? "S" : "N"}, ${Math.abs(point.lng).toFixed(2)}° ${point.lng < 0 ? "W" : "E"}`
 }
+
 export function MatchDetails({
   match,
   timeZone,
+  trip,
 }: {
-  match: PublicMatchCard;
-  timeZone: string;
+  match: PublicMatchCard
+  timeZone: string
+  trip?: TripRequestData
 }) {
+  const skew = trip ? leaveSkewMinutes(match, trip) : null
   return (
-    <>
+    <div className="match-details-body">
       <p>
         {match.participantCount} rider{" "}
         {match.participantCount === 1 ? "account" : "accounts"} ·{" "}
         {match.capacity.requestedSeats}{" "}
         {match.capacity.requestedSeats === 1 ? "seat" : "seats"} for your party
       </p>
-      <dl className="my-4 grid grid-cols-2 gap-4 max-[799px]:grid-cols-1">
+      <dl className="match-details-grid">
         <div>
-          <dt className="text-[0.8rem] font-bold">Your estimated pickup</dt>
-          <dd className="mt-1 text-[0.85rem] text-[var(--color-muted)]">
-            {localTimestamp(match.estimatedPickupAt, timeZone)}
+          <dt>Route fit</dt>
+          <dd>{match.fitPercent}%</dd>
+        </div>
+        <div>
+          <dt>Your estimated pickup</dt>
+          <dd>{localTimestamp(match.estimatedPickupAt, timeZone)}</dd>
+        </div>
+        <div>
+          <dt>Ride leave window</dt>
+          <dd>
+            {localTimestamp(match.departureWindow.start, timeZone)} to{" "}
+            {localTimestamp(match.departureWindow.end, timeZone)}
+            {skew === null
+              ? ""
+              : skew === 0
+                ? " · aligned with yours"
+                : ` · ${skew} min from yours`}
           </dd>
         </div>
         <div>
-          <dt className="text-[0.8rem] font-bold">Your added drive time</dt>
-          <dd className="mt-1 text-[0.85rem] text-[var(--color-muted)]">
+          <dt>Your added drive time</dt>
+          <dd>
             {minutes(match.addedSeconds)} min ·{" "}
             {(match.inVehicleDistanceM / 1000).toFixed(1)} km in the cab
           </dd>
         </div>
         <div>
-          <dt className="text-[0.8rem] font-bold">
-            Room on your part of the route
-          </dt>
-          <dd className="mt-1 text-[0.85rem] text-[var(--color-muted)]">
+          <dt>Room on your part of the route</dt>
+          <dd>
             {match.capacity.seatsAvailableOnYourLeg} seats and{" "}
             {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units
             available; your party needs {match.capacity.requestedSeats} and{" "}
@@ -59,21 +88,19 @@ export function MatchDetails({
           </dd>
         </div>
         <div>
-          <dt className="text-[0.8rem] font-bold">Approximate route areas</dt>
-          <dd className="mt-1 text-[0.85rem] text-[var(--color-muted)]">
+          <dt>Approximate route areas</dt>
+          <dd>
             {areaLabel(match.pickupArea)} → {areaLabel(match.destinationArea)}
           </dd>
         </div>
       </dl>
       <p className="field-help">
-        Area centres only, not meeting points. Your selected pickup was checked
-        on the proposed route. Exact co-rider pins are private until you become
-        a member.
+        Area centres only, not meeting points. Exact co-rider pins stay private
+        until you become a member.
       </p>
       <p className="field-help">
-        {match.trust.verifiedContactCount} of {match.participantCount}{" "}
-        rider accounts verified a phone number. This is not identity
-        verification. Ride history and a fare quote are unavailable.
+        {match.trust.verifiedContactCount} of {match.participantCount} rider
+        accounts verified a phone number. This is not identity verification.
       </p>
       {(match.preferences.womenOnly ||
         match.preferences.verifiedContactOnly) && (
@@ -89,8 +116,8 @@ export function MatchDetails({
           ? "The host and existing co-rider must agree before you can join."
           : "The host must accept your request before you join."}
       </p>
-    </>
-  );
+    </div>
+  )
 }
 
 export function LiveMatches({
@@ -99,321 +126,430 @@ export function LiveMatches({
   session,
   active,
   onOpenRides,
+  onCreated,
+  onCreateRide,
   onSchedule,
+  autoSearch = false,
+  variant = "standalone",
 }: {
-  trip: TripRequestData;
-  timeZone: string;
-  session: ReturnType<typeof useRiderSession>;
-  active: boolean;
-  onOpenRides: () => void;
-  onSchedule: () => void;
+  trip: TripRequestData
+  timeZone: string
+  session: ReturnType<typeof useRiderSession>
+  active: boolean
+  onOpenRides: (poolId?: string) => void
+  onCreated?: () => Promise<void>
+  onCreateRide?: (
+    trip: TripRequestData,
+    key: string,
+    signal: AbortSignal,
+  ) => Promise<{ poolId: string }>
+  onSchedule?: () => void
+  autoSearch?: boolean
+  variant?: "standalone" | "planner"
 }) {
-  const [result, setResult] = useState<LiveSearchResult | null>(null),
-    [busy, setBusy] = useState<"search" | "create" | "join" | null>(null),
-    [message, setMessage] = useState(""),
-    [failed, setFailed] = useState(false),
-    [now, setNow] = useState(Date.now),
-    [review, setReview] = useState<"create" | PublicMatchCard | null>(null),
-    [uncertain, setUncertain] = useState(false);
-  const request = useRef<AbortController | null>(null),
-    mutation = useRef<{
-      key: string;
-      kind: "create" | "join";
-      trip: TripRequestData;
-      match?: PublicMatchCard;
-    } | null>(null),
-    mounted = useRef(true),
-    summary = useRef<HTMLDivElement>(null),
-    reviewTitle = useRef<HTMLHeadingElement>(null);
+  const [result, setResult] = useState<LiveSearchResult | null>(null)
+  const [busy, setBusy] = useState<"search" | "create" | "join" | null>(null)
+  const [message, setMessage] = useState("")
+  const [failed, setFailed] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const [review, setReview] = useState<"create" | PublicMatchCard | null>(null)
+  const [uncertain, setUncertain] = useState(false)
+  const request = useRef<AbortController | null>(null)
+  const mutation = useRef<{
+    key: string
+    kind: "create" | "join"
+    trip: TripRequestData
+    match?: PublicMatchCard
+  } | null>(null)
+  const mounted = useRef(true)
+  const summary = useRef<HTMLDivElement>(null)
+  const reviewTitle = useRef<HTMLHeadingElement>(null)
+  const tripKey = [
+    trip.pickup.lat,
+    trip.pickup.lng,
+    trip.drop.lat,
+    trip.drop.lng,
+    trip.departureWindow.start,
+    trip.departureWindow.end,
+    trip.seatsNeeded,
+    trip.luggageUnits,
+    trip.womenOnly,
+    trip.verifiedOnly,
+  ].join(":")
+
   useEffect(() => {
     if (review && active)
-      requestAnimationFrame(() => reviewTitle.current?.focus());
-  }, [review, active]);
+      requestAnimationFrame(() => reviewTitle.current?.focus())
+  }, [review, active])
+
   useEffect(() => {
-    mounted.current = true;
+    mounted.current = true
     return () => {
-      mounted.current = false;
-      request.current?.abort();
-    };
-  }, []);
+      mounted.current = false
+      request.current?.abort()
+    }
+  }, [])
+
   useEffect(() => {
     if (!active) {
-      // Read requests are disposable. A submitted command may already be committed.
       if (!mutation.current) {
-        request.current?.abort();
-        request.current = null;
-        setBusy(null);
+        request.current?.abort()
+        request.current = null
+        setBusy(null)
       }
-      setResult(null);
+      setResult(null)
+      setReview(null)
     }
-    const tick = () => setNow(Date.now());
-    tick();
-    if (!active) return;
-    const timer = setInterval(tick, 1000);
-    document.addEventListener("visibilitychange", tick);
+    const tick = () => setNow(Date.now())
+    tick()
+    if (!active) return
+    const timer = setInterval(tick, 1000)
+    document.addEventListener("visibilitychange", tick)
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [active]);
-  const ready = session.state === "ready" && active,
-    stale = !result || now >= Date.parse(result.validUntil),
-    live = liveDepartureValid(trip.departureWindow, now);
-  async function search() {
-    if (!ready || request.current || mutation.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setBusy("search");
-    setResult(null);
-    setReview(null);
-    setFailed(false);
-    setMessage("");
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", tick)
+    }
+  }, [active])
+
+  const ready = session.state === "ready" && active
+  const stale = !result || now >= Date.parse(result.validUntil)
+  const live = liveDepartureValid(trip.departureWindow, now)
+  const planner = variant === "planner"
+  const tripRef = useRef(trip)
+  tripRef.current = trip
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+
+  const search = useCallback(async () => {
+    if (!ready || request.current || mutation.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setBusy("search")
+    setResult(null)
+    setReview(null)
+    setFailed(false)
+    setMessage("")
     try {
-      const next = await session.api.searchRides(trip, controller.signal);
-      if (controller.signal.aborted || !mounted.current) return;
-      setResult(next);
-      setNow(Date.now());
-      requestAnimationFrame(() => summary.current?.focus());
+      const next = await sessionRef.current.api.searchRides(
+        tripRef.current,
+        controller.signal,
+      )
+      if (controller.signal.aborted || !mounted.current) return
+      setResult(next)
+      setNow(Date.now())
+      requestAnimationFrame(() => summary.current?.focus())
     } catch (error) {
-      if (controller.signal.aborted || !mounted.current) return;
-      session.fail(error);
-      setFailed(true);
-      setMessage(errorText(error));
+      if (controller.signal.aborted || !mounted.current) return
+      sessionRef.current.fail(error)
+      setFailed(true)
+      setMessage(errorText(error))
     } finally {
       if (request.current === controller) {
-        request.current = null;
-        if (mounted.current) setBusy(null);
+        request.current = null
+        if (mounted.current) setBusy(null)
       }
     }
-  }
+  }, [ready])
+
+  useEffect(() => {
+    if (!autoSearch || !active || !ready || !live) return
+    if (mutation.current) return
+    void search()
+    return () => {
+      request.current?.abort()
+      request.current = null
+    }
+  }, [autoSearch, active, ready, live, tripKey, search])
+
   async function submit() {
-    if (!ready || request.current || !review) return;
-    // Keep the exact request and key after an unknown outcome, including after expiry.
-    // The server replays the original receipt before validating a new command.
+    if (!ready || request.current || !review) return
     if (!mutation.current) {
       if (!live || (review !== "create" && stale)) {
         setMessage(
           "Search again and review current matches before continuing.",
-        );
-        return;
+        )
+        return
       }
       mutation.current = {
         key: createId(),
         kind: review === "create" ? "create" : "join",
         trip,
         ...(review === "create" ? {} : { match: review }),
-      };
+      }
     }
-    const pending = mutation.current,
-      controller = new AbortController();
-    request.current = controller;
-    setBusy(pending.kind);
-    setMessage("");
+    const pending = mutation.current
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(pending.kind)
+    setMessage("")
     try {
-      if (pending.kind === "create")
-        await session.api.createPool(
-          pending.trip,
-          pending.key,
-          controller.signal,
-        );
-      else
+      if (pending.kind === "create") {
+        const created = onCreateRide
+          ? await onCreateRide(pending.trip, pending.key, controller.signal)
+          : await session.api.createPool(
+              pending.trip,
+              pending.key,
+              controller.signal,
+            )
+        if (controller.signal.aborted || !mounted.current) return
+        mutation.current = null
+        setUncertain(false)
+        setReview(null)
+        setResult(null)
+        if (!onCreateRide) {
+          session.publish({
+            ...session.profile!,
+            pool_id: created.poolId,
+          })
+        }
+        onOpenRides(created.poolId)
+        await onCreated?.()
+      } else {
         await session.api.requestJoin(
           pending.match!.poolId,
           pending.match!.version,
           pending.trip,
           pending.key,
           controller.signal,
-        );
-      if (controller.signal.aborted || !mounted.current) return;
-      mutation.current = null;
-      setUncertain(false);
-      setReview(null);
-      setResult(null);
-      // The activity screen reads authoritative membership and requests even if /me refresh fails.
-      onOpenRides();
+        )
+        if (controller.signal.aborted || !mounted.current) return
+        mutation.current = null
+        setUncertain(false)
+        setReview(null)
+        setResult(null)
+        onOpenRides()
+        await onCreated?.()
+      }
     } catch (error) {
-      if (controller.signal.aborted || !mounted.current) return;
-      session.fail(error);
+      if (controller.signal.aborted || !mounted.current) return
+      session.fail(error)
       const unknown =
         !(error instanceof ApiError) ||
         error.status === 0 ||
-        error.status >= 500;
-      setUncertain(unknown);
+        error.status >= 500
+      setUncertain(unknown)
       if (!unknown) {
-        mutation.current = null;
-        setReview(null);
-        setResult(null);
+        mutation.current = null
+        setReview(null)
+        setResult(null)
       }
       setMessage(
         unknown
           ? "The result could not be confirmed. Retry the same request, or open My rides to check what was saved."
           : errorText(error),
-      );
+      )
     } finally {
       if (request.current === controller) {
-        request.current = null;
-        if (mounted.current) setBusy(null);
+        request.current = null
+        if (mounted.current) setBusy(null)
       }
     }
   }
+
+  const handleRequestJoin = (match: PublicMatchCard) => {
+    setMessage("")
+    setReview(match)
+  }
+
   return (
     <section
-      className="mt-6 border-t border-[var(--color-border)] pt-5"
+      className={cn("live-matches", planner && "live-matches--planner")}
       aria-label="Live ride matches"
+      aria-busy={busy === "search" || undefined}
     >
-      <h2>Find co-riders going your way</h2>
-      <p className="text-[0.875rem]">
-        We check your confirmed pins, pickup window, party and preferences
-        against current rides. A request does not book a cab or reserve a seat.
-      </p>
-      <div className="flex flex-wrap items-center gap-[0.7rem] max-[799px]:items-stretch max-[799px]:[&_.button]:flex-1">
-        <Button
-          type="button"
-          busy={busy === "search"}
-          disabled={!ready || !!busy || !!mutation.current || !live}
-          onClick={() => void search()}
-        >
-          {result || failed ? "Search again" : "Find live matches"}
-        </Button>
-        <Button type="button" emphasis="outline" onClick={onOpenRides}>
-          My rides
-        </Button>
-      </div>
-      {!live && (
+      {!planner ? (
+        <>
+          <h2>Find co-riders going your way</h2>
+          <p className="live-matches-intro">
+            We check your confirmed pins, pickup window, party and preferences
+            against current rides. A request does not book a cab or reserve a
+            seat.
+          </p>
+          <div className="live-matches-toolbar">
+            <Button
+              type="button"
+              busy={busy === "search"}
+              disabled={!ready || !!busy || !!mutation.current || !live}
+              onClick={() => void search()}
+            >
+              {result || failed ? "Search again" : "Find live matches"}
+            </Button>
+            <Button type="button" emphasis="outline" onClick={() => onOpenRides()}>
+              My rides
+            </Button>
+          </div>
+        </>
+      ) : (
+        <header className="live-matches-head">
+          <h3>Matching rides</h3>
+          <p className="live-matches-intro">
+            Ranked by route fit, then leave-time closeness, then added drive.
+            Requesting to join does not book a cab or reserve a seat.
+          </p>
+          {(result || failed) && (
+            <Button
+              type="button"
+              emphasis="ghost"
+              className="live-matches-refresh"
+              busy={busy === "search"}
+              disabled={!ready || !!busy || !!mutation.current || !live}
+              onClick={() => void search()}
+            >
+              Search again
+            </Button>
+          )}
+        </header>
+      )}
+
+      {!live ? (
         <Status error>
-          This pickup window is out of date. Update your ride details above.
+          This pickup window is out of date. Update your leave time above.
         </Status>
-      )}
-      {busy === "search" && (
+      ) : null}
+      {busy === "search" ? (
         <Status>Checking compatible routes and current capacity…</Status>
-      )}
-      {message && <Status error>{message}</Status>}
-      {failed && (
-        <p>
+      ) : null}
+      {message ? <Status error>{message}</Status> : null}
+      {failed ? (
+        <p className="live-matches-fail">
           We could not complete the search. Your confirmed pins and ride details
           are unchanged.
         </p>
-      )}
-      {result && (
-        <div ref={summary} tabIndex={-1}>
-          <h3>
+      ) : null}
+
+      {result ? (
+        <div ref={summary} tabIndex={-1} className="live-matches-summary">
+          <p className="live-matches-count" role="status">
             {result.matches.length
               ? `${result.matches.length} compatible ${result.matches.length === 1 ? "ride" : "rides"}`
               : result.truncated
                 ? "Search incomplete"
                 : "No compatible rides found right now"}
-          </h3>
-          {result.truncated && (
+          </p>
+          {result.truncated ? (
             <Status>
               Only part of the available rides could be checked. More matches
               may exist; search again.
             </Status>
-          )}
-          {!result.matches.length && !result.truncated && (
-            <p>
-              You can search again or publish your own live pool so other riders
-              can request to join.
+          ) : null}
+          {!result.matches.length && !result.truncated ? (
+            <p className="field-help">
+              You can create your own ride below so others can request to join.
             </p>
-          )}
+          ) : null}
           <p className="field-help">
-            Ranked by added drive time. Road estimates exclude live traffic and
-            do not confirm safe curb or terminal access. Checked{" "}
-            {localTimestamp(result.checkedAt, timeZone)}; listings indexed{" "}
-            {localTimestamp(result.indexedAt, timeZone)}.
+            Fit is route overlap vs your solo drive. Leave skew is how far the
+            ride&apos;s window is from yours. Road estimates exclude live
+            traffic. Checked {localTimestamp(result.checkedAt, timeZone)}.
           </p>
-          {stale && (
+          {stale ? (
             <Status error>
               These results have expired. Search again before choosing a ride.
             </Status>
-          )}
-          <ol className="my-4 grid list-none gap-4 p-0">
-            {result.matches.map((match, i) => (
-              <li
-                className="m-0 break-words rounded-[0.8rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
-                key={match.poolId}
-              >
-                <h3 className="!mb-2">Ride option {i + 1}</h3>
-                <p className="text-[0.85rem] text-[var(--color-muted)]">
-                  {localTimestamp(match.estimatedPickupAt, timeZone)}
+          ) : null}
+
+          <ul className="match-card-list">
+            {result.matches.map((match, i) => {
+              const skew = leaveSkewMinutes(match, trip)
+              return (
+              <li className="match-result-card" key={match.poolId}>
+                <div className="match-result-top">
+                  <span className="match-fit-badge" aria-label={`${match.fitPercent} percent fit`}>
+                    {match.fitPercent}% fit
+                  </span>
+                  <span className="match-result-rank">#{i + 1}</span>
+                </div>
+                <p className="match-result-when">
+                  Pickup {localTimestamp(match.estimatedPickupAt, timeZone)}
+                  {skew === 0
+                    ? " · leave aligned"
+                    : ` · leave ${skew} min apart`}
                 </p>
-                <dl className="my-4 grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3 border-y border-[var(--color-border)] py-3">
+                <dl className="match-result-stats">
                   <div>
-                    <dt className="mb-1 text-[0.72rem] text-[var(--color-muted)]">
-                      Added drive
-                    </dt>
-                    <dd className="m-0 text-[1.4rem] leading-tight font-semibold tracking-tight">
-                      +{minutes(match.addedSeconds)} min
-                    </dd>
+                    <dt>Added drive</dt>
+                    <dd>+{minutes(match.addedSeconds)} min</dd>
                   </div>
                   <div>
-                    <dt className="mb-1 text-[0.72rem] text-[var(--color-muted)]">
-                      Your distance
-                    </dt>
-                    <dd className="m-0 text-[1.4rem] leading-tight font-semibold tracking-tight">
-                      {(match.inVehicleDistanceM / 1000).toFixed(1)} km
-                    </dd>
+                    <dt>Your distance</dt>
+                    <dd>{(match.inVehicleDistanceM / 1000).toFixed(1)} km</dd>
                   </div>
                   <div>
-                    <dt className="mb-1 text-[0.72rem] text-[var(--color-muted)]">
-                      Seats available
-                    </dt>
-                    <dd className="m-0 text-[1.4rem] leading-tight font-semibold tracking-tight">
-                      {match.capacity.seatsAvailableOnYourLeg}
-                    </dd>
+                    <dt>Seats free</dt>
+                    <dd>{match.capacity.seatsAvailableOnYourLeg}</dd>
                   </div>
                 </dl>
                 <p className="field-help">
                   {match.participantCount} co-rider{" "}
                   {match.participantCount === 1 ? "account" : "accounts"} ·{" "}
                   {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units
-                  available. Review the route and preferences before requesting
-                  to join.
+                  available
                 </p>
-                <Button
-                  type="button"
-                  className="!w-full"
-                  emphasis="outline"
-                  disabled={!ready || !!busy || stale || !!mutation.current}
-                  onClick={() => {
-                    setMessage("");
-                    setReview(match);
-                  }}
-                >
-                  Review ride option {i + 1}
-                </Button>
+                <div className="match-result-actions">
+                  <Button
+                    type="button"
+                    emphasis="outline"
+                    disabled={!ready || !!busy || stale || !!mutation.current}
+                    onClick={() => {
+                      setMessage("")
+                      setReview(match)
+                    }}
+                  >
+                    View details
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!ready || !!busy || stale || !!mutation.current}
+                    onClick={() => handleRequestJoin(match)}
+                  >
+                    Request to join
+                  </Button>
+                </div>
               </li>
-            ))}
-          </ol>
+              )
+            })}
+
+            <li className="match-result-card match-result-card--create">
+              <h4>Create your own ride</h4>
+              <p className="field-help">
+                Publish a live pool with your pins. Others can request to join
+                for up to 30 minutes.
+              </p>
+              <Button
+                type="button"
+                emphasis="outline"
+                disabled={!ready || !!busy || !!mutation.current || !live}
+                onClick={() => {
+                  setMessage("")
+                  setReview("create")
+                }}
+              >
+                Create your own ride
+              </Button>
+            </li>
+          </ul>
         </div>
-      )}
-      {(result || failed) && (
+      ) : null}
+
+      {!result && !busy && !failed && planner && live ? (
+        <Status>Looking for compatible rides…</Status>
+      ) : null}
+
+      {!planner && (result || failed) && onSchedule ? (
         <Button
           type="button"
-          className="!mt-[0.6rem] !me-2"
-          emphasis="outline"
-          disabled={!ready || !!busy || !!mutation.current || !live}
-          onClick={() => {
-            setMessage("");
-            setReview("create");
-          }}
-        >
-          Review new live pool
-        </Button>
-      )}
-      {(result || failed) && (
-        <Button
-          type="button"
-          className="!mt-[0.6rem] !me-2"
+          className="live-matches-schedule"
           emphasis="outline"
           disabled={!ready || !!busy || !!mutation.current}
           onClick={onSchedule}
         >
           Schedule this trip
         </Button>
-      )}
-      {review && (
+      ) : null}
+
+      {review ? (
         <section
-          className="my-5 rounded-[0.8rem] border border-[var(--color-primary)] bg-[var(--surface-soft)] p-5 text-[0.875rem]"
+          className="match-review-sheet"
           aria-label={
             review === "create"
               ? "Publish live pool review"
@@ -422,7 +558,7 @@ export function LiveMatches({
         >
           <h3 ref={reviewTitle} tabIndex={-1}>
             {review === "create"
-              ? "Publish your live pool?"
+              ? "Create your own ride?"
               : "Request to join this ride?"}
           </h3>
           <p>
@@ -436,24 +572,20 @@ export function LiveMatches({
           </p>
           {review === "create" ? (
             <p>
-              Your listing remains discoverable for up to 30 minutes, ending
+              Your listing stays discoverable for up to 30 minutes, ending
               sooner when your pickup window ends. Other riders must request to
-              join and you must accept. You arrange the cab separately; no fare
-              or cab is booked by publishing.
+              join and you must accept. No fare or cab is booked by publishing.
             </p>
           ) : (
             <>
-              <MatchDetails match={review} timeZone={timeZone} />
+              <MatchDetails match={review} timeZone={timeZone} trip={trip} />
               <p>
                 Sending shares your selected pickup and destination with the
-                current pool members so they can review the route. Your request
-                lasts up to two minutes. Your own unmatched listing, if any,
-                closes only after this request is accepted. Current route and
-                capacity are checked again when you send.
+                current pool members. Your request lasts up to two minutes.
               </p>
             </>
           )}
-          <div className="flex flex-wrap items-center gap-[0.7rem] max-[799px]:items-stretch max-[799px]:[&_.button]:flex-1">
+          <div className="match-review-actions">
             <Button
               type="button"
               busy={busy === "create" || busy === "join"}
@@ -467,10 +599,10 @@ export function LiveMatches({
               {uncertain
                 ? "Retry the same request"
                 : review === "create"
-                  ? "Publish live pool"
+                  ? "Create ride"
                   : "Send join request"}
             </Button>
-            {!uncertain && (
+            {!uncertain ? (
               <Button
                 type="button"
                 emphasis="ghost"
@@ -479,10 +611,10 @@ export function LiveMatches({
               >
                 Keep reviewing
               </Button>
-            )}
+            ) : null}
           </div>
         </section>
-      )}
+      ) : null}
     </section>
-  );
+  )
 }

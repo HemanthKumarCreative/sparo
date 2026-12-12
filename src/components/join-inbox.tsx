@@ -5,6 +5,7 @@ import type { JoinInboxData, JoinReview, MemberPool } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import { localTimeCompact, localTimestamp } from "../lib/time-zone"
+import { activityRealtime } from "../lib/activity-realtime";
 import { Button, Status } from "./ui";
 import { EmptyState } from "./workspace-ui";
 
@@ -33,99 +34,133 @@ export function JoinProposal({
     };
   });
   return (
-    <>
-      <p>
-        Proposed pickup starts{" "}
-        {review.plan
-          ? localTimestamp(
-              new Date(review.plan.departureMs).toISOString(),
-              timeZone,
+    <div className="join-proposal">
+      <dl className="join-proposal-facts">
+        <div>
+          <dt>Pickup</dt>
+          <dd>
+            {review.plan
+              ? localTimestamp(
+                  new Date(review.plan.departureMs).toISOString(),
+                  timeZone,
+                )
+              : "Unavailable"}
+          </dd>
+        </div>
+        <div>
+          <dt>Expires</dt>
+          <dd>{localTimestamp(review.expiresAt, timeZone)}</dd>
+        </div>
+        {review.plan ? (
+          <div>
+            <dt>Drive</dt>
+            <dd>
+              {(review.plan.distanceM / 1000).toFixed(1)} km ·{" "}
+              {duration(review.plan.durationS)}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {(review.preferences.womenOnly || review.preferences.verifiedOnly) && (
+        <p className="join-proposal-prefs">
+          {[
+            review.preferences.womenOnly ? "Women-only" : null,
+            review.preferences.verifiedOnly ? "Phone-verified riders" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+
+      <section className="join-proposal-section" aria-labelledby="join-impact">
+        <h4 id="join-impact">Impact on riders</h4>
+        <ul className="join-impact-list">
+          {review.riders.map((r) => {
+            const delta =
+              r.proposedDurationS !== null
+                ? Math.max(0, r.proposedDurationS - r.soloDurationS)
+                : null
+            return (
+              <li key={r.id}>
+                <div className="join-impact-head">
+                  <strong>
+                    {names.get(r.id)}
+                    {r.id === review.requesterId ? (
+                      <span className="join-impact-tag">Joining</span>
+                    ) : null}
+                  </strong>
+                  <span>
+                    {r.seats} {r.seats === 1 ? "seat" : "seats"} ·{" "}
+                    {r.luggageUnits} bag
+                    {r.luggageUnits === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <p>
+                  {r.proposedDurationS === null
+                    ? "Proposed drive unavailable"
+                    : `Proposed ${duration(r.proposedDurationS)} · ${(r.proposedDistanceM! / 1000).toFixed(1)} km`}
+                  {delta !== null ? ` (+${duration(delta)} vs solo)` : ""}
+                </p>
+                {r.needsConsent ? (
+                  <p className="join-impact-consent">
+                    {r.consent === "ACCEPT"
+                      ? "Agreed"
+                      : r.consent === "DECLINE"
+                        ? "Declined — host cannot finalize"
+                        : "Agreement still needed"}
+                  </p>
+                ) : null}
+              </li>
             )
-          : "at an unavailable time"}
-        . Request expires {localTimestamp(review.expiresAt, timeZone)}.
-      </p>
-      <p>
-        {review.preferences.womenOnly ? "Women-only journey. " : ""}
-        {review.preferences.verifiedOnly
-          ? "Phone-verified riders only. "
-          : ""}
-        Contact sharing is not identity verification.
-      </p>
-      <h4>What changes for each rider</h4>
-      <ul className="request-list">
-        {review.riders.map((r) => (
-          <li className="match-card" key={r.id}>
-            <strong>
-              {names.get(r.id)}
-              {r.id === review.requesterId ? " · requesting to join" : ""}
-            </strong>
-            <p>
-              {r.seats} {r.seats === 1 ? "seat" : "seats"} · {r.luggageUnits}{" "}
-              luggage units ·{" "}
-              {r.contactShared
-                ? "Phone verified"
-                : "Phone not verified"}
-            </p>
-            <p>
-              {r.currentDurationS === null
-                ? "No current route in this pool."
-                : `Current drive: ${duration(r.currentDurationS)} · ${(r.currentDistanceM! / 1000).toFixed(1)} km.`}
-            </p>
-            <p>
-              {r.proposedDurationS === null
-                ? "Proposed drive unavailable."
-                : `Proposed drive: ${duration(r.proposedDurationS)} · ${(r.proposedDistanceM! / 1000).toFixed(1)} km. ${duration(Math.max(0, r.proposedDurationS - r.soloDurationS))} above the solo baseline.`}
-            </p>
-            {r.needsConsent && (
-              <p>
-                {r.consent === "ACCEPT"
-                  ? "Agreed to this proposal."
-                  : r.consent === "DECLINE"
-                    ? "Declined this proposal. Host cannot finalize it without agreement."
-                    : "Agreement still needed."}
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-      {review.plan && (
-        <>
-          <h4>Proposed stop order</h4>
-          <ol className="stop-list">
+          })}
+        </ul>
+      </section>
+
+      {review.plan ? (
+        <section className="join-proposal-section" aria-labelledby="join-stops">
+          <h4 id="join-stops">Proposed stop order</h4>
+          <ol className="ride-route-timeline join-proposal-stops">
             {review.plan.stops.map((stop, i) => (
               <li key={stop.id}>
-                <strong>
-                  {i + 1}. {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"} ·{" "}
-                  {names.get(stop.riderId)}
-                  {stop.riderId === review.requesterId ? " · new stop" : ""}
-                </strong>
-                <p>{stop.point.label}</p>
-                <p className="coordinates">
-                  {stop.point.lat.toFixed(6)}, {stop.point.lng.toFixed(6)}
-                </p>
+                <span
+                  className={
+                    stop.kind === "PICKUP"
+                      ? "ride-route-stop-mark ride-route-stop-mark--pickup"
+                      : "ride-route-stop-mark ride-route-stop-mark--drop"
+                  }
+                  aria-hidden="true"
+                >
+                  {i + 1}
+                </span>
+                <div className="ride-route-stop-copy">
+                  <p className="ride-route-stop-kind">
+                    {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"}
+                    <span aria-hidden="true"> · </span>
+                    {names.get(stop.riderId)}
+                    {stop.riderId === review.requesterId ? " · new" : ""}
+                  </p>
+                  <p className="ride-route-stop-place">{stop.point.label}</p>
+                </div>
               </li>
             ))}
           </ol>
-          <h4>Space between stops</h4>
-          <ul>
-            {segments?.map((s) => (
-              <li key={s.index}>
-                Stop {s.index + 1} → {s.index + 2}: {s.seats}/
-                {review.capacity.seats} seats and {s.luggage}/
-                {review.capacity.luggageUnits} luggage units used.
-              </li>
-            ))}
-          </ul>
-          <p className="field-help">
-            {(review.plan.distanceM / 1000).toFixed(1)} km ·{" "}
-            {duration(review.plan.durationS)} total estimated drive. Static road
-            estimates; verify curb, road side and terminal access with the
-            riders. No fare quote or price change is available. This decision
-            does not book a cab.
-          </p>
-        </>
-      )}
-    </>
+          {segments && segments.length > 0 ? (
+            <p className="field-help join-proposal-capacity">
+              Peak load{" "}
+              {Math.max(...segments.map((s) => s.seats))}/
+              {review.capacity.seats} seats ·{" "}
+              {Math.max(...segments.map((s) => s.luggage))}/
+              {review.capacity.luggageUnits} bags. Road estimate only — no fare
+              change and no cab booking.
+            </p>
+          ) : (
+            <p className="field-help join-proposal-capacity">
+              Road estimate only — no fare change and no cab booking.
+            </p>
+          )}
+        </section>
+      ) : null}
+    </div>
   );
 }
 
@@ -204,18 +239,31 @@ export function JoinInbox({
     }
     if (!pending.current) setReview(null);
     void refresh();
-    const timer = setInterval(() => {
-      setNow(Date.now());
-      if (document.visibilityState === "visible") void refresh();
-    }, 10000);
     const tick = setInterval(() => setNow(Date.now()), 1000);
+    const resume = () => {
+      if (document.visibilityState === "visible") {
+        setNow(Date.now());
+        void refresh();
+      }
+    };
+    const unsub = activityRealtime.subscribe((event) => {
+      if (
+        !event.scopes.includes("inbox") &&
+        !event.scopes.includes("rides")
+      )
+        return;
+      if (event.poolId && event.poolId !== pool.id) return;
+      void refresh();
+    });
+    document.addEventListener("visibilitychange", resume);
     return () => {
-      clearInterval(timer);
       clearInterval(tick);
+      unsub();
+      document.removeEventListener("visibilitychange", resume);
       request.current?.abort();
       request.current = null;
     };
-  }, [active, state, pool.version, refresh]);
+  }, [active, state, pool.id, pool.version, refresh]);
   async function open(id: string) {
     if (!active || state !== "ready" || pending.current) return;
     request.current?.abort();
@@ -342,31 +390,11 @@ export function JoinInbox({
   }
   return (
     <section className="join-inbox" aria-label="Incoming join requests">
-      {!isEmpty ? (
-        <div className="join-inbox-head">
-          <p className="join-inbox-count">
-            {inbox
-              ? `${requestCount} pending`
-              : busy
-                ? "Checking…"
-                : "Requests"}
-          </p>
-          <Button
-            type="button"
-            emphasis="ghost"
-            busy={busy}
-            disabled={state !== "ready" || !!pending.current}
-            onClick={handleRefresh}
-          >
-            Refresh
-          </Button>
-        </div>
-      ) : null}
       {message ? <Status error={error}>{message}</Status> : null}
-      {isEmpty ? (
+      {isEmpty && !review ? (
         <EmptyState
           icon="person"
-          title="No requests yet"
+          title="No join requests yet"
           action={
             <Button
               type="button"
@@ -379,68 +407,88 @@ export function JoinInbox({
             </Button>
           }
         >
-          Your listing is open. Matching co-riders will show up here so you can
-          review their route before accepting.
+          When someone asks to join, review their route impact here before you
+          accept.
         </EmptyState>
       ) : null}
       {inbox?.truncated ? (
         <p className="field-help">Showing the first 20 pending requests.</p>
       ) : null}
-      {requestCount > 0 ? (
-      <ul className="join-request-list">
-        {inbox?.requests.map((item) => (
-          <li className="join-request-card" key={item.requestId}>
-            <div className="join-request-copy">
-              <strong>{item.requesterName}</strong>
-              <span>
-                {item.seats} {item.seats === 1 ? "seat" : "seats"} ·{" "}
-                {item.luggageUnits} bag
-                {item.luggageUnits === 1 ? "" : "s"} · expires{" "}
-                {localTimeCompact(item.expiresAt, timeZone)}
-              </span>
-            </div>
-            <Button
-              type="button"
-              disabled={
-                state !== "ready" ||
-                !!pending.current ||
-                now >= Date.parse(item.expiresAt)
-              }
-              onClick={() => void open(item.requestId)}
-              aria-label={`Review request from ${item.requesterName}`}
-            >
-              Review
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {requestCount > 0 && !review ? (
+        <>
+          <p className="join-inbox-count" role="status">
+            {requestCount} pending
+          </p>
+          <ul className="join-request-list">
+            {inbox?.requests.map((item) => (
+              <li className="join-request-card" key={item.requestId}>
+                <div className="join-request-copy">
+                  <strong>{item.requesterName}</strong>
+                  <span>
+                    {item.seats} {item.seats === 1 ? "seat" : "seats"} ·{" "}
+                    {item.luggageUnits} bag
+                    {item.luggageUnits === 1 ? "" : "s"}
+                    <span aria-hidden="true"> · </span>
+                    Expires {localTimeCompact(item.expiresAt, timeZone)}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  disabled={
+                    state !== "ready" ||
+                    !!pending.current ||
+                    now >= Date.parse(item.expiresAt)
+                  }
+                  onClick={() => void open(item.requestId)}
+                  aria-label={`Review request from ${item.requesterName}`}
+                >
+                  Review
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
-      {review && (
+      {review ? (
         <section
           className="command-review"
           aria-label="Incoming request review"
         >
-          <h3 tabIndex={-1} ref={title}>
-            Review the proposed shared route
-          </h3>
+          <header className="command-review-head">
+            <h3 tabIndex={-1} ref={title}>
+              Review join request
+            </h3>
+            {requestCount > 0 ? (
+              <Button
+                type="button"
+                emphasis="ghost"
+                disabled={sending}
+                onClick={() => {
+                  setReview(null)
+                  setMessage("")
+                }}
+              >
+                Back to list
+              </Button>
+            ) : null}
+          </header>
           <JoinProposal
             review={review}
             timeZone={timeZone}
             actor={session.profile!.id}
           />
-          {!fresh && !uncertain && (
+          {!fresh && !uncertain ? (
             <Status error>
-              This proposal is expired or changed, or the pool stopped accepting
-              riders. Refresh the requests and review a current proposal.
+              This proposal expired or changed. Refresh and open a current
+              request.
             </Status>
-          )}
-          {review.role === "HOST" && missing && (
+          ) : null}
+          {review.role === "HOST" && missing ? (
             <Status>
-              Existing co-rider agreement is still needed. Refresh this review
-              after they respond, then finalize acceptance.
+              A co-rider still needs to agree before you can accept.
             </Status>
-          )}
-          <div className="actions">
+          ) : null}
+          <div className="join-review-actions">
             {uncertain ? (
               <Button
                 type="button"
@@ -483,13 +531,13 @@ export function JoinInbox({
                   disabled={sending}
                   onClick={() => void open(review.requestId)}
                 >
-                  Refresh this review
+                  Refresh review
                 </Button>
               </>
             )}
           </div>
         </section>
-      )}
+      ) : null}
     </section>
   );
 }

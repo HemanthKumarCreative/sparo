@@ -132,86 +132,115 @@ export function SettlementPanel({
     }
   };
   if (!view && !message && !canCreateObligations) return null;
+  const obligations = view?.obligations ?? [];
+  const statusLabel = (status: string) =>
+    status.replaceAll("_", " ").toLowerCase();
   return (
     <section aria-label="UPI settlement" className="settlement-panel">
-      <h2>UPI settlement</h2>
-      <p className="field-help">
-        INR only. Marking sent or confirming receipt is a participant
-        attestation, not bank verification.
-      </p>
-      {message && <Status error>{message}</Status>}
-      {view?.allConfirmed && <Status>All reimbursements are confirmed.</Status>}
-      {canCreateObligations && revisionId && !view?.obligations.length && (
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            void mutate({ action: "CREATE_OBLIGATIONS", revisionId })
-          }
-        >
-          Open payment obligations
-        </Button>
-      )}
-      <ul className="request-list">
-        {view?.obligations.map((item) => (
-          <li className="match-card" key={item.id}>
-            <h3>
-              {item.payerName} → {item.payeeName}
-            </h3>
-            <p>
-              {describeUpiAmount(item.amountPaise)} · {item.status} ·{" "}
-              {item.kind}
-            </p>
-            {item.canMarkSent && (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void mutate({ action: "MARK_SENT", obligationId: item.id })
-                }
-              >
-                I sent this UPI payment
-              </Button>
-            )}
-            {item.canMarkSent && item.payeeVpa && (
-              <Button
-                type="button"
-                emphasis="outline"
-                disabled={busy}
-                onClick={() => void payWithUpi(item.id)}
-              >
-                Open UPI link ({formatInrFromPaise(item.amountPaise)})
-              </Button>
-            )}
-            {item.canConfirm && (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void mutate({ action: "CONFIRM", obligationId: item.id })
-                }
-              >
-                I received this payment
-              </Button>
-            )}
-            {item.canDispute && (
-              <Button
-                type="button"
-                intent="danger"
-                emphasis="outline"
-                disabled={busy}
-                onClick={() => {
-                  setDisputeNote("");
-                  setMessage("");
-                  setDisputeId(item.id);
-                }}
-              >
-                Dispute
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <header className="fare-section-head">
+        <div>
+          <h3>Settle up</h3>
+          <p className="fare-section-meta">
+            INR via UPI. Sent and received are rider attestations, not bank
+            verification.
+          </p>
+        </div>
+      </header>
+      {message ? <Status error>{message}</Status> : null}
+      {view?.allConfirmed ? (
+        <Status>All reimbursements are confirmed.</Status>
+      ) : null}
+      {canCreateObligations && revisionId && obligations.length === 0 ? (
+        <div className="settlement-open">
+          <p className="field-help">
+            Final fare is acknowledged. Open payment rows so each rider can
+            settle their share.
+          </p>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void mutate({ action: "CREATE_OBLIGATIONS", revisionId })
+            }
+          >
+            Open payment obligations
+          </Button>
+        </div>
+      ) : null}
+      {obligations.length > 0 ? (
+        <ul className="settlement-list">
+          {obligations.map((item) => (
+            <li className="settlement-card" key={item.id}>
+              <div className="settlement-card-copy">
+                <strong>
+                  {item.payerName}
+                  <span aria-hidden="true"> → </span>
+                  {item.payeeName}
+                </strong>
+                <p className="settlement-amount">
+                  {describeUpiAmount(item.amountPaise)}
+                </p>
+                <p className="settlement-meta">
+                  {statusLabel(item.status)}
+                  {item.kind ? ` · ${item.kind.toLowerCase()}` : ""}
+                </p>
+              </div>
+              <div className="settlement-actions">
+                {item.canMarkSent ? (
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void mutate({
+                        action: "MARK_SENT",
+                        obligationId: item.id,
+                      })
+                    }
+                  >
+                    I sent this
+                  </Button>
+                ) : null}
+                {item.canMarkSent && item.payeeVpa ? (
+                  <Button
+                    type="button"
+                    emphasis="outline"
+                    disabled={busy}
+                    onClick={() => void payWithUpi(item.id)}
+                  >
+                    Open UPI ({formatInrFromPaise(item.amountPaise)})
+                  </Button>
+                ) : null}
+                {item.canConfirm ? (
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void mutate({ action: "CONFIRM", obligationId: item.id })
+                    }
+                  >
+                    I received this
+                  </Button>
+                ) : null}
+                {item.canDispute ? (
+                  <Button
+                    type="button"
+                    intent="danger"
+                    emphasis="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setDisputeNote("");
+                      setMessage("");
+                      setDisputeId(item.id);
+                    }}
+                  >
+                    Dispute
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <ConfirmDialog
         open={!!disputeId}
         onClose={() => setDisputeId(null)}

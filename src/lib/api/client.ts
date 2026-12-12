@@ -61,7 +61,9 @@ export class RiderApiClient {
       return raw
     }
     const timeout = new AbortController()
-    const timer = setTimeout(() => timeout.abort(), 12000)
+    // Live match search can fan out several OSRM ordered routes.
+    const timeoutMs = path === "routes/search" ? 25000 : 12000
+    const timer = setTimeout(() => timeout.abort(), timeoutMs)
     const parts = [timeout.signal]
     if (options.signal) parts.unshift(options.signal)
     const signal =

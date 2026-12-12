@@ -16,11 +16,12 @@ import {
 } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError, errorText } from "../lib/api"
+import { ApiError } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
 import { TripContextMap } from "./trip-context-map"
+import { LiveMatches } from "./live-matches"
 import { Button, Status } from "./ui"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
@@ -130,11 +131,8 @@ export function TripRouteStep({
   const [initialZone] = useState(deviceTimeZone)
   const settings = data.settings ?? emptyTripSettings(initialZone)
   const zone = tripTimeZone(settings)
-  const fingerprint = JSON.stringify(data)
-  const latest = useRef(fingerprint)
   const request = useRef<AbortController | null>(null)
   const previewRequest = useRef<AbortController | null>(null)
-  const mutationKey = useRef<string | null>(null)
   const mounted = useRef(true)
   const timeField = useId()
   const [errors, setErrors] = useState<
@@ -144,6 +142,7 @@ export function TripRouteStep({
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(false)
   const [ask, setAsk] = useState<Ask>("when")
+  const [phase, setPhase] = useState<"asks" | "matches">("asks")
   const [routeGeometry, setRouteGeometry] = useState<[number, number][] | null>(
     null,
   )
@@ -160,7 +159,18 @@ export function TripRouteStep({
     data.drop.point?.lng,
     data.drop.confirmedAt,
   ].join(":")
-  latest.current = fingerprint
+  // Labels / reverse-geocode patches must not kick the rider out of matches
+  // mid-search (that aborted /api/routes/search after OPTIONS only).
+  const tripIdentity = [
+    pickupDropKey,
+    settings.departureStart,
+    settings.departureEnd,
+    settings.seatsNeeded,
+    settings.luggageUnits,
+    settings.womenOnly,
+    settings.verifiedOnly,
+    settings.kind,
+  ].join(":")
 
   useEffect(() => {
     mounted.current = true
@@ -177,7 +187,8 @@ export function TripRouteStep({
     setBusy(false)
     setMessage("")
     setCreated(false)
-  }, [fingerprint, session.state])
+    setPhase("asks")
+  }, [tripIdentity, session.state])
 
   useEffect(() => {
     if (!active) {
@@ -366,18 +377,16 @@ export function TripRouteStep({
 
   const handleBack = () => {
     setMessage("")
+    if (phase === "matches") {
+      setPhase("asks")
+      setAsk("people")
+      return
+    }
     setAsk(ASKS[Math.max(askIndex - 1, 0)]!)
   }
 
-  const handleConfirmRide = async () => {
-    if (
-      request.current ||
-      session.state !== "ready" ||
-      !session.profile ||
-      conflict ||
-      created
-    )
-      return
+  const validateRideDetails = () => {
+    if (!session.profile) return null
     const nextErrors = tripSettingsErrors(settings)
     if (settings.womenOnly && session.profile.gender !== "WOMAN")
       nextErrors.womenOnly =
@@ -393,42 +402,54 @@ export function TripRouteStep({
       else if (nextErrors.luggageUnits) setAsk("bags")
       else if (nextErrors.womenOnly || nextErrors.menOnly) setAsk("people")
       setMessage("Check the highlighted ride details.")
-      return
+      return null
     }
     if (!data.pickup.confirmedAt || !data.drop.confirmedAt) {
       setMessage("Set both pickup and destination before confirming.")
-      return
+      return null
     }
-    let trip
     try {
-      trip = tripFromDraft(data)
+      return tripFromDraft(data)
     } catch {
       setMessage("Confirm both pins and a leave time first.")
-      return
+      return null
     }
-    if (!mutationKey.current) mutationKey.current = createId()
-    const controller = new AbortController()
-    request.current = controller
-    setBusy(true)
+  }
+
+  const handleFindMatches = () => {
+    if (
+      session.state !== "ready" ||
+      !session.profile ||
+      conflict ||
+      created ||
+      phase === "matches"
+    )
+      return
+    const trip = validateRideDetails()
+    if (!trip) return
     setMessage("")
-    const tripOnUsableRoad = async (requestTrip: TripRequestData) => {
-      const preview = await session.api.previewRoute(
-        requestTrip,
-        controller.signal,
-      )
-      const [pickupWay, dropWay] = preview.route.waypoints
-      const threshold = Math.max(preview.snapWarningM, 15)
-      if (
-        pickupWay.distanceM <= threshold &&
-        dropWay.distanceM <= threshold
-      )
-        return requestTrip
+    setPhase("matches")
+  }
+
+  const createRideFromTrip = async (
+    requestTrip: TripRequestData,
+    key: string,
+    signal: AbortSignal,
+  ) => {
+    const preview = await session.api.previewRoute(requestTrip, signal)
+    const [pickupWay, dropWay] = preview.route.waypoints
+    const threshold = Math.max(preview.snapWarningM, 15)
+    let roadTrip = requestTrip
+    if (
+      pickupWay.distanceM > threshold ||
+      dropWay.distanceM > threshold
+    ) {
       const draftNow = dataRef.current
       snapStopsRef.current({
         pickup: locationOnRoad(draftNow.pickup, pickupWay.snapped),
         drop: locationOnRoad(draftNow.drop, dropWay.snapped),
       })
-      return {
+      roadTrip = {
         ...requestTrip,
         pickup: {
           ...pickupWay.snapped,
@@ -440,42 +461,22 @@ export function TripRouteStep({
         },
       }
     }
+    const result = await session.api.createPool(roadTrip, key, signal)
+    session.publish({
+      ...session.profile!,
+      pool_id: result.poolId,
+    })
+    setCreated(true)
+    setMessage("Your ride was created.")
+    return result
+  }
+
+  let matchTrip: TripRequestData | null = null
+  if (phase === "matches") {
     try {
-      const roadTrip = await tripOnUsableRoad(trip)
-      if (controller.signal.aborted || !mounted.current) return
-      const result = await session.api.createPool(
-        roadTrip,
-        mutationKey.current,
-        controller.signal,
-      )
-      if (controller.signal.aborted || !mounted.current) return
-      mutationKey.current = null
-      session.publish({
-        ...session.profile,
-        pool_id: result.poolId,
-      })
-      setCreated(true)
-      setMessage("Your ride was created.")
-      const poolId = result.poolId
-      // Open the new ride before resetting the planner. Resetting the draft
-      // changes step away from review and unmounts this component; calling
-      // onOpenRides after that would be skipped by the mounted guard.
-      onOpenRides(poolId)
-      await onConfirmed()
-    } catch (error) {
-      if (controller.signal.aborted || !mounted.current) return
-      session.fail(error)
-      const unknown =
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status >= 500
-      if (!unknown) mutationKey.current = null
-      setMessage(errorText(error))
-    } finally {
-      if (request.current === controller) {
-        request.current = null
-        if (mounted.current) setBusy(false)
-      }
+      matchTrip = tripFromDraft(data)
+    } catch {
+      matchTrip = null
     }
   }
 
@@ -527,6 +528,20 @@ export function TripRouteStep({
       )}
       <div className="trip-review-panel">
         <div className="trip-review-sheet">
+          {phase === "matches" && matchTrip ? (
+            <LiveMatches
+              trip={matchTrip}
+              timeZone={zone}
+              session={session}
+              active={active && !created}
+              autoSearch
+              variant="planner"
+              onOpenRides={onOpenRides}
+              onCreateRide={createRideFromTrip}
+              onCreated={onConfirmed}
+            />
+          ) : null}
+          {phase === "asks" ? (
           <div className="ride-ask" aria-live="polite">
             {ask === "when" && (
               <fieldset disabled={actionsDisabled} className="ride-ask-when">
@@ -725,9 +740,18 @@ export function TripRouteStep({
             <Status error={!created}>{message}</Status>
           ) : null}
           </div>
+          ) : null}
+          {phase === "matches" && !matchTrip ? (
+            <Status error>
+              Confirm both pins and a leave time, then go back to continue.
+            </Status>
+          ) : null}
+          {phase === "matches" && message ? (
+            <Status error={!created}>{message}</Status>
+          ) : null}
         </div>
         <div className="ride-ask-footer" role="group" aria-label="Ride setup">
-          {askIndex > 0 ? (
+          {phase === "matches" || askIndex > 0 ? (
             <Button
               type="button"
               emphasis="outline"
@@ -739,14 +763,15 @@ export function TripRouteStep({
           ) : (
             <span className="ride-ask-footer-spacer" aria-hidden="true" />
           )}
-          {ask === "people" ? (
+          {phase === "matches" ? (
+            <span className="ride-ask-footer-spacer" aria-hidden="true" />
+          ) : ask === "people" ? (
             <Button
               type="button"
-              busy={busy}
               disabled={busy || created || conflict || session.state !== "ready"}
-              onClick={() => void handleConfirmRide()}
+              onClick={handleFindMatches}
             >
-              Confirm ride
+              Continue
             </Button>
           ) : (
             <Button

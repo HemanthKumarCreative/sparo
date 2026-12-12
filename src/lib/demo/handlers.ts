@@ -1,6 +1,7 @@
 import { createId } from "../id"
 import { publicArea, type ScheduledListing } from "@costride/shared"
 import { ApiError } from "../api/client"
+import { activityRealtime } from "../activity-realtime"
 import { DEMO_OTP_CODE, DEMO_TOKEN } from "./mode"
 import { DEMO_IDS, demoStore } from "./store"
 
@@ -376,7 +377,7 @@ export const handleDemoRequest = async (
             seats: 1,
             luggageUnits: 1,
             poolVersion: pool.version,
-            expiresAt: demoStore.iso(Date.now() + 15 * 60_000),
+            expiresAt: pool.discovery_expires_at,
           },
         ],
         truncated: false,
@@ -426,6 +427,10 @@ export const handleDemoRequest = async (
     const version = pool.version + 1
     demoStore.archiveCurrentPool({ status: "CANCELLED", version })
     demoStore.set({ joinInbox: null })
+    activityRealtime.debugEmit({
+      scopes: ["rides", "inbox"],
+      poolId,
+    })
     return {
       poolId,
       version,
@@ -454,7 +459,15 @@ export const handleDemoRequest = async (
     if (method === "POST") {
       const s = demoStore.get()
       const requestId = createId()
-      const expiresAt = demoStore.iso(Date.now() + 10 * 60_000)
+      const target =
+        demoStore.get().pool?.id === poolId
+          ? demoStore.get().pool
+          : poolId === DEMO_IDS.matchPool
+            ? matchPoolAsMember()
+            : null
+      const expiresAt =
+        target?.discovery_expires_at ??
+        demoStore.iso(Date.now() + 25 * 60_000)
       const request = {
         requestId,
         poolId,
@@ -473,6 +486,10 @@ export const handleDemoRequest = async (
       demoStore.set({
         ownJoinRequests: [request, ...s.ownJoinRequests],
       })
+      activityRealtime.debugEmit({
+        scopes: ["inbox", "rides"],
+        poolId,
+      })
       return request
     }
   }
@@ -485,6 +502,10 @@ export const handleDemoRequest = async (
     const poolId = pool.id
     const version = pool.version + 1
     demoStore.archiveCurrentPool({ status: "CANCELLED", version })
+    activityRealtime.debugEmit({
+      scopes: ["rides", "inbox"],
+      poolId,
+    })
     return {
       poolId,
       version,
@@ -759,7 +780,8 @@ export const handleDemoRequest = async (
             baseSharePaise: Math.floor(total / 2),
             fixedSharePaise: 0,
             totalSharePaise: Math.floor(total / 2),
-            decision: null,
+            // Booker auto-acks on submit.
+            decision: "ACKNOWLEDGED" as const,
           },
           {
             riderId: DEMO_IDS.peer,
@@ -776,9 +798,10 @@ export const handleDemoRequest = async (
       const next = {
         ...fares,
         revisions: [revision, ...fares.revisions],
-        canAcknowledge: true,
-        canDispute: true,
-        canCreateObligations: true,
+        canSubmitRevision: true,
+        canAcknowledge: false,
+        canDispute: false,
+        canCreateObligations: false,
         version: fares.version + 1,
       }
       demoStore.set({ fares: next })
@@ -1218,6 +1241,7 @@ export const handleDemoRequest = async (
     demoStore.set({
       schedules: [listing, ...demoStore.get().schedules],
     })
+    activityRealtime.debugEmit({ scopes: ["schedules"] })
     return {
       listingId: listing.id,
       version: 1,
@@ -1273,6 +1297,7 @@ export const handleDemoRequest = async (
                 : l,
             ),
         })
+        activityRealtime.debugEmit({ scopes: ["schedules"] })
         return {
           listingId: id,
           version: listing!.version + 1,

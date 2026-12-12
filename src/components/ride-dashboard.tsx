@@ -19,6 +19,7 @@ import { LiveRoom } from "./live-room"
 import { BookingPanel } from "./booking-panel"
 import { TravelControls } from "./travel-controls"
 import { FarePanel } from "./fare-panel"
+import { FareGate } from "./fare-gate"
 import { SettlementPanel } from "./settlement-panel"
 import { LeaveReplan } from "./leave-replan"
 import { RideRouteMap } from "./ride-route-map"
@@ -75,16 +76,26 @@ export function RideDashboard({
     "CAB_CONFIRMED",
     "IN_TRANSIT",
   )
-  const hasBooking =
-    current && inStatus("LOCKED", "BOOKING_IN_PROGRESS", "CAB_CONFIRMED")
-  const hasTravel =
-    current && inStatus("CAB_CONFIRMED", "IN_TRANSIT", "COMPLETED")
-  const hasFare = current && inStatus("IN_TRANSIT", "COMPLETED", "SETTLED")
-  const hasSettlement = current && inStatus("COMPLETED", "SETTLED")
-  const canCancelPool =
+  const soloHostOpen =
     pool.status === "OPEN" &&
     pool.riders.length === 1 &&
-    pool.host_id === profile?.id &&
+    pool.host_id === profile?.id
+  const hasBooking =
+    current &&
+    (inStatus("LOCKED", "BOOKING_IN_PROGRESS", "CAB_CONFIRMED") ||
+      soloHostOpen)
+  /** Claim / cab confirm is the Route primary task — keep it above the stop list. */
+  const bookingNeedsAction =
+    hasBooking &&
+    (soloHostOpen || inStatus("LOCKED", "BOOKING_IN_PROGRESS"))
+  const hasTravel =
+    current && inStatus("CAB_CONFIRMED", "IN_TRANSIT", "COMPLETED")
+  const hasFare =
+    current &&
+    inStatus("CAB_CONFIRMED", "IN_TRANSIT", "COMPLETED", "SETTLED")
+  const hasSettlement = current && inStatus("COMPLETED", "SETTLED")
+  const canCancelPool =
+    soloHostOpen &&
     !pool.booker_id
   const canLeave =
     !pool.booker_id &&
@@ -96,7 +107,8 @@ export function RideDashboard({
     Date.parse(pool.discovery_expires_at),
     Date.parse(pool.departure_end),
   )
-  const listingClosed = now >= listingClosesAt
+  const listingClosed =
+    pool.status === "OPEN" && now >= listingClosesAt
   const hasConfirmedCoRider = pool.riders.length > 1
   const needsMembershipHelp =
     pool.plan_state === "NEEDS_REPLAN" ||
@@ -164,9 +176,9 @@ export function RideDashboard({
           onChanged={onChanged}
         />
       ) : (
-        <EmptyState icon="person" title="Not accepting requests">
-          This ride is locked or no longer open to new co-riders. Switch to Route
-          to continue with your current group.
+        <EmptyState icon="person" title="Requests closed">
+          This ride is no longer open to new co-riders. Use Route, Chat, and Fare
+          with your current group.
         </EmptyState>
       ),
     },
@@ -175,64 +187,95 @@ export function RideDashboard({
       label: "Route",
       icon: "route",
       content: (
-        <div className="ride-panel-stack">
-          <RideRouteMap
-            key={`${pool.id}:${pool.route_version}:${routeStops.length}`}
-            config={config}
-            stops={mapStops}
-            {...(pool.route?.geometry
-              ? { geometry: pool.route.geometry }
-              : {})}
-          />
+        <div className="ride-route-view">
+          <div className="ride-route-map-wrap">
+            <RideRouteMap
+              key={`${pool.id}:${pool.route_version}:${routeStops.length}`}
+              config={config}
+              stops={mapStops}
+              {...(pool.route?.geometry
+                ? { geometry: pool.route.geometry }
+                : {})}
+            />
+          </div>
 
-          {hasConfirmedCoRider && !pool.route ? (
-            <EmptyState icon="route" title="Route not ready">
-              {current
-                ? "Stops appear once the shared route is agreed."
-                : "Resolve membership changes before using a shared route."}
-            </EmptyState>
-          ) : (
-            <div className="ride-panel-block">
-              <div className="ride-panel-block-head">
-                <h3>Stop order</h3>
-                {pool.route ? (
-                  <span className="ride-panel-metric">
-                    {(pool.route.distanceM / 1000).toFixed(1)} km ·{" "}
-                    {Math.ceil(pool.route.durationS / 60)} min
-                  </span>
-                ) : null}
-              </div>
-              <p className="field-help ride-route-stop-hint">
-                {hasConfirmedCoRider
-                  ? "Updates when a join request is accepted."
-                  : "Your pickup and drop. Shared stops appear after a co-rider joins."}
-              </p>
-              <ol className="stop-list route-timeline">
-                {routeStops.map((stop, i) => (
-                  <li key={`${stop.riderId}:${stop.kind}:${i}`}>
-                    <span className="stop-number" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <strong>
-                        {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"} ·{" "}
-                        {riderName(stop.riderId)}
-                      </strong>
-                      <p>{stop.point.label}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {hasBooking ? (
+          {bookingNeedsAction ? (
             <BookingPanel
               poolId={pool.id}
               version={pool.version}
               session={session}
               active={ready}
               timeZone={zone}
+              departureEnd={pool.departure_end}
+              onChanged={onChanged}
+            />
+          ) : null}
+
+          <section
+            className="ride-route-stops"
+            aria-labelledby="ride-stop-order-heading"
+          >
+            <header className="ride-route-stops-head">
+              <h3 id="ride-stop-order-heading">Stop order</h3>
+              {pool.route ? (
+                <p className="ride-route-stops-meta">
+                  {(pool.route.distanceM / 1000).toFixed(1)} km ·{" "}
+                  {Math.ceil(pool.route.durationS / 60)} min
+                </p>
+              ) : (
+                <p className="ride-route-stops-meta">
+                  {hasConfirmedCoRider
+                    ? current
+                      ? "Waiting for shared route"
+                      : "Membership needs attention"
+                    : "Your stops"}
+                </p>
+              )}
+            </header>
+            <ol className="ride-route-timeline">
+              {routeStops.map((stop, i) => (
+                <li key={`${stop.riderId}:${stop.kind}:${i}`}>
+                  <span
+                    className={cn(
+                      "ride-route-stop-mark",
+                      stop.kind === "PICKUP"
+                        ? "ride-route-stop-mark--pickup"
+                        : "ride-route-stop-mark--drop",
+                    )}
+                    aria-hidden="true"
+                  >
+                    {i + 1}
+                  </span>
+                  <div className="ride-route-stop-copy">
+                    <p className="ride-route-stop-kind">
+                      {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"}
+                      <span aria-hidden="true"> · </span>
+                      {riderName(stop.riderId)}
+                    </p>
+                    <p className="ride-route-stop-place">{stop.point.label}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {needsMembershipHelp ? (
+            <LeaveReplan
+              pool={pool}
+              session={session}
+              active={ready}
+              onChanged={onChanged}
+            />
+          ) : null}
+
+          {hasBooking && !bookingNeedsAction ? (
+            <BookingPanel
+              poolId={pool.id}
+              version={pool.version}
+              session={session}
+              active={ready}
+              timeZone={zone}
+              departureEnd={pool.departure_end}
               onChanged={onChanged}
             />
           ) : null}
@@ -245,22 +288,22 @@ export function RideDashboard({
               onChanged={onChanged}
             />
           ) : null}
-          {!hasBooking && !hasTravel && hasConfirmedCoRider && current ? (
-            <EmptyState
-              icon="rides"
-              title="Cab comes next"
-            >
-              Choose a booker and add cab details after co-riders are locked.
-            </EmptyState>
-          ) : null}
 
-          {needsMembershipHelp ? (
-            <LeaveReplan
-              pool={pool}
-              session={session}
-              active={ready}
-              onChanged={onChanged}
-            />
+          {canLeave ? (
+            <div className="ride-route-leave">
+              <Button
+                type="button"
+                intent="danger"
+                emphasis="ghost"
+                disabled={!fresh || busy || state !== "ready"}
+                onClick={() => {
+                  setLeaveMessage("")
+                  setLeaveOpen(true)
+                }}
+              >
+                Leave pool
+              </Button>
+            </div>
           ) : null}
         </div>
       ),
@@ -288,18 +331,25 @@ export function RideDashboard({
       label: "Fare",
       icon: "wallet",
       content: (
-        <div className="ride-panel-stack">
+        <div className="ride-fare-view">
           {hasFare ? (
             <FarePanel
               poolId={pool.id}
               version={pool.version}
               routeVersion={pool.route_version}
               riders={pool.riders}
+              bookerId={pool.booker_id}
               session={session}
               active={ready}
               onChanged={onChanged}
             />
-          ) : null}
+          ) : (
+            <FareGate
+              pool={pool}
+              actorId={profile?.id}
+              onOpenRoute={() => setSection("overview")}
+            />
+          )}
           {hasSettlement ? (
             <SettlementPanel
               poolId={pool.id}
@@ -308,11 +358,6 @@ export function RideDashboard({
               active={ready}
               onChanged={onChanged}
             />
-          ) : null}
-          {!hasFare ? (
-            <EmptyState icon="wallet" title="Fare not ready yet">
-              Record the fare once the journey begins.
-            </EmptyState>
           ) : null}
         </div>
       ),
@@ -345,15 +390,20 @@ export function RideDashboard({
               <h2
                 ref={title}
                 tabIndex={-1}
-                className="ride-detail-id"
-                title={pool.id}
+                className="ride-detail-status"
               >
-                Ride {shortRideId(pool.id)}
-              </h2>
-              <p className="ride-detail-when">
-                {localTimeCompact(pool.departure_start, zone)}
-                <span aria-hidden="true"> · </span>
                 {label}
+              </h2>
+              <p className="ride-detail-meta">
+                <span className="ride-detail-id" title={pool.id}>
+                  {shortRideId(pool.id)}
+                </span>
+                <span aria-hidden="true" className="ride-detail-meta-sep">
+                  ·
+                </span>
+                <time dateTime={pool.departure_start}>
+                  {localTimeCompact(pool.departure_start, zone)}
+                </time>
               </p>
             </div>
             <Button
@@ -363,7 +413,7 @@ export function RideDashboard({
               busy={busy}
               disabled={state !== "ready"}
               onClick={onRefresh}
-              aria-label="Refresh ride"
+              aria-label={busy ? "Refreshing ride" : "Refresh ride"}
             >
               <Icon name="refresh" />
             </Button>
@@ -371,40 +421,11 @@ export function RideDashboard({
 
           {!chatFocused ? (
             <>
-              <div
-                className="ride-pin-route"
-                aria-label="Pickup and destination"
-              >
-                <div className="ride-pin-row">
-                  <span
-                    className="ride-pin ride-pin--pickup"
-                    aria-hidden="true"
-                  />
-                  <p className="ride-pin-text">
-                    <span className="ride-pin-label">From</span>
-                    <span className="ride-pin-value">
-                      {myRide.pickup.label}
-                    </span>
-                  </p>
-                </div>
-                <div className="ride-pin-row">
-                  <span
-                    className="ride-pin ride-pin--drop"
-                    aria-hidden="true"
-                  />
-                  <p className="ride-pin-text">
-                    <span className="ride-pin-label">To</span>
-                    <span className="ride-pin-value">{myRide.drop.label}</span>
-                  </p>
-                </div>
-              </div>
-
-              {pool.status === "OPEN" ? (
-                <p className="field-help ride-detail-note">
-                  {listingClosed
-                    ? "Listing closed to new riders. Refresh for the latest status."
-                    : `Open until ${localTimeCompact(new Date(listingClosesAt).toISOString(), zone)}.`}
-                </p>
+              {listingClosed ? (
+                <Status>
+                  Listing closed to new riders. Pull refresh for the latest
+                  status.
+                </Status>
               ) : null}
 
               {!current ? (
@@ -415,23 +436,6 @@ export function RideDashboard({
                   Do not travel on the earlier route.
                 </Status>
               ) : null}
-
-              {canLeave ? (
-                <div className="ride-detail-actions">
-                  <Button
-                    type="button"
-                    intent="danger"
-                    emphasis="outline"
-                    disabled={!fresh || busy || state !== "ready"}
-                    onClick={() => {
-                      setLeaveMessage("")
-                      setLeaveOpen(true)
-                    }}
-                  >
-                    Leave pool
-                  </Button>
-                </div>
-              ) : null}
             </>
           ) : null}
         </div>
@@ -439,6 +443,7 @@ export function RideDashboard({
         <Workspace
           items={items}
           label="Ride sections"
+          selectedId={section}
           onSelect={setSection}
         />
       </div>

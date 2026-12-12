@@ -1,6 +1,6 @@
 # Marketing landing (desktop) — override
 
-Extends `MASTER.md`. Optional landing surface; the home route always opens the rider app via `DeviceGate`.
+Extends `MASTER.md`. Desktop/laptop home surface via `DeviceGate` (phone/tablet/PWA open the rider app instead).
 
 ## Pattern
 

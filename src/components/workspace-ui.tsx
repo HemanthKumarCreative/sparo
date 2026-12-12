@@ -109,15 +109,17 @@ export function EmptyState({
   title,
   children,
   action,
+  className,
 }: {
   icon?: IconName;
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="empty-state">
-      <span className="empty-symbol">
+    <div className={cn("empty-state", className)} role="status">
+      <span className="empty-symbol" aria-hidden="true">
         <Icon name={icon} size="lg" />
       </span>
       <h3>{title}</h3>
@@ -165,15 +167,25 @@ export type WorkspaceItem = {
 export function Workspace({
   items,
   label,
+  selectedId,
   onSelect,
 }: {
   items: WorkspaceItem[]
   label: string
+  /** Controlled active panel id (e.g. Fare CTA → Route). */
+  selectedId?: string
   onSelect?: (id: string) => void
 }) {
-  const [selected, setSelected] = useState(items[0]?.id ?? "")
+  const [selected, setSelected] = useState(
+    selectedId ?? items[0]?.id ?? "",
+  )
   const id = useId()
   const tablistId = `${id}-tabs`
+  const itemIds = items.map((item) => item.id).join("|")
+  useEffect(() => {
+    if (selectedId && itemIds.split("|").includes(selectedId))
+      setSelected(selectedId)
+  }, [selectedId, itemIds])
   const current = items.some((item) => item.id === selected)
     ? selected
     : (items[0]?.id ?? "")
@@ -236,7 +248,7 @@ export function Workspace({
           )
         })}
       </div>
-      <div className="ride-detail-footer">
+      <footer className="ride-detail-footer">
         <div
           id={tablistId}
           role="tablist"
@@ -264,7 +276,7 @@ export function Workspace({
             )
           })}
         </div>
-      </div>
+      </footer>
     </div>
   )
 }

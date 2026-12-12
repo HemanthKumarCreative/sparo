@@ -11,6 +11,9 @@ import { createId } from "./id"
 import type { useRiderSession } from "./use-rider-session"
 import { useUnsavedChanges } from "./use-unsaved-changes"
 
+const draftEqual = (a: TripDraftData, b: TripDraftData) =>
+  JSON.stringify(a) === JSON.stringify(b)
+
 export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
   const { api, fail, state } = session
   const [data, setData] = useState(emptyTripDraft),
@@ -25,15 +28,23 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     flight = useRef(false),
     pending = useRef<TripDraftWrite | null>(null),
     latest = useRef(data),
-    saveGeneration = useRef(0)
+    savedRef = useRef(saved),
+    loadedRef = useRef(loaded),
+    saveGeneration = useRef(0),
+    apiRef = useRef(api),
+    failRef = useRef(fail)
   latest.current = data
-  const dirty =
-    loaded &&
-    JSON.stringify(data) !== JSON.stringify(saved?.data ?? emptyTripDraft())
+  savedRef.current = saved
+  loadedRef.current = loaded
+  apiRef.current = api
+  failRef.current = fail
+  const dirty = loaded && !draftEqual(data, saved?.data ?? emptyTripDraft())
   useUnsavedChanges(dirty)
 
+  // One GET per ready session / explicit reload — never re-subscribe on
+  // loaded/error/api identity, which previously re-armed aborted fetches.
   useEffect(() => {
-    if (loaded || error || state !== "ready") return
+    if (state !== "ready") return
     const controller = new AbortController()
     request.current = controller
     let cancelled = false
@@ -41,7 +52,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     setError("")
     void (async () => {
       try {
-        const result = await api.tripDraft(controller.signal)
+        const result = await apiRef.current.tripDraft(controller.signal)
         if (cancelled || controller.signal.aborted) return
         setSaved(result.draft)
         setData(result.draft?.data ?? emptyTripDraft())
@@ -49,9 +60,15 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
         setConflict(false)
         pending.current = null
       } catch (caught) {
-        if (cancelled || controller.signal.aborted) return
-        fail(caught)
+        if (
+          cancelled ||
+          controller.signal.aborted ||
+          (caught instanceof ApiError && caught.code === "ABORTED")
+        )
+          return
+        failRef.current(caught)
         setError(errorText(caught))
+        setLoaded(false)
       } finally {
         if (!cancelled) setBusy(false)
       }
@@ -60,7 +77,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
       cancelled = true
       controller.abort()
     }
-  }, [api, fail, state, loaded, error, loadNonce])
+  }, [state, loadNonce])
 
   const read = useCallback(async (review = false) => {
     if (flight.current || state !== "ready") return
@@ -76,24 +93,27 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     setBusy(true)
     setError("")
     try {
-      const result = await api.tripDraft(controller.signal)
+      const result = await apiRef.current.tripDraft(controller.signal)
       if (controller.signal.aborted) return
       setRemote(result)
     } catch (caught) {
-      if (!controller.signal.aborted) {
-        fail(caught)
+      if (
+        !controller.signal.aborted &&
+        !(caught instanceof ApiError && caught.code === "ABORTED")
+      ) {
+        failRef.current(caught)
         setError(errorText(caught))
       }
     } finally {
       flight.current = false
       setBusy(false)
     }
-  }, [api, fail, state])
+  }, [state])
 
   const save = useCallback(async () => {
-    if (!loaded || flight.current || state !== "ready") return
+    if (!loadedRef.current || flight.current || state !== "ready") return
     const body = pending.current ?? {
-        expectedVersion: saved?.version ?? null,
+        expectedVersion: savedRef.current?.version ?? null,
         mutationId: createId(),
         data: latest.current,
       },
@@ -107,7 +127,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     setConflict(false)
     setRemote(null)
     try {
-      const result = await api.saveTripDraft(body, controller.signal)
+      const result = await apiRef.current.saveTripDraft(body, controller.signal)
       if (controller.signal.aborted || generation !== saveGeneration.current)
         return
       setSaved(result.draft)
@@ -116,27 +136,47 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
       if (controller.signal.aborted || generation !== saveGeneration.current)
         return
       if (caught instanceof ApiError && caught.status === 409) {
-        // Quietly rebase onto the latest server version and retry local data.
+        // One quiet rebase + retry. Do not leave a pending write that
+        // autosave will keep rebasing forever via GET /me/trip-draft.
         try {
-          const latestRemote = await api.tripDraft(controller.signal)
+          const latestRemote = await apiRef.current.tripDraft(controller.signal)
           if (
             controller.signal.aborted ||
             generation !== saveGeneration.current
           )
             return
-          setSaved(latestRemote.draft)
-          pending.current = {
+          const retry: TripDraftWrite = {
             expectedVersion: latestRemote.draft?.version ?? null,
             mutationId: createId(),
             data: latest.current,
           }
+          const retried = await apiRef.current.saveTripDraft(
+            retry,
+            controller.signal,
+          )
+          if (
+            controller.signal.aborted ||
+            generation !== saveGeneration.current
+          )
+            return
+          setSaved(retried.draft)
+          pending.current = null
           setConflict(false)
           setError("")
-        } catch {
-          pending.current = body
+        } catch (retryError) {
+          if (
+            controller.signal.aborted ||
+            generation !== saveGeneration.current ||
+            (retryError instanceof ApiError && retryError.code === "ABORTED")
+          )
+            return
+          pending.current = null
+          setConflict(true)
+          setError(errorText(retryError))
+          failRef.current(retryError)
         }
       } else {
-        fail(caught)
+        failRef.current(caught)
         pending.current = body
       }
     } finally {
@@ -145,7 +185,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
         setBusy(false)
       }
     }
-  }, [api, fail, state, loaded, saved])
+  }, [state])
 
   useEffect(() => {
     if (!dirty || busy || state !== "ready") return
@@ -184,7 +224,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
       return
     }
     const body: TripDraftWrite = {
-      expectedVersion: saved?.version ?? null,
+      expectedVersion: savedRef.current?.version ?? null,
       mutationId: createId(),
       data: empty,
     }
@@ -194,7 +234,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     flight.current = true
     setBusy(true)
     try {
-      const result = await api.saveTripDraft(body, controller.signal)
+      const result = await apiRef.current.saveTripDraft(body, controller.signal)
       if (controller.signal.aborted || generation !== saveGeneration.current)
         return
       // Persist empty locally even if the server echoes a stale payload.
@@ -205,11 +245,11 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
     } catch (caught) {
       if (controller.signal.aborted || generation !== saveGeneration.current)
         return
-      // Keep the local empty draft. On version conflict, rebase quietly and
+      // Keep the local empty draft. On version conflict, rebase once and
       // retry the empty write so Plan a ride stays clear for the rider.
       if (caught instanceof ApiError && caught.status === 409) {
         try {
-          const latestRemote = await api.tripDraft(controller.signal)
+          const latestRemote = await apiRef.current.tripDraft(controller.signal)
           if (
             controller.signal.aborted ||
             generation !== saveGeneration.current
@@ -220,8 +260,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
             mutationId: createId(),
             data: empty,
           }
-          pending.current = retry
-          const retryResult = await api.saveTripDraft(
+          const retryResult = await apiRef.current.saveTripDraft(
             retry,
             controller.signal,
           )
@@ -241,10 +280,10 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
           setConflict(false)
           setError("")
         } catch {
-          pending.current = body
+          pending.current = null
         }
       } else {
-        fail(caught)
+        failRef.current(caught)
         pending.current = body
       }
     } finally {
@@ -253,7 +292,7 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
         setBusy(false)
       }
     }
-  }, [api, fail, state, saved])
+  }, [state])
 
   return {
     data,

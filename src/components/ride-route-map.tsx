@@ -231,22 +231,6 @@ export function RideRouteMap({
         aria-label="Ride route map"
       >
         <div ref={element} className="location-map" />
-        <div className="route-place-chips" aria-hidden="true">
-          <div className="route-place-chip" data-kind="drop">
-            <span className="route-place-mark" data-kind="drop" />
-            <span className="route-place-copy">
-              <span className="route-place-title">Destination</span>
-              <span className="route-place-label">{last.label}</span>
-            </span>
-          </div>
-          <div className="route-place-chip" data-kind="pickup">
-            <span className="route-place-mark" data-kind="pickup" />
-            <span className="route-place-copy">
-              <span className="route-place-title">Pickup</span>
-              <span className="route-place-label">{first.label}</span>
-            </span>
-          </div>
-        </div>
         {status === "loading" && (
           <div className="map-message" role="status">
             Loading map…

@@ -157,10 +157,14 @@ export function LocationEditor({
           )
           if (label && current.current.source !== "SEARCH") {
             const clipped = label.slice(0, 200)
+            const prior = current.current
+            const nextQuery = prior.query || clipped
+            // Skip no-op patches so reverse geocode cannot dirty-loop autosave.
+            if (prior.landmark === clipped && prior.query === nextQuery) return
             change.current({
-              ...current.current,
+              ...prior,
               landmark: clipped,
-              query: current.current.query || clipped,
+              query: nextQuery,
             })
           }
         })
