@@ -1,4 +1,5 @@
 "use client"
+import { createId } from "@/lib/id"
 import { useState } from "react"
 import type { MemberPool } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
@@ -38,12 +39,12 @@ export function FeedbackPanel({
       const result = await api.createFeedback(
         pool.id,
         { subjectId, rating, note: note.trim() || undefined },
-        crypto.randomUUID(),
+        createId(),
       )
       let text = "Feedback saved."
       if (result.blockSuggested || rating === "BLOCK") {
         try {
-          const blocked = await api.block(subjectId, crypto.randomUUID())
+          const blocked = await api.block(subjectId, createId())
           text += blocked.currentPoolRequiresReview
             ? " Rider blocked. Review your shared ride if it is still active."
             : " Rider blocked from future matches."

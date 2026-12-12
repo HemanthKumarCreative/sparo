@@ -6,6 +6,9 @@ export const TOUCH_PRIMARY_QUERY = "(hover: none) and (pointer: coarse)"
 
 export const STANDALONE_QUERY = "(display-mode: standalone)"
 
+/** Desktop phone-frame kicks in at this width (matches DeviceGate). */
+export const DESKTOP_FRAME_QUERY = "(min-width: 800px)"
+
 export const isStandaloneDisplay = () => {
   if (typeof window === "undefined") return false
   const media = window.matchMedia(STANDALONE_QUERY).matches
@@ -17,13 +20,6 @@ export const isStandaloneDisplay = () => {
 
 /**
  * Whether this device may run the rider app (OTP, trips, live rides).
- * Desktop/laptop browsers get marketing only.
- * Installed PWA (standalone) always gets the app.
+ * All browsers get the app; desktop uses a phone-width frame via DeviceGate.
  */
-export const canUseRiderApp = () => {
-  if (typeof window === "undefined") return false
-  if (isStandaloneDisplay()) return true
-  const narrow = window.matchMedia(APP_VIEWPORT_QUERY).matches
-  const touchPrimary = window.matchMedia(TOUCH_PRIMARY_QUERY).matches
-  return narrow || touchPrimary
-}
+export const canUseRiderApp = () => typeof window !== "undefined"

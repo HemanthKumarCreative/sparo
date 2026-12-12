@@ -2,47 +2,75 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MyProfile, Profile } from "@costride/shared";
 import { ApiError, errorText, RiderApi } from "./api";
+import {
+  clearAuthSession,
+  readAuthSession,
+  writeAuthSession,
+} from "./auth/persist";
 import { isDemoMode } from "./demo/mode";
 import { demoStore } from "./demo/store";
 
 type State = "signed_out" | "otp_sent" | "ready" | "expired" | "error";
 
-const readDemoBootstrap = () => {
-  if (typeof window === "undefined" || !isDemoMode()) return null
-  const demo = demoStore.get()
-  if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now()) return null
-  return demo
-}
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+const readBootstrap = () => {
+  if (typeof window === "undefined") return null;
+  if (isDemoMode()) {
+    const demo = demoStore.get();
+    if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now())
+      return null;
+    return {
+      token: demo.token,
+      expiresAt: demo.expiresAt,
+      profile: demo.profile as MyProfile | null,
+    };
+  }
+  const saved = readAuthSession();
+  if (!saved) return null;
+  return { token: saved.token, expiresAt: saved.expiresAt, profile: null };
+};
 
 export function useRiderSession() {
-  const [api] = useState(() => {
-    const client = new RiderApi()
-    const demo = readDemoBootstrap()
-    if (demo) client.restoreSession(demo.token!, demo.expiresAt)
-    return client
-  })
-  const [state, setState] = useState<State>(() =>
-    readDemoBootstrap() ? "ready" : "signed_out",
-  )
-  const [profile, setProfile] = useState<MyProfile | null>(
-    () => readDemoBootstrap()?.profile ?? null,
-  )
+  // Keep SSR and the first client paint identical — restore storage only after mount.
+  const [api] = useState(() => new RiderApi())
+  const [state, setState] = useState<State>("signed_out")
+  const [profile, setProfile] = useState<MyProfile | null>(null)
+  const [booting, setBooting] = useState(true)
   const [message, setMessage] = useState("")
   const [otpPhone, setOtpPhone] = useState("")
   const mounted = useRef(true)
   const inFlight = useRef(false)
   const controller = useRef<AbortController | null>(null)
-  const demoBootstrapped = useRef(!!readDemoBootstrap())
+  const bootstrapped = useRef(false)
 
   const publish = useCallback((next: Profile | MyProfile) => {
-    if (!mounted.current) return;
-    setMessage("");
-    setProfile((prior) =>
-      prior?.id === next.id && prior.profile_version > next.profile_version
-        ? prior
-        : { pool_id: prior?.id === next.id ? prior.pool_id : null, ...next },
-    );
-  }, []);
+    if (!mounted.current) return
+    setProfile((prior) => {
+      if (prior?.id === next.id && prior.profile_version > next.profile_version)
+        return prior
+      const poolId =
+        "pool_id" in next
+          ? next.pool_id
+          : prior?.id === next.id
+            ? prior.pool_id
+            : null
+      if (
+        prior &&
+        prior.id === next.id &&
+        prior.display_name === next.display_name &&
+        prior.gender === next.gender &&
+        prior.profile_version === next.profile_version &&
+        prior.upi_vpa === next.upi_vpa &&
+        prior.contact_shared === next.contact_shared &&
+        prior.pool_id === poolId
+      ) {
+        return prior
+      }
+      return { ...next, pool_id: poolId }
+    })
+    setMessage("")
+  }, [])
 
   const fail = useCallback(
     (error: unknown) => {
@@ -108,11 +136,7 @@ export function useRiderSession() {
         setState("ready");
       } catch (error) {
         if (!mounted.current || current.signal.aborted) return;
-        if (error instanceof ApiError && error.status === 401) {
-          setState("otp_sent");
-        } else {
-          setState("otp_sent");
-        }
+        setState("otp_sent");
         setMessage(errorText(error));
       } finally {
         inFlight.current = false;
@@ -122,20 +146,20 @@ export function useRiderSession() {
   );
 
   const bootstrap = useCallback(() => {
-    /* Real auth: memory-only until OTP. Demo: restore sessionStorage. */
-    if (!isDemoMode() || demoBootstrapped.current) return;
-    demoBootstrapped.current = true;
-    const demo = demoStore.get();
-    if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now()) return;
-    api.restoreSession(demo.token, demo.expiresAt);
-    setProfile(demo.profile);
-    setState("ready");
-    setMessage("");
-  }, [api]);
+    if (bootstrapped.current) return
+    bootstrapped.current = true
+    const boot = readBootstrap()
+    if (!boot) return
+    api.restoreSession(boot.token, boot.expiresAt)
+    if (boot.profile) setProfile(boot.profile)
+    setState("ready")
+    setMessage("")
+  }, [api])
 
   useEffect(() => {
-    bootstrap();
-  }, [bootstrap]);
+    bootstrap()
+    setBooting(false)
+  }, [bootstrap])
 
   const refresh = useCallback(
     async (announceFailure = false) => {
@@ -145,6 +169,12 @@ export function useRiderSession() {
         if (!mounted.current || generation !== api.generation)
           throw new ApiError("ABORTED", 0);
         publish(next);
+        if (!isDemoMode() && api.sessionToken() && api.expiresAt > Date.now()) {
+          writeAuthSession({
+            token: api.sessionToken()!,
+            expiresAt: api.expiresAt,
+          });
+        }
         if (mounted.current) {
           setMessage("");
           setState("ready");
@@ -165,6 +195,13 @@ export function useRiderSession() {
   );
 
   useEffect(() => {
+    if (state !== "ready") return;
+    if (!profile) {
+      void refresh(false).catch(() => {});
+    }
+  }, [state, profile, refresh]);
+
+  useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -175,33 +212,27 @@ export function useRiderSession() {
 
   useEffect(() => {
     if (state !== "ready") return;
-    const expires = setTimeout(
-      () => {
-        api.clear();
-        if (isDemoMode()) demoStore.signOut();
-        setProfile(null);
-        setState("expired");
-        setMessage(
-          "Your session has expired. Sign in again to continue; your edits are still here.",
-        );
-      },
-      Math.max(0, api.expiresAt - Date.now()),
-    );
-    const refreshIn = Math.max(
-      30_000,
-      api.expiresAt - 5 * 60 * 1000 - Date.now(),
-    );
-    const proactiveRefresh = setTimeout(() => {
-      void refresh(false).catch(() => {});
-    }, refreshIn);
+    const remaining = api.expiresAt - Date.now();
+    const expires =
+      remaining > 0 && remaining < MAX_TIMEOUT_MS
+        ? setTimeout(() => {
+            api.clear();
+            if (isDemoMode()) demoStore.signOut();
+            else clearAuthSession();
+            setProfile(null);
+            setState("expired");
+            setMessage(
+              "Your session has expired. Sign in again to continue; your edits are still here.",
+            );
+          }, remaining)
+        : undefined;
     const resume = () => {
       if (document.visibilityState === "visible")
         void refresh(true).catch(() => {});
     };
     document.addEventListener("visibilitychange", resume);
     return () => {
-      clearTimeout(expires);
-      clearTimeout(proactiveRefresh);
+      if (expires) clearTimeout(expires);
       document.removeEventListener("visibilitychange", resume);
     };
   }, [api, state, refresh]);
@@ -211,6 +242,7 @@ export function useRiderSession() {
       controller.current?.abort();
       await api.logout(signal);
       if (isDemoMode()) demoStore.signOut();
+      else clearAuthSession();
       setProfile(null);
       setOtpPhone("");
       setState("signed_out");
@@ -232,6 +264,7 @@ export function useRiderSession() {
     profile,
     message,
     otpPhone,
+    booting,
     requestOtp,
     verifyOtp,
     bootstrap,
@@ -240,5 +273,5 @@ export function useRiderSession() {
     fail,
     logout,
     resetSignIn,
-  };
+  }
 }

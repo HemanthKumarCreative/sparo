@@ -146,14 +146,22 @@ export function LocationEditor({
       void api
         .reversePlace(point, controller.signal)
         .then((response) => {
-          if (!controller.signal.aborted) {
-            setNearby(response.results[0]?.label ?? "");
-            setCredits(response.attributionHtml);
-            setReverseMessage(
-              response.results.length
-                ? ""
-                : "No nearby address found. Your selected pin remains valid.",
-            );
+          if (controller.signal.aborted) return
+          const label = response.results[0]?.label ?? ""
+          setNearby(label)
+          setCredits(response.attributionHtml)
+          setReverseMessage(
+            response.results.length
+              ? ""
+              : "No nearby address found. Your selected pin remains valid.",
+          )
+          if (label && current.current.source !== "SEARCH") {
+            const clipped = label.slice(0, 200)
+            change.current({
+              ...current.current,
+              landmark: clipped,
+              query: current.current.query || clipped,
+            })
           }
         })
         .catch((caught) => {
@@ -174,6 +182,7 @@ export function LocationEditor({
     point: Point,
     source: NonNullable<LocationDraft["source"]>,
     observation?: Observation,
+    placeLabel?: string,
   ) {
     automatic.cancel();
     if (source !== "SEARCH") {
@@ -181,7 +190,17 @@ export function LocationEditor({
       setSelectedCredits([]);
     }
     const observedAt =
-      observation?.observedAt ?? new Date().toISOString();
+      observation?.observedAt ?? new Date().toISOString()
+    const named = (placeLabel || "").trim().slice(0, 200)
+    // Search keeps the chosen place name. Map/GPS clear the old name so reverse geocode can fill it.
+    const landmark =
+      named ||
+      (source === "SEARCH" ? current.current.landmark.trim().slice(0, 200) : "")
+    const query =
+      named ||
+      (source === "SEARCH"
+        ? current.current.query.trim().slice(0, 200)
+        : current.current.query.trim().slice(0, 200))
     change.current({
       ...current.current,
       point,
@@ -191,9 +210,11 @@ export function LocationEditor({
       observedAt,
       accuracyM: observation?.accuracyM ?? null,
       confirmedAt: observedAt,
-    });
-    setError("");
-    onPlaceChosen?.();
+      landmark,
+      query: query || landmark,
+    })
+    setError("")
+    onPlaceChosen?.()
   }
   function begin(kind: NonNullable<typeof busy>) {
     if (flight.current || disabled) return null;
@@ -238,7 +259,7 @@ export function LocationEditor({
       const place = await api.placeDetails(id, controller.signal);
       if (!alive.current || controller.signal.aborted) return;
       setSelectedCredits(place.attributionHtml);
-      choose(place.point, "SEARCH");
+      choose(place.point, "SEARCH", undefined, place.label);
     } catch (caught) {
       if (alive.current && !controller.signal.aborted) {
         fail(caught);

@@ -1,6 +1,10 @@
 import { z } from "zod"
 import { myProfileSchema, phoneE164Schema } from "@costride/shared"
 import { getPublicApiOrigin } from "../api-origin"
+import {
+  clearAuthSession,
+  writeAuthSession,
+} from "../auth/persist"
 import { handleDemoRequest } from "../demo/handlers"
 import { isDemoMode } from "../demo/mode"
 
@@ -21,8 +25,9 @@ export class RiderApiClient {
     this.generation++
     this.token = undefined
     this.expiresAt = 0
+    if (!isDemoMode()) clearAuthSession()
   }
-  /** Restore an in-memory Bearer session (used by demo-mode bootstrap). */
+  /** Restore a Bearer session (localStorage bootstrap or demo). */
   restoreSession(token: string, expiresAt: number) {
     this.token = token
     this.expiresAt = expiresAt
@@ -135,6 +140,8 @@ export class RiderApiClient {
       throw new ApiError("ABORTED", 0)
     this.token = result.token
     this.expiresAt = Date.parse(result.expiresAt)
+    if (!isDemoMode())
+      writeAuthSession({ token: this.token, expiresAt: this.expiresAt })
   }
   async me(signal?: AbortSignal) {
     return myProfileSchema.parse(
@@ -172,7 +179,7 @@ export function errorText(error: unknown): string {
     PLAN_EXPIRED:
       "The proposed route is out of date. Search again before requesting to join.",
     ACTIVE_MEMBERSHIP_EXISTS:
-      "You already have an active ride. Open My rides to review it.",
+      "That ride action conflicts with another active membership. Open My rides to review it.",
     ALREADY_MEMBER:
       "You are already a member. Open My rides for the current ride.",
     RIDER_INELIGIBLE:
@@ -233,5 +240,7 @@ export function errorText(error: unknown): string {
     return "Too many attempts. Wait a moment, then try again."
   if (error.code === "NETWORK_UNCERTAIN")
     return "We couldn’t confirm the result. Check your connection and retry; your edits are still here."
+  if (error.code === "INVALID_INPUT")
+    return "Some trip details could not be saved. Check pickup, drop-off and ride options, then try again."
   return "CoStride is temporarily unavailable. Try again shortly; your edits are still here."
 }

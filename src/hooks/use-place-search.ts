@@ -28,6 +28,11 @@ export function usePlaceSearch({
   const [searchError, setSearchError] = useState("")
   const [searchAttempt, setSearchAttempt] = useState(0)
   const resultQuery = useRef(query)
+  const biasKey = bias
+    ? `${bias.lat.toFixed(5)},${bias.lng.toFixed(5)}`
+    : ""
+  const biasRef = useRef(bias)
+  biasRef.current = bias
 
   useEffect(() => {
     if (resultQuery.current !== query) {
@@ -48,7 +53,7 @@ export function usePlaceSearch({
     setSearching(true)
     const timer = setTimeout(() => {
       void api
-        .searchPlaces(query, controller.signal, bias ?? undefined)
+        .searchPlaces(query, controller.signal, biasRef.current ?? undefined)
         .then((response) => {
           if (!controller.signal.aborted) {
             setResults(response.results)
@@ -72,7 +77,7 @@ export function usePlaceSearch({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, searchAttempt, composing, api, fail, disabled, bias])
+  }, [query, searchAttempt, composing, api, fail, disabled, biasKey])
 
   return {
     results,

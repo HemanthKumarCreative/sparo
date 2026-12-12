@@ -54,10 +54,26 @@ export const memberPoolSchema = z.object({
         .max(6),
       distanceM: z.number().finite().nonnegative(),
       durationS: z.number().finite().nonnegative(),
+      geometry: z
+        .array(
+          z.tuple([
+            z.number().min(-180).max(180),
+            z.number().min(-90).max(90),
+          ]),
+        )
+        .min(2)
+        .max(20000)
+        .optional(),
     })
     .nullable(),
 });
 export type MemberPool = z.infer<typeof memberPoolSchema>;
+export const memberPoolsSchema = z
+  .object({
+    pools: z.array(memberPoolSchema).max(50),
+  })
+  .strict();
+export type MemberPools = z.infer<typeof memberPoolsSchema>;
 
 export const joinStatusSchema = z.enum([
   "PENDING",

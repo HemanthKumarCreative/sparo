@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FareLedgerView, MemberPool } from "@costride/shared";
 import { defaultPolicy, parseRupees } from "@costride/shared";
@@ -189,7 +190,7 @@ export function FarePanel({
           charges: chargePayload,
           ...(receiptId ? { receiptId } : {}),
         },
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -229,7 +230,7 @@ export function FarePanel({
         action === "ACKNOWLEDGE"
           ? { action: "ACKNOWLEDGE", revisionId }
           : { action: "DISPUTE", revisionId, note },
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;

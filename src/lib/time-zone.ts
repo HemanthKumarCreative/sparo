@@ -30,3 +30,15 @@ export function availableTimeZones(selected: string): string[] {
 export function localTimestamp(value: string, timeZone: string): string {
   return `${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value))} · ${timeZone}`;
 }
+
+/** Compact ride-card time without repeating the zone name. */
+export function localTimeCompact(value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(value))
+}

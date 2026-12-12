@@ -19,7 +19,7 @@ export const roadPointSchema = z
   .object({
     requested: pointSchema,
     snapped: pointSchema,
-    distanceM: z.number().int().nonnegative().max(1000),
+    distanceM: z.number().int().nonnegative().max(5_000),
   })
   .strict();
 export type RoadPoint = z.infer<typeof roadPointSchema>;
@@ -74,10 +74,9 @@ export const tripRequestSchema = z
     pickup: geoPointSchema,
     drop: geoPointSchema,
     departureWindow: departureWindowSchema,
-    seatsNeeded: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    seatsNeeded: z.union([z.literal(1), z.literal(2)]),
     luggageUnits: z.number().int().min(0).max(20),
     womenOnly: z.boolean(),
-    menOnly: z.boolean().optional(),
     verifiedOnly: z.boolean(),
   })
   .strict();

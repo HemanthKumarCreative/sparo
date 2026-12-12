@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   displayNameSchema,
@@ -98,7 +99,7 @@ export function ProfileForm({
     };
     const body = JSON.stringify(payload);
     if (pendingSave.current?.body !== body)
-      pendingSave.current = { body, key: crypto.randomUUID() };
+      pendingSave.current = { body, key: createId() };
     try {
       const updated = await session.api.save(
         payload,
@@ -153,7 +154,7 @@ export function ProfileForm({
     try {
       await session.api.requestDeletion(
         {},
-        crypto.randomUUID(),
+        createId(),
         current.signal,
       );
       if (alive.current) setConfirmDelete(false);

@@ -1,25 +1,32 @@
-"use client";
-import type { MemberPool } from "@costride/shared";
-import type { MapConfig } from "../../map-config.mjs";
-import type { useRiderSession } from "../lib/use-rider-session";
-import { localTimestamp } from "../lib/time-zone";
-import { Button, Status } from "./ui";
+"use client"
+import { createId } from "@/lib/id"
+import { cn } from "@/lib/utils"
+import { useRef, useState } from "react"
+import type { MemberPool } from "@costride/shared"
+import type { MapConfig } from "../../map-config.mjs"
+import type { useRiderSession } from "../lib/use-rider-session"
+import { errorText } from "../lib/api"
+import { localTimeCompact } from "../lib/time-zone"
+import { Button, ConfirmDialog, Status } from "./ui"
 import {
-  Disclosure,
   EmptyState,
+  Icon,
   Workspace,
   type WorkspaceItem,
-} from "./workspace-ui";
-import { JoinInbox } from "./join-inbox";
-import { LiveRoom } from "./live-room";
-import { BookingPanel } from "./booking-panel";
-import { TravelControls } from "./travel-controls";
-import { FarePanel } from "./fare-panel";
-import { SettlementPanel } from "./settlement-panel";
-import { LeaveReplan } from "./leave-replan";
-import { ReportHelp } from "./report-help";
-import { FeedbackPanel } from "./feedback-panel";
-import { BlocksPanel } from "./blocks-panel";
+} from "./workspace-ui"
+import { JoinInbox } from "./join-inbox"
+import { LiveRoom } from "./live-room"
+import { BookingPanel } from "./booking-panel"
+import { TravelControls } from "./travel-controls"
+import { FarePanel } from "./fare-panel"
+import { SettlementPanel } from "./settlement-panel"
+import { LeaveReplan } from "./leave-replan"
+import { RideRouteMap } from "./ride-route-map"
+
+const ownLeg = (pool: MemberPool, riderId: string | undefined) =>
+  pool.riders.find((rider) => rider.riderId === riderId) ?? pool.riders[0]
+
+const shortRideId = (id: string) => id.slice(0, 8).toUpperCase()
 
 export function RideDashboard({
   pool,
@@ -31,131 +38,195 @@ export function RideDashboard({
   zone,
   label,
   onChanged,
-  onCancel,
+  onBack,
+  onRefresh,
   config,
 }: {
-  pool: MemberPool;
-  session: ReturnType<typeof useRiderSession>;
-  active: boolean;
-  fresh: boolean;
-  busy: boolean;
-  now: number;
-  zone: string;
-  label: string;
-  onChanged: () => Promise<void>;
-  onCancel: () => void;
-  config: MapConfig | null;
+  pool: MemberPool
+  session: ReturnType<typeof useRiderSession>
+  active: boolean
+  fresh: boolean
+  busy: boolean
+  now: number
+  zone: string
+  label: string
+  onChanged: () => Promise<void>
+  onBack: () => void
+  onRefresh: () => void
+  config: MapConfig | null
 }) {
-  const ready = active && fresh;
-  const current = pool.plan_state === "CURRENT";
+  const { api, fail, state, profile } = session
+  const title = useRef<HTMLHeadingElement>(null)
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [leaveBusy, setLeaveBusy] = useState(false)
+  const [leaveMessage, setLeaveMessage] = useState("")
+  const [leaveReason, setLeaveReason] = useState("")
+  const [section, setSection] = useState("requests")
+  const ready = active && fresh
+  const chatFocused = section === "chat"
+  const current = pool.plan_state === "CURRENT"
   const inStatus = (...statuses: MemberPool["status"][]) =>
-    statuses.includes(pool.status);
+    statuses.includes(pool.status)
+  const showRequests = inStatus("OPEN", "LOCKED")
   const hasChat = inStatus(
     "OPEN",
     "LOCKED",
     "BOOKING_IN_PROGRESS",
     "CAB_CONFIRMED",
     "IN_TRANSIT",
-  );
+  )
   const hasBooking =
-    current && inStatus("LOCKED", "BOOKING_IN_PROGRESS", "CAB_CONFIRMED");
+    current && inStatus("LOCKED", "BOOKING_IN_PROGRESS", "CAB_CONFIRMED")
   const hasTravel =
-    current && inStatus("CAB_CONFIRMED", "IN_TRANSIT", "COMPLETED");
-  const hasFare = current && inStatus("IN_TRANSIT", "COMPLETED", "SETTLED");
-  const hasSettlement = current && inStatus("COMPLETED", "SETTLED");
-  const stages = ["Co-riders", "Cab", "On the way", "Complete"];
-  const stage = inStatus("COMPLETED", "SETTLED")
-    ? 3
-    : inStatus("IN_TRANSIT")
-      ? 2
-      : inStatus("LOCKED", "BOOKING_IN_PROGRESS", "CAB_CONFIRMED")
-        ? 1
-        : 0;
+    current && inStatus("CAB_CONFIRMED", "IN_TRANSIT", "COMPLETED")
+  const hasFare = current && inStatus("IN_TRANSIT", "COMPLETED", "SETTLED")
+  const hasSettlement = current && inStatus("COMPLETED", "SETTLED")
+  const canCancelPool =
+    pool.status === "OPEN" &&
+    pool.riders.length === 1 &&
+    pool.host_id === profile?.id &&
+    !pool.booker_id
+  const canLeave =
+    !pool.booker_id &&
+    ["OPEN", "LOCKED"].includes(pool.status) &&
+    pool.plan_state === "CURRENT" &&
+    !canCancelPool
+  const myRide = ownLeg(pool, profile?.id)
+  const listingClosesAt = Math.min(
+    Date.parse(pool.discovery_expires_at),
+    Date.parse(pool.departure_end),
+  )
+  const listingClosed = now >= listingClosesAt
+  const hasConfirmedCoRider = pool.riders.length > 1
+  const needsMembershipHelp =
+    pool.plan_state === "NEEDS_REPLAN" ||
+    pool.plan_state === "AWAITING_CONSENT"
+  const routeStops =
+    pool.route?.stops ??
+    ([
+      {
+        riderId: myRide.riderId,
+        kind: "PICKUP" as const,
+        point: myRide.pickup,
+      },
+      {
+        riderId: myRide.riderId,
+        kind: "DROP" as const,
+        point: myRide.drop,
+      },
+    ] as const)
+  const mapStops = routeStops.map((stop) => ({
+    kind: stop.kind,
+    point: stop.point,
+    label: stop.point.label,
+  }))
+  const riderName = (riderId: string) =>
+    riderId === profile?.id
+      ? "You"
+      : `Co-rider ${pool.riders.findIndex((r) => r.riderId === riderId) + 1}`
+
+  const handleLeave = async () => {
+    if (!canLeave || leaveBusy || state !== "ready") return
+    setLeaveBusy(true)
+    setLeaveMessage("")
+    try {
+      await api.leavePool(
+        pool.id,
+        pool.version,
+        leaveReason.trim(),
+        createId(),
+        AbortSignal.timeout(12000),
+      )
+      setLeaveOpen(false)
+      setLeaveReason("")
+      await onChanged()
+      onBack()
+    } catch (error) {
+      fail(error)
+      setLeaveMessage(errorText(error))
+    } finally {
+      setLeaveBusy(false)
+    }
+  }
+
   const items: WorkspaceItem[] = [
     {
+      id: "requests",
+      label: "Requests",
+      icon: "person",
+      content: showRequests ? (
+        <JoinInbox
+          key={pool.id}
+          pool={pool}
+          session={session}
+          active={ready}
+          timeZone={zone}
+          onChanged={onChanged}
+        />
+      ) : (
+        <EmptyState icon="person" title="Not accepting requests">
+          This ride is locked or no longer open to new co-riders. Switch to Route
+          to continue with your current group.
+        </EmptyState>
+      ),
+    },
+    {
       id: "overview",
-      label: "Overview",
+      label: "Route",
       icon: "route",
       content: (
-        <>
-          {pool.route && current && (
-            <>
-              <div className="section-heading">
-                <h3>Agreed stop order</h3>
-                <span className="badge">
-                  {(pool.route.distanceM / 1000).toFixed(1)} km ·{" "}
-                  {Math.ceil(pool.route.durationS / 60)} min
-                </span>
+        <div className="ride-panel-stack">
+          <RideRouteMap
+            key={`${pool.id}:${pool.route_version}:${routeStops.length}`}
+            config={config}
+            stops={mapStops}
+            {...(pool.route?.geometry
+              ? { geometry: pool.route.geometry }
+              : {})}
+          />
+
+          {hasConfirmedCoRider && !pool.route ? (
+            <EmptyState icon="route" title="Route not ready">
+              {current
+                ? "Stops appear once the shared route is agreed."
+                : "Resolve membership changes before using a shared route."}
+            </EmptyState>
+          ) : (
+            <div className="ride-panel-block">
+              <div className="ride-panel-block-head">
+                <h3>Stop order</h3>
+                {pool.route ? (
+                  <span className="ride-panel-metric">
+                    {(pool.route.distanceM / 1000).toFixed(1)} km ·{" "}
+                    {Math.ceil(pool.route.durationS / 60)} min
+                  </span>
+                ) : null}
               </div>
+              <p className="field-help ride-route-stop-hint">
+                {hasConfirmedCoRider
+                  ? "Updates when a join request is accepted."
+                  : "Your pickup and drop. Shared stops appear after a co-rider joins."}
+              </p>
               <ol className="stop-list route-timeline">
-                {pool.route.stops.map((stop, i) => (
-                  <li key={`${stop.riderId}:${stop.kind}`}>
+                {routeStops.map((stop, i) => (
+                  <li key={`${stop.riderId}:${stop.kind}:${i}`}>
                     <span className="stop-number" aria-hidden="true">
                       {i + 1}
                     </span>
                     <div>
                       <strong>
                         {stop.kind === "PICKUP" ? "Pickup" : "Drop-off"} ·{" "}
-                        {stop.riderId === session.profile?.id
-                          ? "You"
-                          : `Co-rider ${pool.riders.findIndex((r) => r.riderId === stop.riderId) + 1}`}
+                        {riderName(stop.riderId)}
                       </strong>
                       <p>{stop.point.label}</p>
-                      <p className="coordinates field-help">
-                        {stop.point.lat.toFixed(6)}, {stop.point.lng.toFixed(6)}
-                      </p>
                     </div>
                   </li>
                 ))}
               </ol>
-              <p className="field-help">
-                Exact pins are visible to members only. Check curb and terminal
-                access before meeting. Drive times exclude live traffic.
-              </p>
-            </>
+            </div>
           )}
-          {inStatus("OPEN", "LOCKED") && (
-            <JoinInbox
-              key={pool.id}
-              pool={pool}
-              session={session}
-              active={ready}
-              timeZone={zone}
-              onChanged={onChanged}
-            />
-          )}
-          <Disclosure title="Manage membership & route" open={!current}>
-            {pool.status === "OPEN" &&
-              pool.riders.length === 1 &&
-              pool.host_id === session.profile?.id &&
-              !pool.booker_id && (
-                <Button
-                  type="button"
-                  intent="danger"
-                  emphasis="outline"
-                  disabled={!fresh || busy}
-                  onClick={onCancel}
-                >
-                  Cancel live pool
-                </Button>
-              )}
-            <LeaveReplan
-              pool={pool}
-              session={session}
-              active={ready}
-              onChanged={onChanged}
-            />
-          </Disclosure>
-        </>
-      ),
-    },
-    {
-      id: "cab",
-      label: "Cab & travel",
-      icon: "rides",
-      content: (
-        <>
-          {hasBooking && (
+
+          {hasBooking ? (
             <BookingPanel
               poolId={pool.id}
               version={pool.version}
@@ -164,8 +235,8 @@ export function RideDashboard({
               timeZone={zone}
               onChanged={onChanged}
             />
-          )}
-          {hasTravel && (
+          ) : null}
+          {hasTravel ? (
             <TravelControls
               poolId={pool.id}
               version={pool.version}
@@ -173,32 +244,39 @@ export function RideDashboard({
               active={ready}
               onChanged={onChanged}
             />
-          )}
-          {!hasBooking && !hasTravel && (
+          ) : null}
+          {!hasBooking && !hasTravel && hasConfirmedCoRider && current ? (
             <EmptyState
               icon="rides"
-              title={current ? "Your cab comes next" : "Agree the route first"}
+              title="Cab comes next"
             >
-              {current
-                ? "Once co-riders are confirmed, choose who will book the cab. Add the vehicle details here and keep everyone updated."
-                : "Review membership changes in Overview before arranging a cab."}
+              Choose a booker and add cab details after co-riders are locked.
             </EmptyState>
-          )}
-        </>
+          ) : null}
+
+          {needsMembershipHelp ? (
+            <LeaveReplan
+              pool={pool}
+              session={session}
+              active={ready}
+              onChanged={onChanged}
+            />
+          ) : null}
+        </div>
       ),
     },
     ...(hasChat
       ? [
           {
             id: "chat",
-            label: "Chat & location",
+            label: "Chat",
             icon: "chat" as const,
             content: (
               <LiveRoom
                 key={pool.id}
                 pool={pool}
                 session={session}
-                active={ready}
+                active={active}
                 config={config}
               />
             ),
@@ -207,11 +285,11 @@ export function RideDashboard({
       : []),
     {
       id: "money",
-      label: "Fare & payments",
+      label: "Fare",
       icon: "wallet",
       content: (
-        <>
-          {hasFare && (
+        <div className="ride-panel-stack">
+          {hasFare ? (
             <FarePanel
               poolId={pool.id}
               version={pool.version}
@@ -221,8 +299,8 @@ export function RideDashboard({
               active={ready}
               onChanged={onChanged}
             />
-          )}
-          {hasSettlement && (
+          ) : null}
+          {hasSettlement ? (
             <SettlementPanel
               poolId={pool.id}
               version={pool.version}
@@ -230,112 +308,164 @@ export function RideDashboard({
               active={ready}
               onChanged={onChanged}
             />
-          )}
-          {!hasFare && (
-            <EmptyState icon="wallet" title="Shared costs, in one place">
-              Record the fare once your journey begins. After the trip, review
-              each share and confirm settlement here.
+          ) : null}
+          {!hasFare ? (
+            <EmptyState icon="wallet" title="Fare not ready yet">
+              Record the fare once the journey begins.
             </EmptyState>
-          )}
-        </>
-      ),
-    },
-    {
-      id: "safety",
-      label: "Safety & feedback",
-      icon: "shield",
-      content: (
-        <>
-          {inStatus(
-            "LOCKED",
-            "BOOKING_IN_PROGRESS",
-            "CAB_CONFIRMED",
-            "IN_TRANSIT",
-            "COMPLETED",
-            "SETTLED",
-          ) ? (
-            <ReportHelp pool={pool} session={session} active={ready} />
-          ) : (
-            <EmptyState icon="shield" title="Travel with care">
-              Check the meeting point and cab details with your co-riders. Trip
-              reporting is available after co-riders are confirmed. For
-              immediate danger, contact your local emergency service.
-            </EmptyState>
-          )}
-          <FeedbackPanel pool={pool} session={session} active={ready} />
-          <BlocksPanel
-            session={session}
-            active={ready}
-            candidates={pool.riders
-              .filter((rider) => rider.riderId !== session.profile?.id)
-              .map((rider, index) => ({
-                id: rider.riderId,
-                label: `Co-rider ${index + 1}`,
-              }))}
-          />
-        </>
-      ),
-    },
-  ];
-  return (
-    <section aria-label="Current ride" className="member-pool surface">
-      <header className="ride-heading">
-        <div>
-          <p className="eyebrow">Your current ride</p>
-          <h2>{label}</h2>
-          <p>
-            {pool.riders.length} rider{" "}
-            {pool.riders.length === 1 ? "account" : "accounts"} ·{" "}
-            {pool.host_id === session.profile?.id
-              ? "You are the host"
-              : "You are a member"}
-          </p>
+          ) : null}
         </div>
-        <span className="badge">
-          {pool.status.replaceAll("_", " ").toLowerCase()}
-        </span>
-      </header>
-      <p className="pickup-window">
-        <strong>Pickup window</strong>
-        <span>
-          {localTimestamp(pool.departure_start, zone)} to{" "}
-          {localTimestamp(pool.departure_end, zone)}
-        </span>
-      </p>
-      {!inStatus("CANCELLED", "EXPIRED") && (
-        <ol className="journey-progress" aria-label="Ride progress">
-          {stages.map((name, i) => (
-            <li
-              key={name}
-              aria-current={stage === i ? "step" : undefined}
-              data-complete={i < stage}
+      ),
+    },
+  ]
+
+  return (
+    <section
+      aria-label="Current ride"
+      className={cn("ride-detail", chatFocused && "ride-detail--chat")}
+    >
+      <div className="ride-detail-scroll">
+        <div
+          className={cn(
+            "ride-detail-top",
+            chatFocused && "ride-detail-top--compact",
+          )}
+        >
+          <header className="ride-detail-toolbar">
+            <Button
+              type="button"
+              emphasis="ghost"
+              className="ride-detail-icon-btn"
+              onClick={onBack}
+              aria-label="Back to rides"
             >
-              <span aria-hidden="true">{i < stage ? "✓" : i + 1}</span>
-              {name}
-            </li>
-          ))}
-        </ol>
-      )}
-      {pool.status === "OPEN" && (
-        <p className="field-help">
-          {now >=
-          Math.min(
-            Date.parse(pool.discovery_expires_at),
-            Date.parse(pool.departure_end),
-          )
-            ? "This listing is no longer discoverable. Refresh for its latest status."
-            : `Listing closes by ${localTimestamp(new Date(Math.min(Date.parse(pool.discovery_expires_at), Date.parse(pool.departure_end))).toISOString(), zone)}.`}
-        </p>
-      )}
-      {!current && (
-        <Status error>
-          {pool.plan_state === "NEEDS_REPLAN"
-            ? "The route needs replanning after a membership change."
-            : "The proposed route needs member consent."}{" "}
-          Do not travel using the earlier route.
-        </Status>
-      )}
-      <Workspace items={items} label="Manage current ride" />
+              <Icon name="arrowLeft" />
+            </Button>
+            <div className="ride-detail-toolbar-copy">
+              <h2
+                ref={title}
+                tabIndex={-1}
+                className="ride-detail-id"
+                title={pool.id}
+              >
+                Ride {shortRideId(pool.id)}
+              </h2>
+              <p className="ride-detail-when">
+                {localTimeCompact(pool.departure_start, zone)}
+                <span aria-hidden="true"> · </span>
+                {label}
+              </p>
+            </div>
+            <Button
+              type="button"
+              emphasis="ghost"
+              className="ride-detail-icon-btn"
+              busy={busy}
+              disabled={state !== "ready"}
+              onClick={onRefresh}
+              aria-label="Refresh ride"
+            >
+              <Icon name="refresh" />
+            </Button>
+          </header>
+
+          {!chatFocused ? (
+            <>
+              <div
+                className="ride-pin-route"
+                aria-label="Pickup and destination"
+              >
+                <div className="ride-pin-row">
+                  <span
+                    className="ride-pin ride-pin--pickup"
+                    aria-hidden="true"
+                  />
+                  <p className="ride-pin-text">
+                    <span className="ride-pin-label">From</span>
+                    <span className="ride-pin-value">
+                      {myRide.pickup.label}
+                    </span>
+                  </p>
+                </div>
+                <div className="ride-pin-row">
+                  <span
+                    className="ride-pin ride-pin--drop"
+                    aria-hidden="true"
+                  />
+                  <p className="ride-pin-text">
+                    <span className="ride-pin-label">To</span>
+                    <span className="ride-pin-value">{myRide.drop.label}</span>
+                  </p>
+                </div>
+              </div>
+
+              {pool.status === "OPEN" ? (
+                <p className="field-help ride-detail-note">
+                  {listingClosed
+                    ? "Listing closed to new riders. Refresh for the latest status."
+                    : `Open until ${localTimeCompact(new Date(listingClosesAt).toISOString(), zone)}.`}
+                </p>
+              ) : null}
+
+              {!current ? (
+                <Status error>
+                  {pool.plan_state === "NEEDS_REPLAN"
+                    ? "Route needs replanning after a membership change."
+                    : "Proposed route needs member consent."}{" "}
+                  Do not travel on the earlier route.
+                </Status>
+              ) : null}
+
+              {canLeave ? (
+                <div className="ride-detail-actions">
+                  <Button
+                    type="button"
+                    intent="danger"
+                    emphasis="outline"
+                    disabled={!fresh || busy || state !== "ready"}
+                    onClick={() => {
+                      setLeaveMessage("")
+                      setLeaveOpen(true)
+                    }}
+                  >
+                    Leave pool
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+
+        <Workspace
+          items={items}
+          label="Ride sections"
+          onSelect={setSection}
+        />
+      </div>
+
+      <ConfirmDialog
+        open={leaveOpen}
+        onClose={() => {
+          if (!leaveBusy) setLeaveOpen(false)
+        }}
+        onConfirm={() => void handleLeave()}
+        busy={leaveBusy}
+        message={leaveMessage}
+        title="Leave this pool?"
+        description="You will leave this live ride. Your trip draft stays saved so you can plan again."
+        confirmLabel="Leave pool"
+        cancelLabel="Stay in pool"
+        confirmDisabled={!canLeave}
+      >
+        <label className="ride-leave-reason">
+          Optional reason
+          <input
+            value={leaveReason}
+            maxLength={300}
+            onChange={(event) => setLeaveReason(event.target.value)}
+          />
+        </label>
+      </ConfirmDialog>
     </section>
-  );
+  )
 }

@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useEffect, useRef, useState } from "react";
 import type { ScheduleDetails } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
@@ -36,7 +37,7 @@ export function SchedulePublish({
   }, []);
   async function publish() {
     if (!active || session.state !== "ready" || request.current) return;
-    pending.current ??= { key: crypto.randomUUID(), details };
+    pending.current ??= { key: createId(), details };
     const command = pending.current,
       controller = new AbortController();
     request.current = controller;

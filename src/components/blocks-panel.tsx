@@ -1,4 +1,5 @@
 "use client"
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
@@ -67,7 +68,7 @@ export function BlocksPanel({
     setBusy(true)
     setMessage("")
     try {
-      const result = await api.block(subjectId, crypto.randomUUID())
+      const result = await api.block(subjectId, createId())
       inFlight.current = false
       setSubjectId("")
       await refresh()
@@ -91,7 +92,7 @@ export function BlocksPanel({
     setBusy(true)
     setMessage("")
     try {
-      await api.unblock(id, crypto.randomUUID())
+      await api.unblock(id, createId())
       inFlight.current = false
       await refresh()
       if (mounted.current)

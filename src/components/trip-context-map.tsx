@@ -3,27 +3,31 @@ import { useEffect, useRef, useState } from "react"
 import type { Map as LibreMap, Marker } from "maplibre-gl"
 import type { Point } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
+import { stitchRouteToPins } from "../lib/route-display"
 import { mapStyle } from "../lib/map-style"
 import { Button, Status } from "./ui"
 
 type Stop = { point: Point; label: string }
+type LngLat = [number, number]
 
-const line = (
+/** Ensure the polyline meets both pin markers (road snap can leave a gap). */
+const continuousCoordinates = (
   pickup: Point,
   drop: Point,
-  geometry?: [number, number][],
-) => ({
+  geometry?: LngLat[],
+): LngLat[] => {
+  const start: LngLat = [pickup.lng, pickup.lat]
+  const end: LngLat = [drop.lng, drop.lat]
+  if (!geometry || geometry.length < 2) return [start, end]
+  return stitchRouteToPins(geometry, start, end)
+}
+
+const line = (pickup: Point, drop: Point, geometry?: LngLat[]) => ({
   type: "Feature" as const,
   properties: {},
   geometry: {
     type: "LineString" as const,
-    coordinates:
-      geometry && geometry.length >= 2
-        ? geometry
-        : [
-            [pickup.lng, pickup.lat],
-            [drop.lng, drop.lat],
-          ],
+    coordinates: continuousCoordinates(pickup, drop, geometry),
   },
 })
 
@@ -162,14 +166,9 @@ export function TripContextMap({
       markers.current[0]?.setLngLat([pickup.point.lng, pickup.point.lat])
       markers.current[1]?.setLngLat([drop.point.lng, drop.point.lat])
       const bounds = new LngLatBounds()
-      const coords =
-        geometry && geometry.length >= 2
-          ? geometry
-          : [
-              [pickup.point.lng, pickup.point.lat] as [number, number],
-              [drop.point.lng, drop.point.lat] as [number, number],
-            ]
-      coords.forEach((pair) => bounds.extend(pair))
+      continuousCoordinates(pickup.point, drop.point, geometry).forEach(
+        (pair) => bounds.extend(pair),
+      )
       instance.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 })
     })
   }, [pickupKey, dropKey, geometryKey, status, pickup, drop, geometry])

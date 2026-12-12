@@ -1,6 +1,13 @@
 "use client";
-import { useEffect, useId, useState, type ReactNode } from "react";
 import {
+  useEffect,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
+import {
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Car,
@@ -13,8 +20,10 @@ import {
   MessageCircle,
   Minus,
   Plus,
+  RefreshCw,
   Route,
   Search,
+  SendHorizontal,
   Shield,
   UserRound,
   Wallet,
@@ -35,6 +44,7 @@ export type IconName =
   | "shield"
   | "wallet"
   | "arrow"
+  | "arrowLeft"
   | "check"
   | "globe"
   | "search"
@@ -43,7 +53,9 @@ export type IconName =
   | "minus"
   | "chevronDown"
   | "locate"
-  | "car";
+  | "car"
+  | "refresh"
+  | "send";
 
 const icons: Record<IconName, LucideIcon> = {
   route: Route,
@@ -55,6 +67,7 @@ const icons: Record<IconName, LucideIcon> = {
   shield: Shield,
   wallet: Wallet,
   arrow: ArrowRight,
+  arrowLeft: ArrowLeft,
   check: Check,
   globe: Globe,
   search: Search,
@@ -64,6 +77,8 @@ const icons: Record<IconName, LucideIcon> = {
   chevronDown: ChevronDown,
   locate: LocateFixed,
   car: CarFront,
+  refresh: RefreshCw,
+  send: SendHorizontal,
 };
 
 export type IconSize = keyof typeof ICON_SIZE;
@@ -115,32 +130,30 @@ export function Disclosure({
   title,
   children,
   open = false,
+  className,
 }: {
-  title: string;
-  children: ReactNode;
-  open?: boolean;
+  title: ReactNode
+  children: ReactNode
+  open?: boolean
+  className?: string
 }) {
-  const [expanded, setExpanded] = useState(open);
+  const [expanded, setExpanded] = useState(open)
   useEffect(() => {
-    if (open) setExpanded(true);
-  }, [open]);
+    if (open) setExpanded(true)
+  }, [open])
   return (
     <details
-      className="disclosure"
+      className={cn("disclosure", className)}
       open={expanded}
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
       <summary>
-        <span>{title}</span>
-        <Icon
-          name="chevronDown"
-          size="sm"
-          className="disclosure-chevron"
-        />
+        <span className="disclosure-title">{title}</span>
+        <Icon name="chevronDown" size="sm" className="disclosure-chevron" />
       </summary>
       <div className="disclosure-body">{children}</div>
     </details>
-  );
+  )
 }
 export type WorkspaceItem = {
   id: string;
@@ -148,54 +161,110 @@ export type WorkspaceItem = {
   icon: IconName;
   content: ReactNode;
 };
-/** Sections stay mounted on one page so in-progress forms survive scrolling. */
+/** One panel at a time; all stay mounted so in-progress forms survive. */
 export function Workspace({
   items,
   label,
+  onSelect,
 }: {
-  items: WorkspaceItem[];
-  label: string;
+  items: WorkspaceItem[]
+  label: string
+  onSelect?: (id: string) => void
 }) {
-  const [selected, setSelected] = useState(items[0]?.id ?? "");
-  const id = useId();
+  const [selected, setSelected] = useState(items[0]?.id ?? "")
+  const id = useId()
+  const tablistId = `${id}-tabs`
   const current = items.some((item) => item.id === selected)
     ? selected
-    : items[0]?.id;
+    : (items[0]?.id ?? "")
+
+  useEffect(() => {
+    onSelect?.(current)
+  }, [current, onSelect])
+
+  const selectPanel = (nextId: string) => {
+    setSelected(nextId)
+    onSelect?.(nextId)
+  }
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    if (!items.length) return
+    const last = items.length - 1
+    let next = index
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault()
+      next = index === last ? 0 : index + 1
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault()
+      next = index === 0 ? last : index - 1
+    } else if (event.key === "Home") {
+      event.preventDefault()
+      next = 0
+    } else if (event.key === "End") {
+      event.preventDefault()
+      next = last
+    } else return
+    const target = items[next]
+    if (!target) return
+    selectPanel(target.id)
+    const node = document.getElementById(`${id}-tab-${target.id}`)
+    node?.focus()
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <nav
-        className="sticky top-2 z-10 flex gap-2 overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2 shadow-sm"
-        aria-label={label}
-      >
-        {items.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[var(--color-muted)] aria-[current=page]:bg-[var(--color-primary)] aria-[current=page]:text-[var(--color-surface)]"
-            aria-current={current === item.id ? "page" : undefined}
-            onClick={() => {
-              setSelected(item.id);
-              document.getElementById(`${id}-${item.id}`)?.scrollIntoView({
-                behavior: "smooth",
-                block: "start",
-              });
-            }}
-          >
-            <Icon name={item.icon} />
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
-      {items.map((item) => (
-        <section
-          key={item.id}
-          id={`${id}-${item.id}`}
-          className="scroll-mt-24 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-sm"
-          aria-label={item.label}
+    <div className="ride-workspace" data-active-panel={current}>
+      <div className="ride-workspace-panels">
+        {items.map((item) => {
+          const active = current === item.id
+          return (
+            <section
+              key={item.id}
+              id={`${id}-${item.id}`}
+              role="tabpanel"
+              className={cn(
+                "ride-workspace-panel",
+                item.id === "chat" && "ride-workspace-panel--chat",
+              )}
+              aria-labelledby={`${id}-tab-${item.id}`}
+              hidden={!active}
+            >
+              {item.content}
+            </section>
+          )
+        })}
+      </div>
+      <div className="ride-detail-footer">
+        <div
+          id={tablistId}
+          role="tablist"
+          className="ride-workspace-nav"
+          aria-label={label}
         >
-          {item.content}
-        </section>
-      ))}
+          {items.map((item, index) => {
+            const active = current === item.id
+            return (
+              <button
+                type="button"
+                key={item.id}
+                id={`${id}-tab-${item.id}`}
+                role="tab"
+                className="ride-workspace-tab"
+                aria-selected={active}
+                aria-controls={`${id}-${item.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectPanel(item.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </div>
-  );
+  )
 }

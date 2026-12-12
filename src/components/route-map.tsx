@@ -35,7 +35,10 @@ export function RouteMap({
         if (stopped || !element.current) return;
         setWorkerUrl(`/vendor/maplibre-worker-${getVersion()}.mjs`);
         const bounds = new LngLatBounds(),
-          display = routeDisplay(route);
+          display = routeDisplay(route, {
+            pickup: route.waypoints[0]?.requested,
+            drop: route.waypoints[1]?.requested,
+          });
         display.geometry.forEach((point) => bounds.extend(point));
         display.waypoints.forEach((point) => {
           bounds.extend(point.requested);

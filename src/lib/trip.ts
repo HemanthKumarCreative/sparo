@@ -27,6 +27,7 @@ export function tripFromDraft(data: TripDraftData): TripRequestData {
     !end
   )
     throw new Error("Confirm both pins and a departure window first");
+  // API tripRequestSchema is strict: seats 1|2 only, no menOnly field.
   return {
     pickup: {
       ...data.pickup.point,
@@ -40,7 +41,6 @@ export function tripFromDraft(data: TripDraftData): TripRequestData {
     seatsNeeded: settings.seatsNeeded,
     luggageUnits: Number(settings.luggageUnits),
     womenOnly: settings.womenOnly,
-    menOnly: !!settings.menOnly,
     verifiedOnly: settings.verifiedOnly,
   };
 }

@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   PublicScheduledMatchCard,
@@ -39,7 +40,7 @@ export function ScheduleManage({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [seatsNeeded, setSeatsNeeded] = useState<1 | 2 | 3>(
+  const [seatsNeeded, setSeatsNeeded] = useState<1 | 2>(
     listing.trip.seatsNeeded,
   );
   const [luggageUnits, setLuggageUnits] = useState(listing.trip.luggageUnits);
@@ -116,7 +117,7 @@ export function ScheduleManage({
             flightNumber: flightNumber.trim() || null,
           },
         },
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted || !mounted.current) return;
@@ -139,7 +140,7 @@ export function ScheduleManage({
 
   const runCommand = async (
     action: "RECONFIRM" | "ACTIVATE",
-    key = crypto.randomUUID(),
+    key = createId(),
   ) => {
     if (state !== "ready" || write.current) return;
     const controller = new AbortController();
@@ -184,7 +185,7 @@ export function ScheduleManage({
           expectedVersion: version,
           otherExpectedVersion: match.version,
         },
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted || !mounted.current) return;
@@ -227,7 +228,7 @@ export function ScheduleManage({
       const result = await api.respondActivation(
         reviewId,
         decision,
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted || !mounted.current) return;
@@ -275,12 +276,11 @@ export function ScheduleManage({
             <select
               value={seatsNeeded}
               onChange={(event) =>
-                setSeatsNeeded(Number(event.target.value) as 1 | 2 | 3)
+                setSeatsNeeded(Number(event.target.value) as 1 | 2)
               }
             >
               <option value={1}>1</option>
               <option value={2}>2</option>
-              <option value={3}>3</option>
             </select>
           </label>
           <label className="field">

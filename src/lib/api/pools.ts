@@ -4,6 +4,7 @@ import {
   type TripRequestData,
   poolCommandResultSchema,
   memberPoolSchema,
+  memberPoolsSchema,
   ownJoinRequestSchema,
   ownJoinRequestsSchema,
   joinInboxSchema,
@@ -28,6 +29,11 @@ export class PoolsApi extends PlacesApi {
         key,
         signal,
       }),
+    )
+  }
+  async myPools(signal: AbortSignal) {
+    return memberPoolsSchema.parse(
+      await this.request("me/pools", { signal }),
     )
   }
   async pool(id: string, signal: AbortSignal) {

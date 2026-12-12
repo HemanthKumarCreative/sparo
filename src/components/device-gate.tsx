@@ -1,60 +1,35 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
-import {
-  APP_VIEWPORT_QUERY,
-  TOUCH_PRIMARY_QUERY,
-  STANDALONE_QUERY,
-  canUseRiderApp,
-} from "../lib/device"
-import { MarketingLanding } from "./marketing-landing"
+import type { ReactNode } from "react"
+import { cn } from "@/lib/utils"
 
-type GateMode = "loading" | "app" | "marketing"
-
+/**
+ * Phone-first shell on every viewport.
+ * Wide screens center a mobile-width column; container queries + transform
+ * keep layout and position:fixed chrome inside that column.
+ */
 export const DeviceGate = ({ children }: { children: ReactNode }) => {
-  const [mode, setMode] = useState<GateMode>("loading")
-
-  useEffect(() => {
-    const sync = () => {
-      setMode(canUseRiderApp() ? "app" : "marketing")
-    }
-    sync()
-
-    const queries = [
-      window.matchMedia(APP_VIEWPORT_QUERY),
-      window.matchMedia(TOUCH_PRIMARY_QUERY),
-      window.matchMedia(STANDALONE_QUERY),
-    ]
-    for (const query of queries) {
-      query.addEventListener("change", sync)
-    }
-    return () => {
-      for (const query of queries) {
-        query.removeEventListener("change", sync)
-      }
-    }
-  }, [])
-
-  if (mode === "loading") {
-    return (
+  return (
+    <div
+      className={cn(
+        "min-h-[100dvh] bg-background",
+        "min-[800px]:bg-[color-mix(in_srgb,var(--color-ink)_6%,var(--color-background))]",
+      )}
+    >
       <div
-        className="grid min-h-[100dvh] place-items-center gap-3 bg-background px-6"
-        role="status"
-        aria-live="polite"
+        className={cn(
+          "app-phone relative mx-auto flex h-[100dvh] w-full max-w-[27rem] flex-col overflow-x-clip overflow-y-hidden",
+          "@container/app-phone",
+          /* Containing block so position:fixed chrome stays inside the phone column. */
+          "transform-gpu",
+          "[--spacing-page-max:100%]",
+          "min-[800px]:border-x min-[800px]:border-border",
+          "min-[800px]:bg-background",
+          "min-[800px]:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-ink)_4%,transparent),0_18px_48px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]",
+        )}
       >
-        <span className="inline-grid size-12 place-items-center rounded-2xl bg-primary text-on-primary">
-          <span className="size-6 animate-pulse rounded-full bg-on-primary/30" />
-        </span>
-        <p className="font-display text-sm font-semibold text-muted">
-          Opening Sparo…
-        </p>
+        {children}
       </div>
-    )
-  }
-
-  if (mode === "marketing") {
-    return <MarketingLanding />
-  }
-
-  return children
+    </div>
+  )
 }

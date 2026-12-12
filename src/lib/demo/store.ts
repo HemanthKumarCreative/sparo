@@ -1,3 +1,4 @@
+import { createId } from "../id"
 import { publicArea } from "@costride/shared"
 import type {
   BookingView,
@@ -112,7 +113,7 @@ type DemoState = {
         departureStart: string
         departureEnd: string
         timeZone: string
-        seatsNeeded: 1 | 2 | 3
+        seatsNeeded: 1 | 2
         luggageUnits: string
         womenOnly: boolean
         menOnly?: boolean
@@ -122,6 +123,7 @@ type DemoState = {
     expiresAt: string
   } | null
   pool: MemberPool | null
+  archivedPools: MemberPool[]
   matchCards: PublicMatchCard[]
   ownJoinRequests: OwnJoinRequest[]
   joinInbox: JoinInboxData | null
@@ -213,6 +215,7 @@ const createInitialState = (): DemoState => {
     },
     tripDraft: null,
     pool: null,
+    archivedPools: [],
     matchCards: [buildMatchCard(now)],
     ownJoinRequests: [],
     joinInbox: null,
@@ -296,10 +299,10 @@ export const demoStore = {
     pickup: { lat: number; lng: number; label: string }
     drop: { lat: number; lng: number; label: string }
     departureWindow: { start: string; end: string }
-    seatsNeeded: 1 | 2 | 3
+    seatsNeeded: 1 | 2
     luggageUnits: number
   }): MemberPool => {
-    const id = crypto.randomUUID()
+    const id = createId()
     const rider = {
       riderId: DEMO_IDS.me,
       pickup: trip.pickup,
@@ -344,6 +347,11 @@ export const demoStore = {
         ],
         distanceM: 34_200,
         durationS: 2_880,
+        geometry: [
+          [trip.pickup.lng, trip.pickup.lat],
+          [77.65, 13.05],
+          [trip.drop.lng, trip.drop.lat],
+        ],
       },
     }
   },
@@ -468,10 +476,22 @@ export const demoStore = {
       ...patch,
       version: (patch.version ?? state.pool.version) + (patch.version ? 0 : 1),
     }
+    const terminal = ["CANCELLED", "EXPIRED", "COMPLETED", "SETTLED"].includes(
+      pool.status,
+    )
     state = {
       ...state,
-      pool,
-      profile: { ...state.profile, pool_id: pool.id },
+      pool: terminal ? null : pool,
+      archivedPools: terminal
+        ? [pool, ...state.archivedPools.filter((item) => item.id !== pool.id)].slice(
+            0,
+            50,
+          )
+        : state.archivedPools,
+      profile: {
+        ...state.profile,
+        pool_id: terminal ? null : pool.id,
+      },
       booking: state.booking
         ? { ...state.booking, version: pool.version, status: pool.status }
         : state.booking,
@@ -488,6 +508,29 @@ export const demoStore = {
             status: pool.status,
           }
         : state.settlement,
+    }
+    persistAuth()
+  },
+  archiveCurrentPool: (patch?: Partial<MemberPool>) => {
+    if (!state.pool) return
+    const pool = {
+      ...state.pool,
+      ...patch,
+      version:
+        (patch?.version ?? state.pool.version) + (patch?.version ? 0 : 1),
+    }
+    state = {
+      ...state,
+      pool: null,
+      archivedPools: [
+        pool,
+        ...state.archivedPools.filter((item) => item.id !== pool.id),
+      ].slice(0, 50),
+      profile: { ...state.profile, pool_id: null },
+      booking: null,
+      travel: null,
+      fares: null,
+      settlement: null,
     }
     persistAuth()
   },

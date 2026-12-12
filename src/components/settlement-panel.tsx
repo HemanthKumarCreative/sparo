@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SettlementView } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
@@ -82,7 +83,7 @@ export function SettlementPanel({
       await api.updatePayment(
         poolId,
         body,
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;

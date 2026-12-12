@@ -79,6 +79,8 @@ export function useAutomaticPickup({
             longitude: String(observation.point.lng),
             accuracyM: observation.accuracyM,
             observedAt,
+            landmark: "",
+            query: initial.query,
             // Default pickup: current location until the rider searches or moves the pin.
             confirmedAt: observedAt,
           })

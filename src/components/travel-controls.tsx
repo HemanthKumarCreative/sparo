@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TravelAction, TravelView } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
@@ -66,7 +67,7 @@ export function TravelControls({
       await api.updateTravel(
         poolId,
         body,
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;

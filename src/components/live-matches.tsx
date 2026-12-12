@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useEffect, useRef, useState } from "react";
 import {
   publicAreaCenter,
@@ -197,7 +198,7 @@ export function LiveMatches({
         return;
       }
       mutation.current = {
-        key: crypto.randomUUID(),
+        key: createId(),
         kind: review === "create" ? "create" : "join",
         trip,
         ...(review === "create" ? {} : { match: review }),
@@ -385,7 +386,7 @@ export function LiveMatches({
           </ol>
         </div>
       )}
-      {(result || failed) && !session.profile?.pool_id && (
+      {(result || failed) && (
         <Button
           type="button"
           className="!mt-[0.6rem] !me-2"
@@ -409,12 +410,6 @@ export function LiveMatches({
         >
           Schedule this trip
         </Button>
-      )}
-      {session.profile?.pool_id && (
-        <Status>
-          You already have an active ride. Review it in My rides before
-          publishing another.
-        </Status>
       )}
       {review && (
         <section

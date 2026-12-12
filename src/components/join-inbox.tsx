@@ -1,10 +1,12 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JoinInboxData, JoinReview, MemberPool } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
-import { localTimestamp } from "../lib/time-zone";
+import { localTimeCompact, localTimestamp } from "../lib/time-zone"
 import { Button, Status } from "./ui";
+import { EmptyState } from "./workspace-ui";
 
 const duration = (seconds: number) => `${Math.ceil(seconds / 60)} min`;
 export function JoinProposal({
@@ -269,7 +271,7 @@ export function JoinInbox({
       role: review.role,
       version: review.poolVersion,
       decision,
-      key: crypto.randomUUID(),
+      key: createId(),
     };
     const command = pending.current,
       controller = new AbortController();
@@ -331,58 +333,88 @@ export function JoinInbox({
       }
     }
   }
+  const requestCount = inbox?.requests.length ?? 0
+  const isEmpty = !!inbox && requestCount === 0
+  const handleRefresh = () => {
+    setMessage("")
+    setReview(null)
+    void refresh()
+  }
   return (
     <section className="join-inbox" aria-label="Incoming join requests">
-      <h3>Incoming join requests</h3>
-      <Button
-        type="button"
-        emphasis="outline"
-        busy={busy}
-        disabled={state !== "ready" || !!pending.current}
-        onClick={() => {
-          setMessage("");
-          setReview(null);
-          void refresh();
-        }}
-      >
-        Refresh requests
-      </Button>
-      {message && <Status error={error}>{message}</Status>}
-      {inbox && !inbox.requests.length && (
-        <p>
-          No pending requests. This is checked again while the screen is open.
-        </p>
-      )}
-      {inbox?.truncated && (
-        <Status>
-          Showing the first 20 pending requests. Refresh after handling them to
-          see more.
-        </Status>
-      )}
-      <ul className="request-list">
-        {inbox?.requests.map((item) => (
-          <li className="match-card" key={item.requestId}>
-            <strong>{item.requesterName}</strong>
-            <p>
-              {item.seats} {item.seats === 1 ? "seat" : "seats"} ·{" "}
-              {item.luggageUnits} luggage units. Expires{" "}
-              {localTimestamp(item.expiresAt, timeZone)}.
-            </p>
+      {!isEmpty ? (
+        <div className="join-inbox-head">
+          <p className="join-inbox-count">
+            {inbox
+              ? `${requestCount} pending`
+              : busy
+                ? "Checking…"
+                : "Requests"}
+          </p>
+          <Button
+            type="button"
+            emphasis="ghost"
+            busy={busy}
+            disabled={state !== "ready" || !!pending.current}
+            onClick={handleRefresh}
+          >
+            Refresh
+          </Button>
+        </div>
+      ) : null}
+      {message ? <Status error={error}>{message}</Status> : null}
+      {isEmpty ? (
+        <EmptyState
+          icon="person"
+          title="No requests yet"
+          action={
             <Button
               type="button"
               emphasis="outline"
+              busy={busy}
+              disabled={state !== "ready" || !!pending.current}
+              onClick={handleRefresh}
+            >
+              Check again
+            </Button>
+          }
+        >
+          Your listing is open. Matching co-riders will show up here so you can
+          review their route before accepting.
+        </EmptyState>
+      ) : null}
+      {inbox?.truncated ? (
+        <p className="field-help">Showing the first 20 pending requests.</p>
+      ) : null}
+      {requestCount > 0 ? (
+      <ul className="join-request-list">
+        {inbox?.requests.map((item) => (
+          <li className="join-request-card" key={item.requestId}>
+            <div className="join-request-copy">
+              <strong>{item.requesterName}</strong>
+              <span>
+                {item.seats} {item.seats === 1 ? "seat" : "seats"} ·{" "}
+                {item.luggageUnits} bag
+                {item.luggageUnits === 1 ? "" : "s"} · expires{" "}
+                {localTimeCompact(item.expiresAt, timeZone)}
+              </span>
+            </div>
+            <Button
+              type="button"
               disabled={
                 state !== "ready" ||
                 !!pending.current ||
                 now >= Date.parse(item.expiresAt)
               }
               onClick={() => void open(item.requestId)}
+              aria-label={`Review request from ${item.requesterName}`}
             >
-              Review request from {item.requesterName}
+              Review
             </Button>
           </li>
         ))}
       </ul>
+      ) : null}
       {review && (
         <section
           className="command-review"

@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BookingView } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
@@ -72,7 +73,7 @@ export function BookingPanel({
       await api.updateBooking(
         poolId,
         body,
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -107,7 +108,7 @@ export function BookingPanel({
           etaAt: new Date().toISOString(),
           bookingConfirmed: true,
         },
-        crypto.randomUUID(),
+        createId(),
         controller.signal,
       );
       if (controller.signal.aborted) return;

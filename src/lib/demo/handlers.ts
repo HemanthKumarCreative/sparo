@@ -1,3 +1,4 @@
+import { createId } from "../id"
 import { publicArea, type ScheduledListing } from "@costride/shared"
 import { ApiError } from "../api/client"
 import { DEMO_OTP_CODE, DEMO_TOKEN } from "./mode"
@@ -88,6 +89,11 @@ const matchPoolAsMember = () => {
       ],
       distanceM: 29_000,
       durationS: 2_400,
+      geometry: [
+        [pickup.lng, pickup.lat],
+        [(pickup.lng + drop.lng) / 2, (pickup.lat + drop.lat) / 2],
+        [drop.lng, drop.lat],
+      ],
     },
   }
 }
@@ -189,7 +195,7 @@ export const handleDemoRequest = async (
     if ((expected ?? null) !== (s.tripDraft?.version ?? null))
       throw new ApiError("PROFILE_VERSION_CONFLICT", 409)
     const draft = {
-      version: crypto.randomUUID(),
+      version: createId(),
       data: body.data as NonNullable<ReturnType<typeof demoStore.get>["tripDraft"]>["data"],
       expiresAt: demoStore.iso(Date.now() + 24 * 60 * 60_000),
     }
@@ -198,7 +204,7 @@ export const handleDemoRequest = async (
   }
   if (path === "me/deletion-request" && method === "POST") {
     requireAuth()
-    return { requestId: crypto.randomUUID(), status: "PENDING" as const }
+    return { requestId: createId(), status: "PENDING" as const }
   }
 
   // Places / locations
@@ -276,6 +282,56 @@ export const handleDemoRequest = async (
   // Routes
   if (path === "routes/preview" && method === "POST") {
     requireAuth()
+    const trip = body as {
+      pickup?: { lat?: number; lng?: number }
+      drop?: { lat?: number; lng?: number }
+    }
+    const from = trip.pickup
+    const to = trip.drop
+    if (
+      typeof from?.lat === "number" &&
+      typeof from?.lng === "number" &&
+      typeof to?.lat === "number" &&
+      typeof to?.lng === "number"
+    ) {
+      const midLng = (from.lng + to.lng) / 2
+      const midLat = (from.lat + to.lat) / 2
+      const bendLng = midLng + (to.lat - from.lat) * 0.12
+      const bendLat = midLat - (to.lng - from.lng) * 0.12
+      return {
+        route: {
+          distanceM: Math.max(
+            800,
+            Math.round(
+              Math.hypot(to.lat - from.lat, to.lng - from.lng) * 111_000 * 1.35,
+            ),
+          ),
+          durationS: Math.max(
+            180,
+            Math.round(
+              Math.hypot(to.lat - from.lat, to.lng - from.lng) * 111_000 * 0.12,
+            ),
+          ),
+          mapVersion: demoStore.mapVersion,
+          geometry: [
+            [from.lng, from.lat] as [number, number],
+            [bendLng, bendLat] as [number, number],
+            [to.lng, to.lat] as [number, number],
+          ],
+          waypoints: [
+            demoStore.road(from.lat, from.lng),
+            demoStore.road(to.lat, to.lng),
+          ] as [
+            ReturnType<typeof demoStore.road>,
+            ReturnType<typeof demoStore.road>,
+          ],
+        },
+        checkedAt: demoStore.iso(Date.now()),
+        trafficModel: "STATIC_ROAD_ESTIMATE" as const,
+        accessVerified: false as const,
+        snapWarningM: 8,
+      }
+    }
     return routePreview()
   }
   if (path === "routes/search" && method === "POST") {
@@ -286,15 +342,20 @@ export const handleDemoRequest = async (
   }
 
   // Pools
-  if (path === "pools" && method === "POST") {
+  if (path === "me/pools" && method === "GET") {
     requireAuth()
     const s = demoStore.get()
-    if (s.profile.pool_id) throw new ApiError("ACTIVE_MEMBERSHIP_EXISTS", 409)
+    return {
+      pools: [...(s.pool ? [s.pool] : []), ...s.archivedPools].slice(0, 50),
+    }
+  }
+  if (path === "pools" && method === "POST") {
+    requireAuth()
     const trip = body as {
       pickup: { lat: number; lng: number; label: string }
       drop: { lat: number; lng: number; label: string }
       departureWindow: { start: string; end: string }
-      seatsNeeded: 1 | 2 | 3
+      seatsNeeded: 1 | 2
       luggageUnits: number
     }
     const pool = demoStore.makePoolFromTrip(trip)
@@ -323,8 +384,8 @@ export const handleDemoRequest = async (
       messages: [
         {
           poolId: pool.id,
-          messageId: crypto.randomUUID(),
-          clientMessageId: crypto.randomUUID(),
+          messageId: createId(),
+          clientMessageId: createId(),
           senderId: DEMO_IDS.peer,
           senderName: "Co-rider Priya",
           text: "Hi — I can share from Hebbal if that works.",
@@ -363,13 +424,8 @@ export const handleDemoRequest = async (
     if (pool.id !== segments[1]) throw new ApiError("NOT_FOUND", 404)
     const poolId = pool.id
     const version = pool.version + 1
-    demoStore.updateProfile({ pool_id: null })
-    demoStore.set({
-      pool: null,
-      booking: null,
-      travel: null,
-      joinInbox: null,
-    })
+    demoStore.archiveCurrentPool({ status: "CANCELLED", version })
+    demoStore.set({ joinInbox: null })
     return {
       poolId,
       version,
@@ -397,8 +453,7 @@ export const handleDemoRequest = async (
     }
     if (method === "POST") {
       const s = demoStore.get()
-      if (s.profile.pool_id) throw new ApiError("ACTIVE_MEMBERSHIP_EXISTS", 409)
-      const requestId = crypto.randomUUID()
+      const requestId = createId()
       const expiresAt = demoStore.iso(Date.now() + 10 * 60_000)
       const request = {
         requestId,
@@ -429,8 +484,7 @@ export const handleDemoRequest = async (
     if (pool.id !== segments[1]) throw new ApiError("NOT_FOUND", 404)
     const poolId = pool.id
     const version = pool.version + 1
-    demoStore.updateProfile({ pool_id: null })
-    demoStore.set({ pool: null, booking: null, travel: null })
+    demoStore.archiveCurrentPool({ status: "CANCELLED", version })
     return {
       poolId,
       version,
@@ -485,8 +539,8 @@ export const handleDemoRequest = async (
       const s = demoStore.get()
       const message = {
         poolId,
-        messageId: crypto.randomUUID(),
-        clientMessageId: String(body.clientMessageId ?? crypto.randomUUID()),
+        messageId: createId(),
+        clientMessageId: String(body.clientMessageId ?? createId()),
         senderId: DEMO_IDS.me,
         senderName: s.profile.display_name,
         text: String(body.text ?? ""),
@@ -845,7 +899,7 @@ export const handleDemoRequest = async (
                 events: [
                   ...o.events,
                   {
-                    id: crypto.randomUUID(),
+                    id: createId(),
                     actorId: DEMO_IDS.me,
                     kind:
                       action === "CONFIRM"
@@ -1074,6 +1128,12 @@ export const handleDemoRequest = async (
             ],
             distanceM: 36_000,
             durationS: 3_100,
+            geometry: [
+              [current.riders[0]!.pickup.lng, current.riders[0]!.pickup.lat],
+              [peerPickup.lng, peerPickup.lat],
+              [peerDrop.lng, peerDrop.lat],
+              [current.riders[0]!.drop.lng, current.riders[0]!.drop.lat],
+            ],
           },
         })
         const locked = demoStore.get().pool!
@@ -1129,14 +1189,13 @@ export const handleDemoRequest = async (
       pickup: { lat: number; lng: number; label: string }
       drop: { lat: number; lng: number; label: string }
       departureWindow: { start: string; end: string }
-      seatsNeeded: 1 | 2 | 3
+      seatsNeeded: 1 | 2
       luggageUnits: number
       womenOnly: boolean
-      menOnly?: boolean
       verifiedOnly: boolean
     }
     const listing = {
-      id: crypto.randomUUID(),
+      id: createId(),
       version: 1,
       status: "OPEN" as const,
       trip: {
@@ -1146,7 +1205,6 @@ export const handleDemoRequest = async (
         seatsNeeded: trip.seatsNeeded,
         luggageUnits: trip.luggageUnits,
         womenOnly: trip.womenOnly,
-        menOnly: trip.menOnly,
         verifiedOnly: trip.verifiedOnly,
       },
       flight_number:
@@ -1383,7 +1441,7 @@ export const handleDemoRequest = async (
   if (path === "reports" && method === "POST") {
     requireAuth()
     return {
-      reportId: crypto.randomUUID(),
+      reportId: createId(),
       status: "OPEN" as const,
       evidenceRef: null,
     }
@@ -1396,7 +1454,7 @@ export const handleDemoRequest = async (
   ) {
     requireAuth()
     return {
-      feedbackId: crypto.randomUUID(),
+      feedbackId: createId(),
       rating: body.rating ?? "SMOOTH",
       blockSuggested: body.rating === "BLOCK",
     }

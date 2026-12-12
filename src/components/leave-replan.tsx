@@ -1,4 +1,5 @@
 "use client"
+import { createId } from "@/lib/id"
 import { useState } from "react"
 import type { MemberPool } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
@@ -35,7 +36,7 @@ export function LeaveReplan({
         pool.id,
         pool.version,
         reason.trim(),
-        crypto.randomUUID(),
+        createId(),
         AbortSignal.timeout(12000),
       )
       await onChanged()
@@ -55,7 +56,7 @@ export function LeaveReplan({
         pool.id,
         pool.version,
         rematch,
-        crypto.randomUUID(),
+        createId(),
         AbortSignal.timeout(12000),
       )
       await onChanged()
@@ -76,7 +77,7 @@ export function LeaveReplan({
         pool.version,
         pool.route_version,
         decision,
-        crypto.randomUUID(),
+        createId(),
         AbortSignal.timeout(12000),
       )
       await onChanged()

@@ -1,4 +1,5 @@
 "use client"
+import { createId } from "@/lib/id"
 import { useState } from "react"
 import type { MemberPool } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
@@ -46,13 +47,13 @@ export function ReportHelp({
           note: note.trim() || undefined,
           preserveEvidence: preserve,
         },
-        crypto.randomUUID(),
+        createId(),
       )
       let text =
         "Report received for operator review. This does not connect you to emergency services."
       if (alsoBlock) {
         try {
-          const blocked = await api.block(subjectId, crypto.randomUUID())
+          const blocked = await api.block(subjectId, createId())
           text += blocked.currentPoolRequiresReview
             ? " Rider blocked. Review your shared ride if it is still active."
             : " Rider blocked from future matches."

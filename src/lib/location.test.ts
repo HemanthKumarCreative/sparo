@@ -28,12 +28,14 @@ function setupBrowser() {
     },
   );
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: browser } });
+  vi.stubGlobal("window", { isSecureContext: true });
   return { browser };
 }
 
 describe("browser geolocation", () => {
   beforeEach(() => {
     vi.mocked(isDemoMode).mockReturnValue(false);
+    vi.stubGlobal("window", { isSecureContext: true });
   });
 
   afterEach(() => {
@@ -71,6 +73,7 @@ describe("browser geolocation", () => {
       } as GeolocationPosition),
     );
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: browser } });
+    vi.stubGlobal("window", { isSecureContext: true });
     await expect(locate(new AbortController().signal)).rejects.toMatchObject({
       code: "UNAVAILABLE",
     });
@@ -79,6 +82,15 @@ describe("browser geolocation", () => {
     const result = locate(controller.signal);
     controller.abort();
     await expect(result).rejects.toMatchObject({ code: "ABORTED" });
+  });
+
+  it("rejects insecure HTTP origins before prompting", async () => {
+    const { browser } = setupBrowser();
+    vi.stubGlobal("window", { isSecureContext: false });
+    await expect(locate(new AbortController().signal)).rejects.toMatchObject({
+      code: "INSECURE",
+    });
+    expect(browser).not.toHaveBeenCalled();
   });
 
   it("uses Innovative Multiplex Marathahalli in demo mode", async () => {

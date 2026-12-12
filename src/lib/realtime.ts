@@ -1,4 +1,5 @@
 "use client";
+import { createId } from "./id"
 import { io, type Socket } from "socket.io-client";
 import {
   chatMessageSchema,
@@ -148,7 +149,7 @@ export class PoolRealtime {
       const store = demoStore.get();
       const message = {
         poolId,
-        messageId: crypto.randomUUID(),
+        messageId: createId(),
         clientMessageId,
         senderId: store.profile.id,
         senderName: store.profile.display_name,

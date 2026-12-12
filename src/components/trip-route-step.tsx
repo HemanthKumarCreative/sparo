@@ -5,44 +5,127 @@ import {
   departureInstant,
   departureOccurrence,
   emptyTripSettings,
+  haversineM,
   tripSettingsErrors,
   tripTimeZone,
+  type Point,
   type TripSettings,
   type TripDraftData,
+  type TripRequestData,
+  type LocationDraft,
 } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { ApiError, errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
+import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
 import { TripContextMap } from "./trip-context-map"
-import { Button, FormField, Status } from "./ui"
+import { Button, Status } from "./ui"
+import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
+
+/** Move a draft pin onto the road snap returned by routing. */
+const locationOnRoad = (stop: LocationDraft, snapped: Point): LocationDraft => {
+  const now = new Date().toISOString()
+  return {
+    ...stop,
+    point: snapped,
+    latitude: String(snapped.lat),
+    longitude: String(snapped.lng),
+    source: "MAP",
+    accuracyM: null,
+    observedAt: stop.observedAt ?? now,
+    confirmedAt: stop.confirmedAt ? now : null,
+  }
+}
+
+/** Build a preview trip for road geometry only (leave-time must stay live-valid). */
+const tripForMapPreview = (
+  data: TripDraftData,
+  zone: string,
+): TripRequestData | null => {
+  if (
+    !data.pickup.point ||
+    !data.pickup.confirmedAt ||
+    !data.drop.point ||
+    !data.drop.confirmedAt
+  )
+    return null
+  const settings = data.settings ?? emptyTripSettings(zone)
+  // Preview routing ignores the rider's chosen leave window. Using the real
+  // scheduled time fails liveDepartureValid and falls back to a straight line.
+  const start = Date.now() + 5 * 60_000
+  const end = start + 15 * 60_000
+  const seatsNeeded = settings.seatsNeeded === 2 ? 2 : 1
+  const luggageUnits = Number(settings.luggageUnits)
+  return {
+    pickup: {
+      ...data.pickup.point,
+      label: data.pickup.landmark.trim() || "Confirmed pickup",
+    },
+    drop: {
+      ...data.drop.point,
+      label: data.drop.landmark.trim() || "Confirmed destination",
+    },
+    departureWindow: {
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+    },
+    seatsNeeded,
+    luggageUnits: Number.isFinite(luggageUnits) && luggageUnits >= 0 ? luggageUnits : 1,
+    womenOnly: false,
+    verifiedOnly: false,
+  }
+}
 
 type Ask = "when" | "seats" | "bags" | "people"
 
 const ASKS: Ask[] = ["when", "seats", "bags", "people"]
-const SEAT_OPTIONS = [1, 2, 3] as const
+const SEAT_OPTIONS = [1, 2] as const
 const LUGGAGE_OPTIONS = ["1", "2", "3"] as const
+const LEAVE_PRESETS = [10, 15, 20, 25, 30] as const
+
+const leaveMinutesFromSettings = (
+  departureStart: string,
+  zone: string,
+  now = Date.now(),
+) => {
+  if (!departureStart) return 10
+  const startIso = departureInstant(departureStart, zone)
+  if (!startIso) return 10
+  const minutes = Math.round((Date.parse(startIso) - now) / 60_000)
+  const match = LEAVE_PRESETS.find((value) => Math.abs(value - minutes) <= 1)
+  return match ?? 10
+}
 
 export function TripRouteStep({
   data,
   update,
+  patchStopLabel,
+  snapStops,
   session,
   config,
   active,
   edit,
   conflict,
   onOpenRides,
+  onConfirmed,
 }: {
   data: TripDraftData
   update: (settings: TripSettings) => void
+  patchStopLabel: (kind: "pickup" | "drop", label: string) => void
+  snapStops: (next: {
+    pickup?: LocationDraft
+    drop?: LocationDraft
+  }) => void
   session: ReturnType<typeof useRiderSession>
   config: MapConfig | null
   active: boolean
   edit: (kind: "pickup" | "drop") => void
   conflict: boolean
-  onOpenRides: () => void
+  onOpenRides: (poolId?: string) => void
+  onConfirmed: () => Promise<void>
 }) {
   const [initialZone] = useState(deviceTimeZone)
   const settings = data.settings ?? emptyTripSettings(initialZone)
@@ -50,6 +133,7 @@ export function TripRouteStep({
   const fingerprint = JSON.stringify(data)
   const latest = useRef(fingerprint)
   const request = useRef<AbortController | null>(null)
+  const previewRequest = useRef<AbortController | null>(null)
   const mutationKey = useRef<string | null>(null)
   const mounted = useRef(true)
   const timeField = useId()
@@ -60,7 +144,22 @@ export function TripRouteStep({
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(false)
   const [ask, setAsk] = useState<Ask>("when")
+  const [routeGeometry, setRouteGeometry] = useState<[number, number][] | null>(
+    null,
+  )
+  const [resolvedLabels, setResolvedLabels] = useState<{
+    pickup?: string
+    drop?: string
+  }>({})
   const askIndex = ASKS.indexOf(ask)
+  const pickupDropKey = [
+    data.pickup.point?.lat,
+    data.pickup.point?.lng,
+    data.pickup.confirmedAt,
+    data.drop.point?.lat,
+    data.drop.point?.lng,
+    data.drop.confirmedAt,
+  ].join(":")
   latest.current = fingerprint
 
   useEffect(() => {
@@ -68,6 +167,7 @@ export function TripRouteStep({
     return () => {
       mounted.current = false
       request.current?.abort()
+      previewRequest.current?.abort()
     }
   }, [])
 
@@ -86,6 +186,127 @@ export function TripRouteStep({
       setBusy(false)
     }
   }, [active])
+
+  useEffect(() => {
+    previewRequest.current?.abort()
+    previewRequest.current = null
+    if (
+      !active ||
+      session.state !== "ready" ||
+      conflict ||
+      !data.pickup.point ||
+      !data.drop.point
+    ) {
+      setRouteGeometry(null)
+      return
+    }
+    const trip = tripForMapPreview(data, zone)
+    if (!trip) {
+      setRouteGeometry(null)
+      return
+    }
+    const controller = new AbortController()
+    previewRequest.current = controller
+    void session.api
+      .previewRoute(trip, controller.signal)
+      .then((preview) => {
+        if (controller.signal.aborted || !mounted.current) return
+        const [pickupWay, dropWay] = preview.route.waypoints
+        const draftNow = dataRef.current
+        const threshold = Math.max(preview.snapWarningM, 15)
+        const next: { pickup?: LocationDraft; drop?: LocationDraft } = {}
+        if (
+          draftNow.pickup.point &&
+          (pickupWay.distanceM > threshold ||
+            haversineM(draftNow.pickup.point, pickupWay.snapped) > threshold)
+        )
+          next.pickup = locationOnRoad(draftNow.pickup, pickupWay.snapped)
+        if (
+          draftNow.drop.point &&
+          (dropWay.distanceM > threshold ||
+            haversineM(draftNow.drop.point, dropWay.snapped) > threshold)
+        )
+          next.drop = locationOnRoad(draftNow.drop, dropWay.snapped)
+        if (next.pickup || next.drop) {
+          snapStopsRef.current(next)
+          // Geometry will refresh after the draft pins move.
+          return
+        }
+        setRouteGeometry(
+          routeDisplay(preview.route, {
+            pickup: draftNow.pickup.point,
+            drop: draftNow.drop.point,
+          }).geometry,
+        )
+      })
+      .catch((error) => {
+        if (controller.signal.aborted || !mounted.current) return
+        setRouteGeometry(null)
+        if (error instanceof ApiError && error.status === 0) return
+        // Keep the map usable with a straight fallback when routing rejects pins.
+        if (
+          error instanceof ApiError &&
+          (error.code === "ROUTE_REVIEW_REQUIRED" ||
+            error.code === "UNROUTABLE_PINS" ||
+            error.code === "OUTSIDE_SERVICE_AREA" ||
+            error.code === "ROUTING_UNAVAILABLE")
+        )
+          return
+        console.warn("Route preview unavailable", error)
+      })
+      .finally(() => {
+        if (previewRequest.current === controller)
+          previewRequest.current = null
+      })
+    return () => {
+      controller.abort()
+      if (previewRequest.current === controller)
+        previewRequest.current = null
+    }
+    // Intentionally keyed on pin confirmation, not every settings keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, session.state, session.api, conflict, pickupDropKey, zone])
+
+  const patchStopLabelRef = useRef(patchStopLabel)
+  patchStopLabelRef.current = patchStopLabel
+  const snapStopsRef = useRef(snapStops)
+  snapStopsRef.current = snapStops
+  const dataRef = useRef(data)
+  dataRef.current = data
+
+  useEffect(() => {
+    setResolvedLabels({})
+    if (!active || session.state !== "ready") return
+    const stops = (
+      [
+        ["pickup", data.pickup],
+        ["drop", data.drop],
+      ] as const
+    ).filter(([, stop]) => stop.point && !(stop.landmark || stop.query).trim())
+    if (!stops.length) return
+    const controller = new AbortController()
+    void Promise.all(
+      stops.map(async ([kind, stop]) => {
+        try {
+          const response = await session.api.reversePlace(
+            stop.point!,
+            controller.signal,
+          )
+          if (controller.signal.aborted) return
+          const label = response.results[0]?.label?.trim()
+          if (!label) return
+          const clipped = label.slice(0, 200)
+          setResolvedLabels((prior) => ({ ...prior, [kind]: clipped }))
+          patchStopLabelRef.current(kind, clipped)
+        } catch {
+          /* Keep map usable if reverse naming fails. */
+        }
+      }),
+    )
+    return () => controller.abort()
+    // Resolve names when pins change; draft patches use a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, session.state, session.api, pickupDropKey])
 
   const setExactTime = (value: string) => {
     const next: TripSettings = {
@@ -116,6 +337,11 @@ export function TripRouteStep({
     setErrors({})
     setMessage("")
     update(next)
+  }
+
+  const applyLeaveInMinutes = (minutes: number) => {
+    const start = Date.now() + minutes * 60_000
+    setExactTime(departureInput(start, zone))
   }
 
   const handleContinue = () => {
@@ -180,14 +406,45 @@ export function TripRouteStep({
       setMessage("Confirm both pins and a leave time first.")
       return
     }
-    if (!mutationKey.current) mutationKey.current = crypto.randomUUID()
+    if (!mutationKey.current) mutationKey.current = createId()
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     setMessage("")
+    const tripOnUsableRoad = async (requestTrip: TripRequestData) => {
+      const preview = await session.api.previewRoute(
+        requestTrip,
+        controller.signal,
+      )
+      const [pickupWay, dropWay] = preview.route.waypoints
+      const threshold = Math.max(preview.snapWarningM, 15)
+      if (
+        pickupWay.distanceM <= threshold &&
+        dropWay.distanceM <= threshold
+      )
+        return requestTrip
+      const draftNow = dataRef.current
+      snapStopsRef.current({
+        pickup: locationOnRoad(draftNow.pickup, pickupWay.snapped),
+        drop: locationOnRoad(draftNow.drop, dropWay.snapped),
+      })
+      return {
+        ...requestTrip,
+        pickup: {
+          ...pickupWay.snapped,
+          label: requestTrip.pickup.label,
+        },
+        drop: {
+          ...dropWay.snapped,
+          label: requestTrip.drop.label,
+        },
+      }
+    }
     try {
+      const roadTrip = await tripOnUsableRoad(trip)
+      if (controller.signal.aborted || !mounted.current) return
       const result = await session.api.createPool(
-        trip,
+        roadTrip,
         mutationKey.current,
         controller.signal,
       )
@@ -199,9 +456,12 @@ export function TripRouteStep({
       })
       setCreated(true)
       setMessage("Your ride was created.")
-      window.setTimeout(() => {
-        if (mounted.current) onOpenRides()
-      }, 700)
+      const poolId = result.poolId
+      // Open the new ride before resetting the planner. Resetting the draft
+      // changes step away from review and unmounts this component; calling
+      // onOpenRides after that would be skipped by the mounted guard.
+      onOpenRides(poolId)
+      await onConfirmed()
     } catch (error) {
       if (controller.signal.aborted || !mounted.current) return
       session.fail(error)
@@ -219,18 +479,36 @@ export function TripRouteStep({
     }
   }
 
-  const stopLabel = (kind: "pickup" | "drop") =>
-    data[kind].landmark ||
-    data[kind].query ||
-    (data[kind].source === "BROWSER"
-      ? "Current location"
-      : data[kind].point
-        ? "Selected location"
-        : "Not set")
+  const stopLabel = (kind: "pickup" | "drop") => {
+    const stop = data[kind]
+    const named = (
+      stop.landmark ||
+      stop.query ||
+      resolvedLabels[kind] ||
+      ""
+    ).trim()
+    if (named) return named
+    if (stop.source === "BROWSER") return "Current location"
+    if (stop.point) return "Finding place name…"
+    return "Not set"
+  }
   const company =
     settings.womenOnly ? "women" : settings.menOnly ? "men" : "anyone"
   const actionsDisabled =
     session.state !== "ready" || conflict || !session.profile || created
+  const leaveMinutes = leaveMinutesFromSettings(
+    settings.departureStart,
+    zone,
+  )
+  const leaveError = errors.departureStart || errors.departureEnd || ""
+
+  useEffect(() => {
+    if (!active || ask !== "when" || actionsDisabled) return
+    if (settings.departureStart) return
+    applyLeaveInMinutes(10)
+    // Default once when the leave-time step opens empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, ask, actionsDisabled, settings.departureStart, zone])
 
   return (
     <div className="trip-review">
@@ -239,6 +517,7 @@ export function TripRouteStep({
           config={config}
           pickup={{ point: data.pickup.point, label: stopLabel("pickup") }}
           drop={{ point: data.drop.point, label: stopLabel("drop") }}
+          {...(routeGeometry ? { geometry: routeGeometry } : {})}
           onEdit={edit}
         />
       ) : (
@@ -246,43 +525,56 @@ export function TripRouteStep({
           Set a destination and a pickup before confirming the ride.
         </p>
       )}
-      <div className="trip-review-sheet">
-        <div className="ride-ask" aria-live="polite">
-          <p className="ride-ask-progress">
-            {askIndex + 1} of {ASKS.length}
-          </p>
-          {ask === "when" && (
-            <fieldset disabled={actionsDisabled}>
-              <legend>When are you leaving?</legend>
-              <FormField
-                id={timeField}
-                label="Leave time"
-                hint={`Exact local time in ${zone}. Pickup window is 15 minutes from this time.`}
-                {...(errors.departureStart
-                  ? { error: errors.departureStart }
-                  : errors.departureEnd
-                    ? { error: errors.departureEnd }
-                    : {})}
-              >
-                <input
+      <div className="trip-review-panel">
+        <div className="trip-review-sheet">
+          <div className="ride-ask" aria-live="polite">
+            {ask === "when" && (
+              <fieldset disabled={actionsDisabled} className="ride-ask-when">
+                <legend className="ride-ask-heading">
+                  <span>When are you leaving?</span>
+                  <span className="ride-ask-progress">
+                    {askIndex + 1} of {ASKS.length}
+                  </span>
+                </legend>
+                <select
                   id={timeField}
-                  type="datetime-local"
-                  className="ride-ask-time"
-                  value={settings.departureStart}
+                  className="ride-ask-select"
+                  value={leaveMinutes}
                   required
-                  aria-invalid={
-                    !!(errors.departureStart || errors.departureEnd)
+                  aria-label="Leave in how many minutes"
+                  aria-invalid={!!leaveError}
+                  aria-describedby={leaveError ? `${timeField}-error` : undefined}
+                  onChange={(event) =>
+                    applyLeaveInMinutes(Number(event.target.value))
                   }
-                  onChange={(event) => setExactTime(event.target.value)}
-                />
-              </FormField>
-            </fieldset>
-          )}
+                >
+                  {LEAVE_PRESETS.map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes} minutes
+                    </option>
+                  ))}
+                </select>
+                {leaveError ? (
+                  <p
+                    id={`${timeField}-error`}
+                    className="field-help"
+                    data-error="true"
+                  >
+                    {leaveError}
+                  </p>
+                ) : null}
+              </fieldset>
+            )}
           {ask === "seats" && (
             <fieldset disabled={actionsDisabled}>
-              <legend>How many seats?</legend>
+              <legend className="ride-ask-heading">
+                <span>How many seats?</span>
+                <span className="ride-ask-progress">
+                  {askIndex + 1} of {ASKS.length}
+                </span>
+              </legend>
               <div
-                className="ride-ask-choices ride-ask-grid-3"
+                className="ride-ask-choices ride-ask-grid-2"
                 role="radiogroup"
                 aria-label="Seats needed"
               >
@@ -303,13 +595,7 @@ export function TripRouteStep({
                       }
                     />
                     <strong aria-hidden="true">{seats}</strong>
-                    <span>
-                      {seats === 1
-                        ? "Just me"
-                        : seats === 2
-                          ? "Me + 1"
-                          : "Me + 2"}
-                    </span>
+                    <span>{seats === 1 ? "Just me" : "Me + 1"}</span>
                   </label>
                 ))}
               </div>
@@ -317,7 +603,12 @@ export function TripRouteStep({
           )}
           {ask === "bags" && (
             <fieldset disabled={actionsDisabled}>
-              <legend>Any luggage?</legend>
+              <legend className="ride-ask-heading">
+                <span>Any luggage?</span>
+                <span className="ride-ask-progress">
+                  {askIndex + 1} of {ASKS.length}
+                </span>
+              </legend>
               <div
                 className="ride-ask-choices ride-ask-grid-3"
                 role="radiogroup"
@@ -350,14 +641,16 @@ export function TripRouteStep({
                   </label>
                 ))}
               </div>
-              <p className="field-help">
-                Cabin bag = 1. Large suitcase = 2. Choose 1, 2, or 3 units.
-              </p>
             </fieldset>
           )}
           {ask === "people" && session.profile && (
             <fieldset disabled={actionsDisabled}>
-              <legend>Who can ride with you?</legend>
+              <legend className="ride-ask-heading">
+                <span>Who can ride with you?</span>
+                <span className="ride-ask-progress">
+                  {askIndex + 1} of {ASKS.length}
+                </span>
+              </legend>
               <div
                 className="ride-ask-choices"
                 role="radiogroup"
@@ -394,6 +687,7 @@ export function TripRouteStep({
                       className={cn(
                         "ride-ask-choice",
                         company === value && "is-selected",
+                        disabled && "is-disabled",
                       )}
                       key={value}
                     >
@@ -411,10 +705,8 @@ export function TripRouteStep({
                           })
                         }
                       />
-                      <span>
-                        <strong>{title}</strong>
-                        <span>{hint}</span>
-                      </span>
+                      <strong>{title}</strong>
+                      <span>{hint}</span>
                     </label>
                   )
                 })}
@@ -432,39 +724,40 @@ export function TripRouteStep({
           {message ? (
             <Status error={!created}>{message}</Status>
           ) : null}
+          </div>
         </div>
-      </div>
-      <div className="ride-ask-footer" role="group" aria-label="Ride setup">
-        {askIndex > 0 ? (
-          <Button
-            type="button"
-            emphasis="outline"
-            disabled={busy || created}
-            onClick={handleBack}
-          >
-            Back
-          </Button>
-        ) : (
-          <span className="ride-ask-footer-spacer" aria-hidden="true" />
-        )}
-        {ask === "people" ? (
-          <Button
-            type="button"
-            busy={busy}
-            disabled={busy || created || conflict || session.state !== "ready"}
-            onClick={() => void handleConfirmRide()}
-          >
-            Confirm ride
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            disabled={busy || created || conflict || session.state !== "ready"}
-            onClick={handleContinue}
-          >
-            Continue
-          </Button>
-        )}
+        <div className="ride-ask-footer" role="group" aria-label="Ride setup">
+          {askIndex > 0 ? (
+            <Button
+              type="button"
+              emphasis="outline"
+              disabled={busy || created}
+              onClick={handleBack}
+            >
+              Back
+            </Button>
+          ) : (
+            <span className="ride-ask-footer-spacer" aria-hidden="true" />
+          )}
+          {ask === "people" ? (
+            <Button
+              type="button"
+              busy={busy}
+              disabled={busy || created || conflict || session.state !== "ready"}
+              onClick={() => void handleConfirmRide()}
+            >
+              Confirm ride
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={busy || created || conflict || session.state !== "ready"}
+              onClick={handleContinue}
+            >
+              Continue
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )
