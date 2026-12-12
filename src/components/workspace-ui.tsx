@@ -19,6 +19,7 @@ import {
   MapPin,
   MessageCircle,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   Route,
@@ -55,7 +56,8 @@ export type IconName =
   | "locate"
   | "car"
   | "refresh"
-  | "send";
+  | "send"
+  | "pencil";
 
 const icons: Record<IconName, LucideIcon> = {
   route: Route,
@@ -79,6 +81,7 @@ const icons: Record<IconName, LucideIcon> = {
   car: CarFront,
   refresh: RefreshCw,
   send: SendHorizontal,
+  pencil: Pencil,
 };
 
 export type IconSize = keyof typeof ICON_SIZE;

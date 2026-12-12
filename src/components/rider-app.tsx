@@ -169,7 +169,6 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                   key={activeProfile!.id}
                   profile={activeProfile!}
                   session={session}
-                  onPlan={openTrip}
                 />
               </div>
               {tripOpened && (

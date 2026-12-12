@@ -1,12 +1,28 @@
 "use client";
 import { createId } from "@/lib/id"
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FareLedgerView, MemberPool } from "@costride/shared";
-import { defaultPolicy, parseRupees } from "@costride/shared";
+import { defaultPolicy, parseRupees, splitFare } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import { formatInrFromPaise } from "../lib/upi";
 import { Button, ConfirmDialog, FormField, Status } from "./ui";
+import { Dialog } from "./ui/dialog";
+import { EmptyState, Icon } from "./workspace-ui";
+
+const fareStatusChip = (status: string) => {
+  if (status === "PENDING") return "Awaiting review"
+  if (status === "ACKNOWLEDGED") return "Agreed"
+  if (status === "DISPUTED") return "Disputed"
+  return status.replaceAll("_", " ")
+}
+
+const decisionLabel = (decision: string | null, isLead: boolean) => {
+  if (decision === "ACKNOWLEDGED") return "Agreed"
+  if (decision === "DISPUTED") return "Disputed"
+  if (isLead) return "Submitted"
+  return "Pending"
+}
 
 type ChargeDraft = {
   kind: string;
@@ -72,7 +88,13 @@ export function FarePanel({
   const [messageError, setMessageError] = useState(false);
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [editorOpen, setEditorOpen] = useState(false)
   const write = useRef<AbortController | null>(null)
+  const reviseOpenerRef = useRef<HTMLButtonElement | null>(null)
+  const reviseDialogRef = useRef<HTMLDialogElement | null>(null)
+  const reviseCancelRef = useRef<HTMLButtonElement | null>(null)
+  const fareAmountRef = useRef<HTMLInputElement | null>(null)
+  const reviseDialogId = useId()
   const reload = useCallback(() => {
     if (state !== "ready") return
     const controller = new AbortController()
@@ -233,6 +255,7 @@ export function FarePanel({
       setCharges([]);
       setReceiptId(null);
       setReceiptLabel("");
+      setEditorOpen(false)
       await onChanged()
       reload()
     } catch (error) {
@@ -247,6 +270,28 @@ export function FarePanel({
       }
     }
   }
+
+  const handleOpenEditor = (latestFare: NonNullable<FareLedgerView["revisions"][0]>) => {
+    setMessage("")
+    setMessageError(false)
+    setTotalRupees(formatInrFromPaise(latestFare.totalFarePaise))
+    setQuoteType(latestFare.quoteType)
+    setCharges([])
+    setReceiptId(null)
+    setReceiptLabel("")
+    setEditorOpen(true)
+  }
+
+  const handleCloseEditor = () => {
+    if (busy) return
+    setEditorOpen(false)
+    setMessage("")
+    setMessageError(false)
+    requestAnimationFrame(() => {
+      reviseOpenerRef.current?.focus()
+    })
+  }
+
   const decide = async (
     action: "ACKNOWLEDGE" | "DISPUTE",
     revisionId: string,
@@ -326,11 +371,7 @@ export function FarePanel({
         parties,
         charges: previewCharges,
       })
-      const groupSavePaise = rows.reduce(
-        (sum, row) => sum + (totalPaise - row.totalPaise),
-        0,
-      )
-      return { totalPaise, rows, groupSavePaise }
+      return { totalPaise, rows }
     } catch {
       return null
     }
@@ -340,6 +381,24 @@ export function FarePanel({
     !!ledger?.canSubmitRevision &&
     !!totalRupees.trim() &&
     !busy
+  const showReviseDialog =
+    !!ledger?.canSubmitRevision && !!ledger.revisions[0] && editorOpen
+
+  useEffect(() => {
+    const dialog = reviseDialogRef.current
+    if (!dialog || !showReviseDialog) return
+    const previous = document.activeElement as HTMLElement | null
+    dialog.showModal()
+    requestAnimationFrame(() => {
+      fareAmountRef.current?.focus()
+      fareAmountRef.current?.select()
+    })
+    return () => {
+      dialog.close()
+      if (previous && document.contains(previous)) previous.focus()
+      else reviseOpenerRef.current?.focus()
+    }
+  }, [showReviseDialog])
 
   if (loading && !ledger) {
     return <Status>Loading fare details…</Status>
@@ -364,9 +423,6 @@ export function FarePanel({
 
   const quoteLabel =
     latest?.quoteType === "FINAL" ? "Final" : latest ? "Estimate" : null
-  const statusLabel = latest?.status
-    ? latest.status.replaceAll("_", " ").toLowerCase()
-    : null
   const pendingJoinerAcks =
     !!latest &&
     latest.status === "PENDING" &&
@@ -376,269 +432,99 @@ export function FarePanel({
   const bookerName =
     latest?.allocations.find((row) => row.riderId === bookerId)?.displayName ??
     "the booking lead"
-  const submittedGroupSavePaise = latest
-    ? latest.allocations.reduce(
-        (sum, row) => sum + (latest.totalFarePaise - row.totalSharePaise),
-        0,
-      )
-    : 0
-  return (
-    <section aria-label="Fare" className="fare-panel">
-      {message ? <Status error={messageError}>{message}</Status> : null}
+  const fareHint = latest
+    ? isBooker && pendingJoinerAcks
+      ? "Waiting for co-riders to acknowledge."
+      : !isBooker &&
+          latest.status === "PENDING" &&
+          !ledger.canAcknowledge
+        ? "Waiting for other riders to finish review."
+        : latest.status === "ACKNOWLEDGED"
+          ? riders.length === 1
+            ? "Fare recorded."
+            : "Everyone agreed on this fare."
+          : null
+    : null
+  const canRevise = !!ledger.canSubmitRevision && !!latest
+  const showInlineEditor = !!ledger.canSubmitRevision && !latest
 
-      {latest ? (
-        <section className="fare-current" aria-labelledby="fare-current-heading">
-          <header className="fare-section-head">
-            <div>
-              <h3 id="fare-current-heading">Current fare</h3>
-              <p className="fare-section-meta">
-                Revision {latest.revision}
-                {quoteLabel ? ` · ${quoteLabel}` : ""}
-              </p>
-            </div>
-            {statusLabel ? (
-              <span className="fare-status-badge">{statusLabel}</span>
-            ) : null}
-          </header>
+  const fareEditorFields = (
+    <>
+      <div className="fare-submit-fields">
+        <label className="field">
+          Cab fare (₹)
+          <input
+            ref={fareAmountRef}
+            inputMode="decimal"
+            value={totalRupees}
+            onChange={(event) => setTotalRupees(event.target.value)}
+            aria-label="Cab fare in rupees"
+          />
+        </label>
+        <label className="field">
+          Quote type
+          <select
+            value={quoteType}
+            onChange={(event) =>
+              setQuoteType(event.target.value as "ESTIMATE" | "FINAL")
+            }
+            aria-label="Fare quote type"
+            aria-describedby="fare-quote-help"
+          >
+            <option value="ESTIMATE">Estimate</option>
+            <option value="FINAL">Final</option>
+          </select>
+        </label>
+      </div>
+      <p id="fare-quote-help" className="field-help">
+        Use Final when ready to settle.
+      </p>
 
-          {isBooker && pendingJoinerAcks ? (
-            <Status>
-              You submitted this fare. Waiting for co-riders to acknowledge
-              after confirming with the driver.
-            </Status>
-          ) : null}
-          {!isBooker && latest.status === "PENDING" && !ledger?.canAcknowledge ? (
-            <Status>Waiting for other riders to finish reviewing this fare.</Status>
-          ) : null}
-          {latest.status === "ACKNOWLEDGED" ? (
-            <Status>
-              {riders.length === 1
-                ? "Fare recorded for this ride."
-                : "Everyone has acknowledged this fare."}
-            </Status>
-          ) : null}
-
-          <div className="fare-summary" aria-label="Fare summary">
+      {farePreview ? (
+        <div
+          className="fare-block fare-preview"
+          aria-label="Fare split preview"
+        >
+          <h4>Split preview</h4>
+          <div className="fare-summary">
             <p className="fare-total">
-              <span>Total cab fare</span>
-              <strong>{formatInrFromPaise(latest.totalFarePaise)}</strong>
+              <span>Total</span>
+              <strong>{formatInrFromPaise(farePreview.totalPaise)}</strong>
             </p>
-            {submittedGroupSavePaise > 0 ? (
-              <p className="fare-total fare-total--save">
-                <span>Group savings vs full cab each</span>
-                <strong>{formatInrFromPaise(submittedGroupSavePaise)}</strong>
-              </p>
-            ) : null}
           </div>
-
-          {latest.materialIncrease && latest.priorTotalPaise !== null ? (
-            <Status error>
-              Higher than the prior acknowledged{" "}
-              {formatInrFromPaise(latest.priorTotalPaise)}.
-            </Status>
-          ) : null}
-
-          {latest.charges.length > 0 ? (
-            <div className="fare-block">
-              <h4>Charges</h4>
-              <ul className="fare-allocations">
-                {latest.charges.map((charge) => (
-                  <li key={charge.id}>
-                    <span>
-                      {charge.kind}
-                      {charge.reason ? ` · ${charge.reason}` : ""}
-                      <small>
-                        {charge.includedInTotal
-                          ? "Included in total"
-                          : "Outside total"}
-                      </small>
-                    </span>
-                    <strong>{formatInrFromPaise(charge.amountPaise)}</strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="fare-block">
-            <h4>Shares &amp; savings per person</h4>
-            <ul className="fare-allocations">
-              {latest.allocations.map((row) => {
-                const savePaise =
-                  latest.totalFarePaise - row.totalSharePaise
-                const mine = row.riderId === actorId
-                return (
-                  <li key={row.riderId}>
-                    <span>
-                      {mine ? "You" : row.displayName}
-                      {row.decision ? (
-                        <small>
-                          {row.decision.replaceAll("_", " ").toLowerCase()}
-                        </small>
-                      ) : row.riderId === bookerId ? (
-                        <small>submitted</small>
-                      ) : (
-                        <small>awaiting review</small>
-                      )}
-                      {savePaise > 0 ? (
-                        <small>
-                          Saves {formatInrFromPaise(savePaise)} vs this whole
-                          cab
-                        </small>
-                      ) : null}
-                    </span>
-                    <strong>{formatInrFromPaise(row.totalSharePaise)}</strong>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-
-          <div className="fare-actions">
-            {latest.receiptId ? (
-              <Button
-                type="button"
-                emphasis="outline"
-                disabled={busy}
-                onClick={() => void openReceipt(latest.receiptId!)}
-              >
-                View receipt
-              </Button>
-            ) : null}
-            {ledger?.canAcknowledge && latest.status === "PENDING" ? (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => void decide("ACKNOWLEDGE", latest.id)}
-              >
-                Acknowledge fare
-              </Button>
-            ) : null}
-            {ledger?.canDispute && latest.status === "PENDING" ? (
-              <Button
-                type="button"
-                emphasis="outline"
-                intent="danger"
-                disabled={busy}
-                onClick={() => {
-                  setDisputeNote("")
-                  setMessage("")
-                  setDisputeId(latest.id)
-                }}
-              >
-                Dispute fare
-              </Button>
-            ) : null}
-          </div>
-        </section>
+          <ul className="fare-allocations">
+            {farePreview.rows.map((row, index) => {
+              const mine = row.id === actorId
+              const savePaise = farePreview.totalPaise - row.totalPaise
+              const label = mine
+                ? "You"
+                : `Co-rider ${riders.findIndex((r) => r.riderId === row.id) + 1 || index + 1}`
+              return (
+                <li key={row.id}>
+                  <span>
+                    {label}
+                    {savePaise > 0 ? (
+                      <small>Saves {formatInrFromPaise(savePaise)}</small>
+                    ) : null}
+                  </span>
+                  <strong>{formatInrFromPaise(row.totalPaise)}</strong>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : totalRupees.trim() ? (
+        <p className="field-help">
+          Enter a valid amount (up to 2 decimals) to preview the split.
+        </p>
       ) : null}
 
-      {ledger?.canSubmitRevision ? (
-        <section className="fare-submit" aria-labelledby="fare-submit-heading">
-          <header className="fare-section-head">
-            <div>
-              <h3 id="fare-submit-heading">
-                {latest ? "Submit a revision" : "Submit the fare"}
-              </h3>
-              <p className="fare-section-meta">
-                Enter the agreed all-in cab quote after discussing with the
-                driver. Shares use solo-route distances and passenger counts.
-                You are marked acknowledged automatically; co-riders confirm
-                next.
-              </p>
-            </div>
-          </header>
-
-          <div className="fare-submit-fields">
-            <label className="field">
-              All-in cab fare (₹)
-              <input
-                inputMode="decimal"
-                value={totalRupees}
-                onChange={(event) => setTotalRupees(event.target.value)}
-                aria-label="All-in cab fare in rupees"
-              />
-            </label>
-            <label className="field">
-              Quote type
-              <select
-                value={quoteType}
-                onChange={(event) =>
-                  setQuoteType(event.target.value as "ESTIMATE" | "FINAL")
-                }
-                aria-label="Fare quote type"
-                aria-describedby="fare-quote-help"
-              >
-                <option value="ESTIMATE">Estimate</option>
-                <option value="FINAL">Final</option>
-              </select>
-            </label>
-          </div>
-          <p id="fare-quote-help" className="field-help">
-            Estimate for discussion now. Final when everyone is ready to settle
-            over UPI.
-          </p>
-
-          {farePreview ? (
-            <div
-              className="fare-block fare-preview"
-              aria-label="Fare split preview"
-            >
-              <h4>Split preview</h4>
-              <div className="fare-summary">
-                <p className="fare-total">
-                  <span>Total cab fare</span>
-                  <strong>
-                    {formatInrFromPaise(farePreview.totalPaise)}
-                  </strong>
-                </p>
-                {farePreview.groupSavePaise > 0 ? (
-                  <p className="fare-total fare-total--save">
-                    <span>Group savings vs full cab each</span>
-                    <strong>
-                      {formatInrFromPaise(farePreview.groupSavePaise)}
-                    </strong>
-                  </p>
-                ) : null}
-              </div>
-              <ul className="fare-allocations">
-                {farePreview.rows.map((row, index) => {
-                  const mine = row.id === actorId
-                  const savePaise = farePreview.totalPaise - row.totalPaise
-                  const label = mine
-                    ? "You"
-                    : `Co-rider ${riders.findIndex((r) => r.riderId === row.id) + 1 || index + 1}`
-                  return (
-                    <li key={row.id}>
-                      <span>
-                        {label}
-                        {savePaise > 0 ? (
-                          <small>
-                            Saves {formatInrFromPaise(savePaise)} vs this
-                            whole cab
-                          </small>
-                        ) : null}
-                      </span>
-                      <strong>{formatInrFromPaise(row.totalPaise)}</strong>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ) : totalRupees.trim() ? (
-            <p className="field-help">
-              Enter a valid rupee amount (up to 2 decimals) to preview shares
-              and savings.
-            </p>
-          ) : (
-            <p className="field-help">
-              Enter the cab fare to preview each person’s share and savings.
-            </p>
-          )}
-
+      <details className="fare-extras">
+        <summary>Optional charges &amp; receipt</summary>
+        <div className="fare-extras-body">
           <div className="charge-list">
             <div className="charge-list-head">
-              <h4>Optional charges</h4>
+              <h4>Charges</h4>
               <Button
                 type="button"
                 emphasis="ghost"
@@ -648,11 +534,6 @@ export function FarePanel({
                 Add charge
               </Button>
             </div>
-            {charges.length === 0 ? (
-              <p className="field-help">
-                Tolls, parking, or waiting can be listed separately.
-              </p>
-            ) : null}
             {charges.map((charge, index) => (
               <div className="fare-charge-card" key={`charge-${index}`}>
                 <label className="field">
@@ -724,7 +605,7 @@ export function FarePanel({
                       )
                     }
                   />
-                  <span>Included in the total above</span>
+                  <span>Included in total</span>
                 </label>
                 <Button
                   type="button"
@@ -741,7 +622,7 @@ export function FarePanel({
 
           <FormField
             id="fare-receipt"
-            label="Receipt (optional)"
+            label="Receipt"
             hint="JPEG, PNG or PDF up to 5 MB."
           >
             <input
@@ -758,7 +639,7 @@ export function FarePanel({
           </FormField>
           {receiptLabel ? (
             <div className="fare-receipt-row">
-              <p className="field-help">Attached: {receiptLabel}</p>
+              <p className="field-help">{receiptLabel}</p>
               <Button
                 type="button"
                 emphasis="ghost"
@@ -771,28 +652,243 @@ export function FarePanel({
               </Button>
             </div>
           ) : null}
+        </div>
+      </details>
+    </>
+  )
 
-          {!active ? (
-            <Status>
-              Ride view is a bit old. You can still submit — if it fails, tap
-              refresh and try once more.
+  return (
+    <section aria-label="Fare" className="fare-panel">
+      {message && !showReviseDialog ? (
+        <Status error={messageError}>{message}</Status>
+      ) : null}
+
+      {latest ? (
+        <section
+          className="overview-section fare-current"
+          aria-labelledby="fare-current-heading"
+        >
+          <header className="overview-section-head">
+            <div className="overview-section-copy">
+              <h3 id="fare-current-heading">Current fare</h3>
+              <p className="overview-section-meta">
+                {quoteLabel ? `${quoteLabel} · ` : ""}
+                Revision {latest.revision}
+              </p>
+            </div>
+            <span className="overview-status-badge">
+              {fareStatusChip(latest.status)}
+            </span>
+          </header>
+
+          {fareHint ? <p className="overview-section-meta">{fareHint}</p> : null}
+
+          <div className="fare-summary" aria-label="Fare summary">
+            <div className="fare-total-row">
+              <p className="fare-total">
+                <span>Total</span>
+                <strong>{formatInrFromPaise(latest.totalFarePaise)}</strong>
+              </p>
+              {canRevise ? (
+                <Button
+                  ref={reviseOpenerRef}
+                  type="button"
+                  emphasis="ghost"
+                  className="fare-edit-btn"
+                  disabled={busy}
+                  aria-label="Revise fare"
+                  onClick={() => handleOpenEditor(latest)}
+                >
+                  <Icon name="pencil" />
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {latest.materialIncrease && latest.priorTotalPaise !== null ? (
+            <Status error>
+              Higher than the prior agreed{" "}
+              {formatInrFromPaise(latest.priorTotalPaise)}.
             </Status>
           ) : null}
+
+          {latest.charges.length > 0 ? (
+            <div className="fare-block">
+              <h4>Charges</h4>
+              <ul className="fare-allocations">
+                {latest.charges.map((charge) => (
+                  <li key={charge.id}>
+                    <span>
+                      {charge.kind}
+                      {charge.reason ? ` · ${charge.reason}` : ""}
+                      {!charge.includedInTotal ? (
+                        <small>Outside total</small>
+                      ) : null}
+                    </span>
+                    <strong>{formatInrFromPaise(charge.amountPaise)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="fare-block">
+            <h4>Split</h4>
+            <ul className="fare-allocations">
+              {latest.allocations.map((row) => {
+                const savePaise = latest.totalFarePaise - row.totalSharePaise
+                const mine = row.riderId === actorId
+                return (
+                  <li key={row.riderId}>
+                    <span>
+                      {mine ? "You" : row.displayName}
+                      <small>
+                        {decisionLabel(row.decision, row.riderId === bookerId)}
+                        {savePaise > 0
+                          ? ` · Saves ${formatInrFromPaise(savePaise)}`
+                          : ""}
+                      </small>
+                    </span>
+                    <strong>{formatInrFromPaise(row.totalSharePaise)}</strong>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+
+          <div className="fare-actions">
+            {latest.receiptId ? (
+              <Button
+                type="button"
+                emphasis="outline"
+                disabled={busy}
+                onClick={() => void openReceipt(latest.receiptId!)}
+              >
+                View receipt
+              </Button>
+            ) : null}
+            {ledger.canAcknowledge && latest.status === "PENDING" ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => void decide("ACKNOWLEDGE", latest.id)}
+              >
+                Agree to fare
+              </Button>
+            ) : null}
+            {ledger.canDispute && latest.status === "PENDING" ? (
+              <Button
+                type="button"
+                emphasis="outline"
+                intent="danger"
+                disabled={busy}
+                onClick={() => {
+                  setDisputeNote("")
+                  setMessage("")
+                  setDisputeId(latest.id)
+                }}
+              >
+                Dispute
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {showInlineEditor ? (
+        <section
+          className="overview-section fare-submit"
+          aria-labelledby="fare-submit-heading"
+        >
+          <header className="overview-section-head">
+            <div className="overview-section-copy">
+              <h3 id="fare-submit-heading">Enter fare</h3>
+              <p className="overview-section-meta">
+                All-in cab quote from the driver. Co-riders confirm next.
+              </p>
+            </div>
+          </header>
+          {fareEditorFields}
           <Button
             type="button"
             disabled={!canSubmitFare}
             onClick={handleSubmit}
           >
-            {latest ? "Submit revision" : "Submit fare"}
+            Submit fare
           </Button>
         </section>
       ) : null}
 
-      {!latest && !ledger?.canSubmitRevision && ledger ? (
-        <p className="field-help fare-waiting-hint">
-          Waiting for {bookerName} to enter the cab quote. Co-riders will
-          acknowledge it here after confirming with the driver.
-        </p>
+      {showReviseDialog ? (
+        <Dialog
+          ref={reviseDialogRef}
+          className="dialog fare-revise-dialog"
+          aria-labelledby={`${reviseDialogId}-title`}
+          aria-describedby={`${reviseDialogId}-description`}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return
+            const items = [
+              ...event.currentTarget.querySelectorAll<HTMLElement>(
+                'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, a[href], [tabindex="0"]',
+              ),
+            ]
+            const first = items[0]
+            const last = items.at(-1)
+            if (!first || !last) {
+              event.preventDefault()
+              event.currentTarget.focus()
+            } else if (
+              event.shiftKey &&
+              (document.activeElement === first ||
+                document.activeElement === event.currentTarget)
+            ) {
+              event.preventDefault()
+              last.focus()
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault()
+              first.focus()
+            }
+          }}
+          onCancel={(event) => {
+            event.preventDefault()
+            handleCloseEditor()
+          }}
+        >
+          <h2 id={`${reviseDialogId}-title`}>Revise fare</h2>
+          <p id={`${reviseDialogId}-description`}>
+            Update the all-in cab quote. Co-riders will confirm the new amount.
+          </p>
+          <div className="fare-revise-body">{fareEditorFields}</div>
+          {message ? <Status error={messageError}>{message}</Status> : null}
+          <div className="actions">
+            <Button
+              ref={reviseCancelRef}
+              type="button"
+              emphasis="outline"
+              intent="neutral"
+              disabled={busy}
+              onClick={handleCloseEditor}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              busy={busy}
+              disabled={!canSubmitFare}
+              onClick={handleSubmit}
+            >
+              Submit revision
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {!latest && !ledger.canSubmitRevision ? (
+        <EmptyState icon="wallet" title="Waiting for the fare">
+          {bookerName} will enter the cab quote. You can agree to it here
+          afterward.
+        </EmptyState>
       ) : null}
 
       <ConfirmDialog

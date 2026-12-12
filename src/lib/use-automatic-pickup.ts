@@ -81,8 +81,8 @@ export function useAutomaticPickup({
             observedAt,
             landmark: "",
             query: initial.query,
-            // Default pickup: current location until the rider searches or moves the pin.
-            confirmedAt: observedAt,
+            // Pin only — rider must explicitly confirm (UX-CONTRACT).
+            confirmedAt: null,
           })
           setMessage("")
         })

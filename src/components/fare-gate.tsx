@@ -6,13 +6,13 @@ import { EmptyState } from "./workspace-ui"
 type FareGateProps = {
   pool: MemberPool
   actorId: string | undefined
-  onOpenRoute: () => void
+  onOpenOverview: () => void
 }
 
 /**
  * Next-step guidance on the Fare tab before cab confirmation unlocks money UI.
  */
-export function FareGate({ pool, actorId, onOpenRoute }: FareGateProps) {
+export function FareGate({ pool, actorId, onOpenOverview }: FareGateProps) {
   const isHost = !!actorId && pool.host_id === actorId
   const solo = pool.riders.length === 1
   const status = pool.status
@@ -21,15 +21,14 @@ export function FareGate({ pool, actorId, onOpenRoute }: FareGateProps) {
     return (
       <EmptyState
         icon="wallet"
-        title="Ready when you book the cab"
+        title="Claim booking first"
         action={
-          <Button type="button" onClick={onOpenRoute}>
-            Open Route to claim booking
+          <Button type="button" onClick={onOpenOverview}>
+            Go to Overview
           </Button>
         }
       >
-        Claim booking on the Route tab, enter the cab details, then come back
-        here to record the fare.
+        Claim booking and enter cab details, then come back to record the fare.
       </EmptyState>
     )
   }
@@ -37,8 +36,7 @@ export function FareGate({ pool, actorId, onOpenRoute }: FareGateProps) {
   if (status === "OPEN") {
     return (
       <EmptyState icon="wallet" title="Waiting for co-riders">
-        Fare split opens after someone joins and the group locks in. Your ride
-        stays discoverable until then.
+        Fare opens after someone joins and the group locks in.
       </EmptyState>
     )
   }
@@ -47,15 +45,14 @@ export function FareGate({ pool, actorId, onOpenRoute }: FareGateProps) {
     return (
       <EmptyState
         icon="wallet"
-        title="Claim booking to continue"
+        title="Claim booking first"
         action={
-          <Button type="button" onClick={onOpenRoute}>
-            Open Route to claim booking
+          <Button type="button" onClick={onOpenOverview}>
+            Go to Overview
           </Button>
         }
       >
-        Someone in the pool must claim booking responsibility, then confirm the
-        cab before a fare can be entered.
+        Someone must claim booking and confirm the cab before fare entry.
       </EmptyState>
     )
   }
@@ -66,20 +63,19 @@ export function FareGate({ pool, actorId, onOpenRoute }: FareGateProps) {
         icon="wallet"
         title="Confirm the cab first"
         action={
-          <Button type="button" onClick={onOpenRoute}>
-            Open Route for cab details
+          <Button type="button" onClick={onOpenOverview}>
+            Go to Overview
           </Button>
         }
       >
-        Enter the number plate, vehicle model, and provider on the Route tab,
-        then confirm the cab is booked.
+        Add plate, model, and provider on Overview, then return here.
       </EmptyState>
     )
   }
 
   return (
     <EmptyState icon="wallet" title="Fare not open yet">
-      Cab confirmation unlocks fare entry for the booking lead.
+      Cab confirmation unlocks fare entry.
     </EmptyState>
   )
 }

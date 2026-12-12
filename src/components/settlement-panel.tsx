@@ -136,13 +136,15 @@ export function SettlementPanel({
   const statusLabel = (status: string) =>
     status.replaceAll("_", " ").toLowerCase();
   return (
-    <section aria-label="UPI settlement" className="settlement-panel">
-      <header className="fare-section-head">
-        <div>
+    <section
+      aria-label="UPI settlement"
+      className="overview-section settlement-panel"
+    >
+      <header className="overview-section-head">
+        <div className="overview-section-copy">
           <h3>Settle up</h3>
-          <p className="fare-section-meta">
-            INR via UPI. Sent and received are rider attestations, not bank
-            verification.
+          <p className="overview-section-meta">
+            UPI attestations between riders — not bank verification.
           </p>
         </div>
       </header>

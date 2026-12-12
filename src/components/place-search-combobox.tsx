@@ -21,12 +21,40 @@ import {
 import { Icon } from "./workspace-ui"
 import { PlaceCredits } from "./place-credits"
 import type { PlaceSearchResult } from "../hooks/use-place-search"
+import { placeLines } from "../lib/place-label"
 
-const placeLines = (label: string) => {
-  const [primary, ...rest] = label.split(" · ")
+const emptyCopy = ({
+  searching,
+  searchError,
+  query,
+  kind,
+}: {
+  searching: boolean
+  searchError: string
+  query: string
+  kind: "pickup" | "drop"
+}) => {
+  if (searching)
+    return {
+      title: "Searching places…",
+      hint: "Matching nearby names and addresses.",
+    }
+  if (searchError)
+    return {
+      title: searchError,
+      hint: "Your pin is unchanged. Try again in a moment.",
+    }
+  if (query.trim().length < 2)
+    return {
+      title: "Keep typing",
+      hint:
+        kind === "pickup"
+          ? "Enter at least 2 characters to find a pickup."
+          : "Enter at least 2 characters to find a drop-off.",
+    }
   return {
-    primary: primary?.trim() || label,
-    secondary: rest.join(" · ").trim(),
+    title: "No matches",
+    hint: "Try a shorter name, landmark, or nearby area.",
   }
 }
 
@@ -138,10 +166,13 @@ export function PlaceSearchCombobox({
   setComposing: Dispatch<SetStateAction<boolean>>
   onCompositionStart?: () => void
 }) {
+  const kind = label === "pickup" ? "pickup" : "drop"
+  const empty = emptyCopy({ searching, searchError, query, kind })
   return (
     <>
       <ComboBox
         className="place-combobox field"
+        data-kind={kind}
         inputValue={selectedPlace?.label ?? query}
         value={selectedPlace?.placeId ?? null}
         onChange={(id) => {
@@ -162,9 +193,21 @@ export function PlaceSearchCombobox({
         onOpenChange={onOpenChange}
       >
         <Label className="sr-only">Search {label}</Label>
-        <Group className="place-input-group" ref={searchGroup}>
+        <Group
+          className="place-input-group"
+          ref={searchGroup}
+          data-kind={kind}
+          data-busy={searching || undefined}
+          data-selected={selectedPlace ? true : undefined}
+        >
           <span className="place-leading" aria-hidden="true">
-            <Icon name="search" size="md" />
+            {searching ? (
+              <Icon name="refresh" size="md" className="place-leading-spin" />
+            ) : selectedPlace ? (
+              <Icon name="check" size="md" />
+            ) : (
+              <Icon name="search" size="md" />
+            )}
           </span>
           <Input
             ref={searchInput}
@@ -172,9 +215,7 @@ export function PlaceSearchCombobox({
             autoComplete="off"
             enterKeyHint="search"
             placeholder={
-              label === "pickup"
-                ? "Search pickup"
-                : "Where do you want to go?"
+              kind === "pickup" ? "Search pickup" : "Where do you want to go?"
             }
             onCompositionStart={() => {
               onCompositionStart?.()
@@ -203,7 +244,7 @@ export function PlaceSearchCombobox({
             width: popupWidth ? Math.max(popupWidth, 280) : undefined,
           }}
           placement="bottom"
-          offset={6}
+          offset={8}
           containerPadding={12}
           shouldFlip
           shouldCloseOnInteractOutside={(target) =>
@@ -214,16 +255,22 @@ export function PlaceSearchCombobox({
             className="place-options"
             aria-busy={searching}
             renderEmptyState={() => (
-              <div className="place-empty">
-                <Icon name="pin" size="md" />
-                <p>
-                  {searching
-                    ? "Searching…"
-                    : searchError ||
-                      (query.trim().length < 2
-                        ? "Type at least 2 characters."
-                        : "No matches. Try another name.")}
-                </p>
+              <div className="place-empty" role="status" aria-live="polite">
+                <span
+                  className="place-empty-mark"
+                  data-busy={searching || undefined}
+                  aria-hidden="true"
+                >
+                  <Icon
+                    name={searching ? "refresh" : "pin"}
+                    size="md"
+                    className={searching ? "place-leading-spin" : undefined}
+                  />
+                </span>
+                <div className="place-empty-copy">
+                  <p className="place-empty-title">{empty.title}</p>
+                  <p className="place-empty-hint">{empty.hint}</p>
+                </div>
               </div>
             )}
           >
@@ -234,19 +281,24 @@ export function PlaceSearchCombobox({
                   id={item.placeId}
                   textValue={item.label}
                   className="place-option"
+                  data-kind={kind}
                 >
-                  <span className="sr-only">{item.label}</span>
-                  <span className="place-option-mark" aria-hidden="true">
-                    <Icon name="pin" size="sm" />
-                  </span>
-                  <span className="place-option-copy" aria-hidden="true">
-                    <span className="place-option-title">{lines.primary}</span>
-                    {lines.secondary ? (
-                      <span className="place-option-meta">
-                        {lines.secondary}
-                      </span>
-                    ) : null}
-                  </span>
+                  <div className="place-option-row" title={item.label}>
+                    <span className="place-option-mark" aria-hidden="true">
+                      <Icon name="pin" size="sm" />
+                    </span>
+                    <span className="place-option-copy">
+                      <span className="place-option-title">{lines.primary}</span>
+                      {lines.secondary ? (
+                        <span className="place-option-meta">
+                          {lines.secondary}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="place-option-check" aria-hidden="true">
+                      <Icon name="check" size="sm" />
+                    </span>
+                  </div>
                 </ListBoxItem>
               )
             }}

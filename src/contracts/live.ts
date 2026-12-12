@@ -109,29 +109,29 @@ export const ownJoinRequestsSchema = z
   .strict();
 export type OwnJoinRequest = z.infer<typeof ownJoinRequestSchema>;
 
+export const joinInboxItemSchema = z
+  .object({
+    requestId: z.uuid(),
+    requesterName: z.string(),
+    seats: z.number().int().min(1).max(2),
+    luggageUnits: z.number().int().nonnegative(),
+    poolVersion: z.number().int().positive(),
+    status: joinStatusSchema,
+    expiresAt: z.iso.datetime(),
+    respondedAt: z.iso.datetime().nullable(),
+  })
+  .strict()
 export const joinInboxSchema = z
   .object({
     poolId: z.uuid(),
     version: z.number().int().positive(),
     checkedAt: z.iso.datetime(),
-    requests: z
-      .array(
-        z
-          .object({
-            requestId: z.uuid(),
-            requesterName: z.string(),
-            seats: z.number().int().min(1).max(2),
-            luggageUnits: z.number().int().nonnegative(),
-            poolVersion: z.number().int().positive(),
-            expiresAt: z.iso.datetime(),
-          })
-          .strict(),
-      )
-      .max(20),
+    requests: z.array(joinInboxItemSchema).max(50),
     truncated: z.boolean(),
   })
-  .strict();
-export type JoinInboxData = z.infer<typeof joinInboxSchema>;
+  .strict()
+export type JoinInboxItem = z.infer<typeof joinInboxItemSchema>
+export type JoinInboxData = z.infer<typeof joinInboxSchema>
 export const joinReviewSchema = z
   .object({
     requestId: z.uuid(),

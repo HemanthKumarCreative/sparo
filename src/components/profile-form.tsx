@@ -14,9 +14,16 @@ import {
 } from "../lib/use-unsaved-changes";
 import type { useRiderSession } from "../lib/use-rider-session";
 import { Button, ConfirmDialog, FormField, Status } from "./ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
 import { BlocksPanel } from "./blocks-panel";
 import { TrustSummaryPanel } from "./trust-summary";
-import { Disclosure, Icon } from "./workspace-ui";
+import { Disclosure } from "./workspace-ui";
 type Session = ReturnType<typeof useRiderSession>;
 const genderLabels: Record<Profile["gender"], string> = {
   UNDISCLOSED: "Prefer not to say",
@@ -27,11 +34,9 @@ const genderLabels: Record<Profile["gender"], string> = {
 export function ProfileForm({
   profile,
   session,
-  onPlan,
 }: {
   profile: MyProfile;
   session: Session;
-  onPlan: () => void;
 }) {
   const [saved, setSaved] = useState(profile),
     [name, setName] = useState(profile.display_name),
@@ -39,7 +44,7 @@ export function ProfileForm({
   const [remote, setRemote] = useState<MyProfile | null>(null),
     [fieldError, setFieldError] = useState("");
   const [feedback, setFeedback] = useState({ text: "", error: false }),
-    [busy, setBusy] = useState<"save" | "refresh" | "logout" | null>(null);
+    [busy, setBusy] = useState<"save" | "logout" | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false),
     [logoutError, setLogoutError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -134,20 +139,6 @@ export function ProfileForm({
       finish();
     }
   }
-  async function refresh() {
-    if (!canEdit) return;
-    const current = start("refresh");
-    if (!current) return;
-    try {
-      await session.refresh();
-      if (alive.current)
-        setFeedback({ text: "Latest profile checked.", error: false });
-    } catch (error) {
-      if (alive.current) setFeedback({ text: errorText(error), error: true });
-    } finally {
-      finish();
-    }
-  }
   async function requestDeletion() {
     const current = start("save");
     if (!current) return;
@@ -192,18 +183,6 @@ export function ProfileForm({
   }
   return (
     <div className="profile-page">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Your account</p>
-          <h1>Make yourself known.</h1>
-          <p className="intro">
-            A few details for the people sharing your journey.
-          </p>
-        </div>
-        <Button type="button" onClick={onPlan}>
-          Find a shared ride <Icon name="arrow" />
-        </Button>
-      </header>
       <div className="profile-layout">
         <section className="profile-editor surface">
           <form
@@ -223,31 +202,19 @@ export function ProfileForm({
                 event.preventDefault();
             }}
           >
-            <div className="section-heading">
-              <span className="eyebrow">Your profile</span>
-              <span className="badge">
-                {canEdit ? "Signed in" : "Session needs attention"}
-              </span>
-            </div>
             <div className="profile-identity">
               <span className="avatar avatar-large" aria-hidden="true">
                 {profile.display_name.slice(0, 1).toUpperCase()}
               </span>
               <div>
-                <h2>Personal details</h2>
+                <h1>Personal details</h1>
                 <p>How co-riders see you</p>
               </div>
             </div>
-            {profile.pool_id && (
-              <Status>
-                You have an active pool. Your membership stays linked when you
-                reopen CoStride.
-              </Status>
-            )}
             <FormField
               id="display-name"
               label="Display name"
-              hint="Shown to your co-riders. You can change it later."
+              hint=""
               error={fieldError}
             >
               <input
@@ -261,7 +228,7 @@ export function ProfileForm({
                 required
                 readOnly={!!busy || !canEdit}
                 aria-invalid={!!fieldError}
-                aria-describedby="display-name-help"
+                aria-describedby={fieldError ? "display-name-help" : undefined}
                 onChange={(e) => {
                   setName(e.target.value);
                   setFieldError("");
@@ -269,34 +236,27 @@ export function ProfileForm({
                 }}
               />
             </FormField>
-            <fieldset
-              disabled={!!busy || !canEdit}
-              aria-describedby="gender-help"
-            >
-              <legend>
-                Gender <span className="optional">Optional</span>
-              </legend>
-              <p id="gender-help" className="field-help">
-                Self-declared. Used only to check women-only ride preferences.
-              </p>
-              <div className="radio-grid">
-                {Object.entries(genderLabels).map(([value, label]) => (
-                  <label key={value} className="radio-option">
-                    <input
-                      type="radio"
-                      name="gender"
-                      value={value}
-                      checked={gender === value}
-                      onChange={() => {
-                        setGender(value as Profile["gender"]);
-                        setFeedback({ text: "", error: false });
-                      }}
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <FormField id="gender" label="Gender" hint="">
+              <Select
+                value={gender}
+                disabled={!!busy || !canEdit}
+                onValueChange={(value) => {
+                  setGender(value as Profile["gender"]);
+                  setFeedback({ text: "", error: false });
+                }}
+              >
+                <SelectTrigger id="gender">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(genderLabels).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
             {remote && (
               <div className="conflict">
                 <Status error>
@@ -351,43 +311,16 @@ export function ProfileForm({
               >
                 Save profile
               </Button>
-              <span className="save-hint">
-                {dirty ? "Unsaved changes" : "Up to date"}
-              </span>
+              {dirty ? <span className="save-hint">Unsaved changes</span> : null}
             </div>
           </form>
-          <div className="feedback-space">
-            <Status error={feedback.error}>
-              {feedback.text ||
-                "Your profile is shared with your pool after you join."}
-            </Status>
-          </div>
+          {feedback.text ? (
+            <div className="feedback-space">
+              <Status error={feedback.error}>{feedback.text}</Status>
+            </div>
+          ) : null}
         </section>
         <div className="profile-settings">
-          <section className="surface" aria-labelledby="account-sync-title">
-            <div className="section-heading">
-              <h2 id="account-sync-title">Account</h2>
-              <span className="badge" data-shared={profile.contact_shared}>
-                {profile.contact_shared ? "Phone verified" : "Phone on file"}
-              </span>
-            </div>
-            <p className="field-help">
-              Signed in with a verified phone. Refresh if another device updated
-              your profile.
-            </p>
-            <div className="actions">
-              <Button
-                type="button"
-                emphasis="ghost"
-                intent="neutral"
-                busy={busy === "refresh"}
-                disabled={!!busy || !canEdit}
-                onClick={() => void refresh()}
-              >
-                Refresh profile
-              </Button>
-            </div>
-          </section>
           <Disclosure title="Trust summary">
             <TrustSummaryPanel session={session} active={canEdit} />
           </Disclosure>
@@ -422,9 +355,6 @@ export function ProfileForm({
         </div>
       </div>
       <div className="session-actions">
-        <span>
-          {canEdit ? "Signed in with your phone" : "Sign in to continue"}
-        </span>
         <Button
           type="button"
           emphasis="ghost"

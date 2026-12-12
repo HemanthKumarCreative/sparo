@@ -314,8 +314,7 @@ export function MyRides({
     }
   }
 
-  const fresh =
-    !!checkedAt && now - Date.parse(checkedAt) < 30000 && state === "ready"
+  const fresh = !!checkedAt && state === "ready"
   const activePools = pools
     .filter((item) => !isArchivedRide(item, now))
     .sort(
@@ -455,12 +454,6 @@ export function MyRides({
             </Button>
           </Status>
         ) : null}
-        {checkedAt && !fresh ? (
-          <Status error>
-            This view is out of date. Refresh before changing your ride.
-          </Status>
-        ) : null}
-
         {showingDetail && selectedPool ? (
           <div className="my-rides-detail">
             <RideDashboard

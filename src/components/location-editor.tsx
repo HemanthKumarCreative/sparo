@@ -19,6 +19,7 @@ import {
   type PlaceSearchResult,
 } from "../hooks/use-place-search";
 import { PlaceSearchCombobox } from "./place-search-combobox";
+import { placeLines } from "../lib/place-label";
 import { cn } from "@/lib/utils";
 
 export function LocationEditor({
@@ -213,9 +214,25 @@ export function LocationEditor({
       longitude: String(point.lng),
       observedAt,
       accuracyM: observation?.accuracyM ?? null,
-      confirmedAt: observedAt,
+      // Selection / drag / GPS only place the pin. Rider confirms explicitly.
+      confirmedAt: null,
       landmark,
       query: query || landmark,
+    })
+    setError("")
+  }
+  function confirmPlace() {
+    const point = current.current.point
+    if (!point || locked) return
+    if (area === "outside" || area === "unavailable" || area === "checking")
+      return
+    const confirmedAt = new Date().toISOString()
+    change.current({
+      ...current.current,
+      point,
+      latitude: String(point.lat),
+      longitude: String(point.lng),
+      confirmedAt,
     })
     setError("")
     onPlaceChosen?.()
@@ -358,7 +375,20 @@ export function LocationEditor({
     value.source === "BROWSER" &&
     value.accuracyM !== null &&
     value.accuracyM > 40
+  const pinLabel =
+    placeName ||
+    (value.point
+      ? `${value.point.lat.toFixed(5)}, ${value.point.lng.toFixed(5)}`
+      : "")
+  const pinLines = placeLines(pinLabel)
+  const canConfirm =
+    !!value.point &&
+    !locked &&
+    area !== "outside" &&
+    area !== "unavailable" &&
+    area !== "checking"
   const detailsActive =
+    !!value.point ||
     !!locateError ||
     !!searchError ||
     locatingBusy ||
@@ -372,8 +402,7 @@ export function LocationEditor({
       {/* MapLibre already shows gesture hints; centre pin is the drag affordance. */}
       <p ref={pointSummary} tabIndex={-1} className="sr-only">
         {value.point
-          ? placeName ||
-            `${value.point.lat.toFixed(5)}, ${value.point.lng.toFixed(5)}`
+          ? pinLabel
           : `Search for a ${label}, use current location, or drag the map under the pin.`}
       </p>
 
@@ -428,6 +457,30 @@ export function LocationEditor({
             onClick={() => setCheckAttempt((n) => n + 1)}
           >
             Retry check
+          </Button>
+        </div>
+      ) : null}
+
+      {value.point ? (
+        <div className="location-confirm-bar location-confirm-bar-sticky">
+          <div className="location-pin-summary">
+            <p className="location-pin-title">{pinLines.primary}</p>
+            {pinLines.secondary ? (
+              <p className="location-pin-meta">{pinLines.secondary}</p>
+            ) : null}
+          </div>
+          {area === "checking" ? (
+            <p className="location-gps-note" role="status">
+              Checking service area…
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            className="!min-h-12 !w-full !font-medium"
+            disabled={!canConfirm}
+            onClick={confirmPlace}
+          >
+            {kind === "pickup" ? "Confirm pickup" : "Confirm destination"}
           </Button>
         </div>
       ) : null}

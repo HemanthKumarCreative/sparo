@@ -170,12 +170,15 @@ export function JoinInbox({
   active,
   timeZone,
   onChanged,
+  hideEmpty = false,
 }: {
-  pool: MemberPool;
-  session: ReturnType<typeof useRiderSession>;
-  active: boolean;
-  timeZone: string;
-  onChanged: () => Promise<void>;
+  pool: MemberPool
+  session: ReturnType<typeof useRiderSession>
+  active: boolean
+  timeZone: string
+  onChanged: () => Promise<void>
+  /** When true, render nothing until a pending or accepted request exists. */
+  hideEmpty?: boolean
 }) {
   const { api, state, fail } = session;
   const [inbox, setInbox] = useState<JoinInboxData | null>(null),
@@ -381,17 +384,69 @@ export function JoinInbox({
       }
     }
   }
-  const requestCount = inbox?.requests.length ?? 0
+  const pendingRequests =
+    inbox?.requests.filter((item) => item.status === "PENDING") ?? []
+  const acceptedRequests =
+    inbox?.requests.filter((item) => item.status === "ACCEPTED") ?? []
+  const rejectedRequests =
+    inbox?.requests.filter((item) => item.status === "DECLINED") ?? []
+  const closedRequests =
+    inbox?.requests.filter(
+      (item) => item.status === "EXPIRED" || item.status === "SUPERSEDED",
+    ) ?? []
+  const requestCount =
+    pendingRequests.length +
+    acceptedRequests.length +
+    rejectedRequests.length +
+    closedRequests.length
   const isEmpty = !!inbox && requestCount === 0
   const handleRefresh = () => {
     setMessage("")
     setReview(null)
     void refresh()
   }
+  const historyCount = rejectedRequests.length + closedRequests.length
+  // Overview: stay mounted for realtime refresh, but show nothing until a request arrives.
+  if (hideEmpty && !review && !message && requestCount === 0) return null
+
+  const requestMeta = (item: {
+    seats: number
+    luggageUnits: number
+  }) => (
+    <>
+      {item.seats} {item.seats === 1 ? "seat" : "seats"}
+      <span aria-hidden="true"> · </span>
+      {item.luggageUnits} bag{item.luggageUnits === 1 ? "" : "s"}
+    </>
+  )
+
   return (
-    <section className="join-inbox" aria-label="Incoming join requests">
+    <section className="join-inbox overview-section" aria-label="Join requests">
+      {!review ? (
+        <header className="overview-section-head">
+          <div className="overview-section-copy">
+            <h3 id="overview-requests-heading">Join requests</h3>
+            <p className="overview-section-meta">
+              {pendingRequests.length > 0
+                ? `${pendingRequests.length} waiting for review`
+                : acceptedRequests.length > 0
+                  ? "Accepted co-riders from join requests"
+                  : "Incoming and past requests for this ride"}
+            </p>
+          </div>
+          {pendingRequests.length > 0 ? (
+            <span
+              className="overview-status-badge"
+              role="status"
+              aria-atomic="true"
+            >
+              {pendingRequests.length} pending
+            </span>
+          ) : null}
+        </header>
+      ) : null}
       {message ? <Status error={error}>{message}</Status> : null}
-      {isEmpty && !review ? (
+      {isEmpty && !review && !hideEmpty ? (
         <EmptyState
           icon="person"
           title="No join requests yet"
@@ -412,42 +467,128 @@ export function JoinInbox({
         </EmptyState>
       ) : null}
       {inbox?.truncated ? (
-        <p className="field-help">Showing the first 20 pending requests.</p>
+        <p className="field-help">Showing the first 50 join requests.</p>
       ) : null}
-      {requestCount > 0 && !review ? (
-        <>
-          <p className="join-inbox-count" role="status">
-            {requestCount} pending
-          </p>
-          <ul className="join-request-list">
-            {inbox?.requests.map((item) => (
+      {pendingRequests.length > 0 && !review ? (
+        <ul className="join-request-list" aria-label="Pending join requests">
+          {pendingRequests.map((item) => {
+            const live = now < Date.parse(item.expiresAt)
+            return (
               <li className="join-request-card" key={item.requestId}>
                 <div className="join-request-copy">
                   <strong>{item.requesterName}</strong>
                   <span>
-                    {item.seats} {item.seats === 1 ? "seat" : "seats"} ·{" "}
-                    {item.luggageUnits} bag
-                    {item.luggageUnits === 1 ? "" : "s"}
+                    {requestMeta(item)}
                     <span aria-hidden="true"> · </span>
-                    Expires {localTimeCompact(item.expiresAt, timeZone)}
+                    {live
+                      ? `Expires ${localTimeCompact(item.expiresAt, timeZone)}`
+                      : `Expired ${localTimeCompact(item.expiresAt, timeZone)}`}
                   </span>
                 </div>
-                <Button
-                  type="button"
-                  disabled={
-                    state !== "ready" ||
-                    !!pending.current ||
-                    now >= Date.parse(item.expiresAt)
-                  }
-                  onClick={() => void open(item.requestId)}
-                  aria-label={`Review request from ${item.requesterName}`}
-                >
-                  Review
-                </Button>
+                {live ? (
+                  <Button
+                    type="button"
+                    disabled={state !== "ready" || !!pending.current}
+                    onClick={() => void open(item.requestId)}
+                    aria-label={`Review request from ${item.requesterName}`}
+                  >
+                    Review
+                  </Button>
+                ) : (
+                  <span className="join-request-badge">Expired</span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+      {acceptedRequests.length > 0 && !review ? (
+        <div className="join-inbox-group">
+          <p className="join-inbox-count" role="status" aria-atomic="true">
+            {acceptedRequests.length} accepted
+          </p>
+          <ul className="join-request-list" aria-label="Accepted join requests">
+            {acceptedRequests.map((item) => (
+              <li
+                className="join-request-card join-request-card--accepted"
+                key={item.requestId}
+              >
+                <div className="join-request-copy">
+                  <strong>{item.requesterName}</strong>
+                  <span>
+                    {requestMeta(item)}
+                    {item.respondedAt ? (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        Joined {localTimeCompact(item.respondedAt, timeZone)}
+                      </>
+                    ) : null}
+                  </span>
+                </div>
+                <span className="join-request-badge">Accepted</span>
               </li>
             ))}
           </ul>
-        </>
+        </div>
+      ) : null}
+      {historyCount > 0 && !review ? (
+        <details className="join-history">
+          <summary>
+            {historyCount} closed request{historyCount === 1 ? "" : "s"}
+          </summary>
+          {rejectedRequests.length > 0 ? (
+            <ul
+              className="join-request-list"
+              aria-label="Rejected join requests"
+            >
+              {rejectedRequests.map((item) => (
+                <li
+                  className="join-request-card join-request-card--rejected"
+                  key={item.requestId}
+                >
+                  <div className="join-request-copy">
+                    <strong>{item.requesterName}</strong>
+                    <span>
+                      {requestMeta(item)}
+                      {item.respondedAt ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          Declined{" "}
+                          {localTimeCompact(item.respondedAt, timeZone)}
+                        </>
+                      ) : null}
+                    </span>
+                  </div>
+                  <span className="join-request-badge">Rejected</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {closedRequests.length > 0 ? (
+            <ul className="join-request-list" aria-label="Closed join requests">
+              {closedRequests.map((item) => (
+                <li
+                  className="join-request-card join-request-card--closed"
+                  key={item.requestId}
+                >
+                  <div className="join-request-copy">
+                    <strong>{item.requesterName}</strong>
+                    <span>
+                      {requestMeta(item)}
+                      <span aria-hidden="true"> · </span>
+                      {item.respondedAt
+                        ? localTimeCompact(item.respondedAt, timeZone)
+                        : `Expired ${localTimeCompact(item.expiresAt, timeZone)}`}
+                    </span>
+                  </div>
+                  <span className="join-request-badge">
+                    {item.status === "SUPERSEDED" ? "Superseded" : "Expired"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </details>
       ) : null}
       {review ? (
         <section

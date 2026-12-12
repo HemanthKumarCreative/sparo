@@ -72,13 +72,16 @@ export function FormField({
   error?: string;
   children: ReactNode;
 }) {
+  const help = error || hint
   return (
     <div className="field grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      <p id={`${id}-help`} className="field-help" data-error={!!error}>
-        {error || hint}
-      </p>
+      {help ? (
+        <p id={`${id}-help`} className="field-help" data-error={!!error}>
+          {help}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -183,4 +186,107 @@ export function ConfirmDialog({
       </div>
     </Dialog>
   );
+}
+
+/** Bottom sheet that requires an explicit Yes / Not-yet answer (no Escape or backdrop dismiss). */
+export function BottomSheetQuestion({
+  open,
+  busy,
+  message,
+  title,
+  description,
+  yesLabel = "Yes",
+  noLabel = "Not yet",
+  yesIntent = "brand",
+  onYes,
+  onNo,
+  children,
+}: {
+  open: boolean
+  busy: boolean
+  message?: string
+  title: string
+  description: string
+  yesLabel?: string
+  noLabel?: string
+  yesIntent?: "brand" | "neutral" | "danger"
+  onYes: () => void
+  onNo: () => void
+  children?: ReactNode
+}) {
+  const id = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const yes = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const current = dialog.current
+    if (!open || !current) return
+    const previous = document.activeElement as HTMLElement | null
+    current.showModal()
+    yes.current?.focus()
+    return () => {
+      current.close()
+      previous?.focus()
+    }
+  }, [open])
+  return (
+    <Dialog
+      ref={dialog}
+      className="bottom-sheet"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-description`}
+      tabIndex={-1}
+      onCancel={(event) => {
+        // Mandatory answer: Escape must not dismiss without choosing.
+        event.preventDefault()
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return
+        const items = [
+          ...event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
+          ),
+        ]
+        const first = items[0]
+        const last = items.at(-1)
+        if (!first || !last) {
+          event.preventDefault()
+          event.currentTarget.focus()
+        } else if (
+          event.shiftKey &&
+          (document.activeElement === first ||
+            document.activeElement === event.currentTarget)
+        ) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }}
+    >
+      <div className="bottom-sheet-handle" aria-hidden="true" />
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p id={`${id}-description`}>{description}</p>
+      {children}
+      {message ? <Status error>{message}</Status> : null}
+      <div className="actions bottom-sheet-actions">
+        <Button
+          emphasis="outline"
+          intent="neutral"
+          onClick={onNo}
+          disabled={busy}
+        >
+          {noLabel}
+        </Button>
+        <Button
+          ref={yes}
+          intent={yesIntent}
+          busy={busy}
+          onClick={onYes}
+        >
+          {yesLabel}
+        </Button>
+      </div>
+    </Dialog>
+  )
 }
