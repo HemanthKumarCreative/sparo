@@ -27,11 +27,13 @@ const SelectTrigger = ({
   className,
   size = "default",
   children,
+  ref,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default"
 }) => (
   <SelectPrimitive.Trigger
+    ref={ref}
     data-slot="select-trigger"
     data-size={size}
     className={cn(

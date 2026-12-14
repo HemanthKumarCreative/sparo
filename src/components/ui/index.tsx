@@ -78,7 +78,12 @@ export function FormField({
       <Label htmlFor={id}>{label}</Label>
       {children}
       {help ? (
-        <p id={`${id}-help`} className="field-help" data-error={!!error}>
+        <p
+          id={`${id}-help`}
+          className="field-help"
+          data-error={!!error}
+          role={error ? "alert" : undefined}
+        >
           {help}
         </p>
       ) : null}

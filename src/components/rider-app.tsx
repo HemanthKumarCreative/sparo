@@ -7,10 +7,11 @@ import { Button, Status } from "./ui"
 import { ProfileForm } from "./profile-form"
 import { TripPlanner } from "./trip-planner"
 import { MyRides } from "./my-rides"
-import { SignIn } from "./sign-in"
+import { Onboarding } from "./onboarding"
 import { PwaInstallHint } from "./pwa-install-hint"
 import { Icon } from "./workspace-ui"
 import { BrandMark, BRAND_NAME } from "./brand"
+import { needsOnboarding } from "../lib/onboarding"
 import {
   InviteRecovery,
   hasRideDeepLink,
@@ -34,12 +35,15 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const hideAppTabs = screen === "rides" && rideDetailOpen
   const activeProfile =
     session.state === "ready" ? session.profile : null
-  const signedIn = !!activeProfile
-  const showSignIn =
+  const setupNeeded = !!activeProfile && needsOnboarding(activeProfile)
+  const inApp = !!activeProfile && !setupNeeded
+  const showOnboarding =
     !session.booting &&
     (session.state === "signed_out" ||
       session.state === "otp_sent" ||
-      session.state === "expired")
+      session.state === "expired" ||
+      session.state === "error" ||
+      setupNeeded)
 
   const openRides = useCallback((poolId?: string) => {
     setRidesOpened(true)
@@ -61,7 +65,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     if (screen !== "rides") setRideDetailOpen(false)
   }, [screen])
   useEffect(() => {
-    if (!session.profile) {
+    if (!session.profile || needsOnboarding(session.profile)) {
       entryRouted.current = false
       return
     }
@@ -85,7 +89,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     if (session.profile.pool_id) openRides()
   }, [session.profile, openRides])
   useEffect(() => {
-    document.title = session.profile
+    document.title = inApp
       ? screen === "rides"
         ? hideAppTabs
           ? `Ride · ${BRAND_NAME}`
@@ -93,16 +97,16 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         : screen === "trip"
           ? `Plan a ride · ${BRAND_NAME}`
           : `Your profile · ${BRAND_NAME}`
-      : showSignIn
-        ? `Sign in · ${BRAND_NAME}`
+      : showOnboarding
+        ? `Get started · ${BRAND_NAME}`
         : BRAND_NAME
-  }, [session.profile?.id, screen, showSignIn, hideAppTabs])
+  }, [inApp, session.profile?.id, screen, showOnboarding, hideAppTabs])
 
   return (
     <div
       className={cn(
         "flex min-h-0 flex-1 flex-col bg-background",
-        !signedIn && "sparo-auth-root",
+        !inApp && "sparo-auth-root",
       )}
     >
       <a className="sparo-skip-link" href="#main">
@@ -111,7 +115,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       <header
         className={cn(
           "relative z-20 shrink-0 border-b border-border bg-surface/88",
-          signedIn
+          inApp
             ? "mx-auto flex min-h-14 w-full items-center justify-between gap-4 px-4 py-2"
             : "flex min-h-14 w-full items-center px-4 py-3",
         )}
@@ -119,14 +123,14 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         <div
           className={cn(
             "flex w-full items-center justify-between gap-4",
-            !signedIn && "mx-auto max-w-md",
+            !inApp && "mx-auto max-w-md",
           )}
         >
           <span className="flex items-center gap-3 font-display text-[1.35rem] font-bold tracking-tight text-primary">
             <BrandMark />
             {BRAND_NAME}
           </span>
-          {signedIn && activeProfile ? (
+          {inApp && activeProfile ? (
             <span
               className="ms-auto flex items-center"
               aria-label={activeProfile.display_name}
@@ -140,7 +144,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         </div>
       </header>
 
-      {signedIn ? (
+      {inApp ? (
         <>
           <main
             id="main"
@@ -260,11 +264,14 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
           tabIndex={-1}
         >
           <div className="relative z-10 mx-auto w-full max-w-md">
-            <section aria-label="Sign in" aria-busy={session.booting || undefined}>
+            <section
+              aria-label="Get started"
+              aria-busy={session.booting || undefined}
+            >
               {session.booting ? (
                 <p className="sr-only">Checking your session…</p>
-              ) : showSignIn || session.state === "error" ? (
-                <SignIn session={session} />
+              ) : showOnboarding ? (
+                <Onboarding session={session} />
               ) : null}
             </section>
           </div>

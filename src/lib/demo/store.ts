@@ -207,7 +207,8 @@ const createInitialState = (): DemoState => {
     expiresAt: 0,
     profile: {
       id: DEMO_IDS.me,
-      display_name: "Demo Rider",
+      // Matches API default so first-time onboarding can run in demo.
+      display_name: "Rider 0000",
       gender: "UNDISCLOSED",
       contact_shared: false,
       profile_version: 1,
@@ -543,12 +544,19 @@ export const demoStore = {
     persistAuth()
   },
   signIn: (phone: string) => {
+    const last4 = phone.replace(/\D/g, "").slice(-4).padStart(4, "0")
     state = {
       ...state,
       signedIn: true,
       token: DEMO_TOKEN,
       expiresAt: Date.now() + 8 * 60 * 60_000,
       lastPhone: phone,
+      profile: {
+        ...state.profile,
+        display_name: `Rider ${last4}`,
+        gender: "UNDISCLOSED",
+        profile_version: 1,
+      },
     }
     persistAuth()
   },
