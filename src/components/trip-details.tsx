@@ -9,6 +9,13 @@ import {
   type MyProfile,
 } from "@costride/shared";
 import { Button, FormField } from "./ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
 import { availableTimeZones } from "../lib/time-zone";
 
 export function TripDetails({
@@ -17,12 +24,14 @@ export function TripDetails({
   disabled,
   errors,
   profile,
+  timingOnly = false,
 }: {
   value: TripSettings;
   onChange: (next: TripSettings) => void;
   disabled: boolean;
   errors: Partial<Record<keyof TripSettings, string>>;
   profile: MyProfile;
+  timingOnly?: boolean;
 }) {
   const zone = tripTimeZone(value),
     zones = useMemo(() => availableTimeZones(zone), [zone]);
@@ -43,7 +52,7 @@ export function TripDetails({
   }
   return (
     <fieldset disabled={disabled} className="trip-details">
-      <legend>Departure and party</legend>
+      <legend>{timingOnly ? "Scheduled pickup" : "Departure and party"}</legend>
       <p className="field-help">
         {value.kind === "SCHEDULED"
           ? "Scheduled trips start 30 minutes to 12 hours ahead."
@@ -60,24 +69,31 @@ export function TripDetails({
         }
         {...(errors.timeZone ? { error: errors.timeZone } : {})}
       >
-        <select
-          id="trip-timeZone"
+        <Select
           value={zone}
-          aria-describedby="trip-timeZone-help"
-          aria-invalid={!!errors.timeZone}
-          onChange={(event) => {
-            const next = { ...value, timeZone: event.target.value };
+          disabled={disabled}
+          onValueChange={(timeZone) => {
+            const next = { ...value, timeZone };
             delete next.departureStartOccurrence;
             delete next.departureEndOccurrence;
             onChange(next);
           }}
         >
-          {zones.map((timeZone) => (
-            <option key={timeZone} value={timeZone}>
-              {timeZone.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id="trip-timeZone"
+            aria-describedby="trip-timeZone-help"
+            aria-invalid={!!errors.timeZone}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {zones.map((timeZone) => (
+              <SelectItem key={timeZone} value={timeZone}>
+                {timeZone.replaceAll("_", " ")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </FormField>
       <p className="field-help">
         All pickup times below use {zone}. Changing timezone keeps the clock
@@ -183,6 +199,7 @@ export function TripDetails({
           />
         </FormField>
       )}
+      {!timingOnly && <>
       <fieldset aria-describedby="party-help">
         <legend>Passenger seats</legend>
         <div className="radio-grid">
@@ -277,6 +294,7 @@ export function TripDetails({
               : "Sign in with your phone to use this preference. Verification is optional and is not identity verification.")}
         </p>
       </fieldset>
+      </>}
     </fieldset>
   );
 }

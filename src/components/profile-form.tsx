@@ -22,15 +22,10 @@ import {
   SelectValue,
 } from "./ui/select";
 import { BlocksPanel } from "./blocks-panel";
+import { genderLabels } from "../lib/profile-labels"
 import { TrustSummaryPanel } from "./trust-summary";
 import { Disclosure } from "./workspace-ui";
 type Session = ReturnType<typeof useRiderSession>;
-const genderLabels: Record<Profile["gender"], string> = {
-  UNDISCLOSED: "Prefer not to say",
-  WOMAN: "Woman",
-  MAN: "Man",
-  OTHER: "Another identity",
-};
 export function ProfileForm({
   profile,
   session,
@@ -183,6 +178,10 @@ export function ProfileForm({
   }
   return (
     <div className="profile-page">
+      <header className="rider-page-heading">
+        <p className="eyebrow">Account</p>
+        <h1 className="rider-page-title" tabIndex={-1}>Your profile</h1>
+      </header>
       <div className="profile-layout">
         <section className="profile-editor surface">
           <form
@@ -207,7 +206,7 @@ export function ProfileForm({
                 {profile.display_name.slice(0, 1).toUpperCase()}
               </span>
               <div>
-                <h1>Personal details</h1>
+                <h2>Personal details</h2>
                 <p>How co-riders see you</p>
               </div>
             </div>

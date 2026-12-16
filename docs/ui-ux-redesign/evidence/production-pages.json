@@ -1,0 +1,178 @@
+{
+  "chrome": "158.0.8127.108",
+  "checks": [
+    {
+      "device": "desktop",
+      "path": "/",
+      "title": "Share a cab with people going your way.",
+      "headingReadyMs": 477,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/?invite=10000000-0000-4000-8000-000000000001",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 536,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/?pool=10000000-0000-4000-8000-000000000001",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 458,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/?request=10000000-0000-4000-8000-000000000001",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 509,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/app",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 204,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/welcome",
+      "title": "Share a cab with people going your way.",
+      "headingReadyMs": 835,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/welcome",
+      "eventTiming": {
+        "available": true,
+        "durationThresholdMs": 16,
+        "reportedInteractions": 9,
+        "longestMs": 32
+      }
+    },
+    {
+      "device": "desktop",
+      "path": "/install",
+      "title": "Keep Sparo close.",
+      "headingReadyMs": 195,
+      "width": 1440,
+      "height": 900,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "desktop",
+      "path": "/install",
+      "eventTiming": {
+        "available": true,
+        "durationThresholdMs": 16,
+        "reportedInteractions": 58,
+        "longestMs": 208
+      }
+    },
+    {
+      "device": "desktop",
+      "guides": 12,
+      "steps": 59,
+      "errors": []
+    },
+    {
+      "device": "mobile",
+      "path": "/",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 981,
+      "width": 390,
+      "height": 664,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "mobile",
+      "path": "/app",
+      "title": "Welcome to Sparo",
+      "headingReadyMs": 579,
+      "width": 390,
+      "height": 664,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "mobile",
+      "path": "/welcome",
+      "title": "Share a cab with people going your way.",
+      "headingReadyMs": 262,
+      "width": 390,
+      "height": 664,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "mobile",
+      "path": "/welcome",
+      "eventTiming": {
+        "available": true,
+        "durationThresholdMs": 16,
+        "reportedInteractions": 10,
+        "longestMs": 32
+      }
+    },
+    {
+      "device": "mobile",
+      "path": "/install",
+      "title": "Keep Sparo close.",
+      "headingReadyMs": 208,
+      "width": 390,
+      "height": 664,
+      "overflow": false,
+      "brokenAnchors": [],
+      "containsDemoBadge": false
+    },
+    {
+      "device": "mobile",
+      "path": "/install",
+      "eventTiming": {
+        "available": true,
+        "durationThresholdMs": 16,
+        "reportedInteractions": 58,
+        "longestMs": 80
+      }
+    },
+    {
+      "device": "mobile",
+      "guides": 12,
+      "steps": 59,
+      "errors": []
+    }
+  ]
+}

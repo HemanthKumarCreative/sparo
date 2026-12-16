@@ -3,7 +3,7 @@ import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ScheduledListing } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError, errorText } from "../lib/api"
+import { errorText, isUncertainMutation } from "../lib/api"
 import { localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduleManage } from "./schedule-manage"
@@ -153,10 +153,7 @@ export function ScheduledListings({
     } catch (error) {
       if (!mounted.current || controller.signal.aborted) return
       fail(error)
-      const unknown =
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status >= 500
+      const unknown = isUncertainMutation(error, uncertain)
       setUncertain(unknown)
       if (!unknown) {
         pending.current = null

@@ -1,5 +1,5 @@
 import { isNamedTimeZone, legacyTripTimeZone } from "@costride/shared";
-import fallbackZones from "./time-zones.json";
+import fallbackZones from "./time-zones.json" with { type: "json" };
 
 export function deviceTimeZone(): string {
   try {

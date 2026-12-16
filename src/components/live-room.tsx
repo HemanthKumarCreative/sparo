@@ -1,4 +1,5 @@
 "use client"
+import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import {
   useCallback,
@@ -16,6 +17,13 @@ import { ApiError, errorText } from "../lib/api"
 import type { MapConfig } from "../../map-config.mjs"
 import { deviceTimeZone, localTimeCompact } from "../lib/time-zone"
 import { Button, Status } from "./ui"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select"
 import { Icon } from "./workspace-ui"
 import { LivePeerMap } from "./live-peer-map"
 import { cn } from "@/lib/utils"
@@ -31,18 +39,6 @@ const liveStatuses: MemberPool["status"][] = [
 type TimelineItem =
   | { kind: "chat"; at: number; message: ChatMessage }
   | { kind: "location"; at: number; peer: LocationPeer }
-
-const riderLabel = (
-  riderId: string,
-  selfId: string | undefined,
-  riders: MemberPool["riders"],
-  fallbackName?: string,
-) => {
-  if (riderId === selfId) return "You"
-  const index = riders.findIndex((rider) => rider.riderId === riderId)
-  if (index >= 0) return `Co-rider ${index + 1}`
-  return fallbackName?.trim() || "Rider"
-}
 
 export function LiveRoom({
   pool,
@@ -393,7 +389,7 @@ export function LiveRoom({
       >
         {!timeline.length && !historyBusy ? (
           <div className="live-room-empty">
-            <Icon name="chat" size="lg" aria-hidden="true" />
+            <Icon name="chat" size="lg" />
             <p>Messages to this ride group appear here.</p>
           </div>
         ) : null}
@@ -622,18 +618,23 @@ export function LiveRoom({
             <div className="live-room-family-row">
               <label className="live-room-family-scope">
                 <span className="sr-only">Family link detail</span>
-                <select
+                <Select
                   value={familyScope}
-                  onChange={(event) =>
-                    setFamilyScope(
-                      event.target.value as "PROGRESS" | "STATUS_ONLY",
-                    )
-                  }
                   disabled={familyBusy}
+                  onValueChange={(value) =>
+                    setFamilyScope(value as "PROGRESS" | "STATUS_ONLY")
+                  }
                 >
-                  <option value="PROGRESS">Progress with areas</option>
-                  <option value="STATUS_ONLY">Status only</option>
-                </select>
+                  <SelectTrigger aria-label="Family link detail">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PROGRESS">
+                      Progress with areas
+                    </SelectItem>
+                    <SelectItem value="STATUS_ONLY">Status only</SelectItem>
+                  </SelectContent>
+                </Select>
               </label>
               <Button
                 type="button"
@@ -677,7 +678,7 @@ export function LiveRoom({
             disabled={!canType && !showFamily}
             onClick={() => setAttachOpen((value) => !value)}
           >
-            <Icon name={attachOpen ? "close" : "plus"} aria-hidden="true" />
+            <Icon name={attachOpen ? "close" : "plus"} />
           </Button>
           <div className="live-room-field">
             <label className="sr-only" htmlFor="live-room-input">
@@ -709,7 +710,7 @@ export function LiveRoom({
             disabled={!canSend}
             aria-label="Send message"
           >
-            <Icon name="send" aria-hidden="true" />
+            <Icon name="send" />
           </Button>
         </form>
         <p id="live-room-hint" className="sr-only">

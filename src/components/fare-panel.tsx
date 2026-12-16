@@ -1,4 +1,5 @@
 "use client";
+import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FareLedgerView, MemberPool } from "@costride/shared";
@@ -7,8 +8,15 @@ import type { useRiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import { formatInrFromPaise } from "../lib/upi";
 import { Button, ConfirmDialog, FormField, Status } from "./ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
 import { Dialog } from "./ui/dialog";
-import { EmptyState, Icon } from "./workspace-ui";
+import { Disclosure, EmptyState, Icon } from "./workspace-ui";
 
 const fareStatusChip = (status: string) => {
   if (status === "PENDING") return "Awaiting review"
@@ -451,34 +459,39 @@ export function FarePanel({
   const fareEditorFields = (
     <>
       <div className="fare-submit-fields">
-        <label className="field">
-          Cab fare (₹)
+        <FormField id="fare-amount" label="Cab fare (₹)" hint="">
           <input
             ref={fareAmountRef}
+            id="fare-amount"
             inputMode="decimal"
             value={totalRupees}
             onChange={(event) => setTotalRupees(event.target.value)}
-            aria-label="Cab fare in rupees"
           />
-        </label>
-        <label className="field">
-          Quote type
-          <select
+        </FormField>
+        <FormField
+          id="fare-quote-type"
+          label="Quote type"
+          hint="Use Final when ready to settle."
+        >
+          <Select
             value={quoteType}
-            onChange={(event) =>
-              setQuoteType(event.target.value as "ESTIMATE" | "FINAL")
+            onValueChange={(value) =>
+              setQuoteType(value as "ESTIMATE" | "FINAL")
             }
-            aria-label="Fare quote type"
-            aria-describedby="fare-quote-help"
           >
-            <option value="ESTIMATE">Estimate</option>
-            <option value="FINAL">Final</option>
-          </select>
-        </label>
+            <SelectTrigger
+              id="fare-quote-type"
+              aria-describedby="fare-quote-type-help"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ESTIMATE">Estimate</SelectItem>
+              <SelectItem value="FINAL">Final</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
       </div>
-      <p id="fare-quote-help" className="field-help">
-        Use Final when ready to settle.
-      </p>
 
       {farePreview ? (
         <div
@@ -493,12 +506,9 @@ export function FarePanel({
             </p>
           </div>
           <ul className="fare-allocations">
-            {farePreview.rows.map((row, index) => {
-              const mine = row.id === actorId
+            {farePreview.rows.map((row) => {
               const savePaise = farePreview.totalPaise - row.totalPaise
-              const label = mine
-                ? "You"
-                : `Co-rider ${riders.findIndex((r) => r.riderId === row.id) + 1 || index + 1}`
+              const label = riderLabel(row.id, actorId, riders)
               return (
                 <li key={row.id}>
                   <span>
@@ -519,8 +529,7 @@ export function FarePanel({
         </p>
       ) : null}
 
-      <details className="fare-extras">
-        <summary>Optional charges &amp; receipt</summary>
+      <Disclosure title="Optional charges & receipt" className="fare-extras">
         <div className="fare-extras-body">
           <div className="charge-list">
             <div className="charge-list-head">
@@ -536,29 +545,39 @@ export function FarePanel({
             </div>
             {charges.map((charge, index) => (
               <div className="fare-charge-card" key={`charge-${index}`}>
-                <label className="field">
-                  Kind
-                  <select
+                <FormField
+                  id={`fare-charge-kind-${index}`}
+                  label="Kind"
+                  hint=""
+                >
+                  <Select
                     value={charge.kind}
-                    onChange={(event) =>
+                    onValueChange={(kind) =>
                       setCharges((rows) =>
                         rows.map((row, i) =>
-                          i === index
-                            ? { ...row, kind: event.target.value }
-                            : row,
+                          i === index ? { ...row, kind } : row,
                         ),
                       )
                     }
                   >
-                    <option value="TOLL">Toll</option>
-                    <option value="PARKING">Parking</option>
-                    <option value="WAITING">Waiting</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </label>
-                <label className="field">
-                  Amount (₹)
+                    <SelectTrigger id={`fare-charge-kind-${index}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TOLL">Toll</SelectItem>
+                      <SelectItem value="PARKING">Parking</SelectItem>
+                      <SelectItem value="WAITING">Waiting</SelectItem>
+                      <SelectItem value="OTHER">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField
+                  id={`fare-charge-amount-${index}`}
+                  label="Amount (₹)"
+                  hint=""
+                >
                   <input
+                    id={`fare-charge-amount-${index}`}
                     inputMode="decimal"
                     value={charge.amountRupees}
                     onChange={(event) =>
@@ -571,10 +590,14 @@ export function FarePanel({
                       )
                     }
                   />
-                </label>
-                <label className="field">
-                  Reason
+                </FormField>
+                <FormField
+                  id={`fare-charge-reason-${index}`}
+                  label="Reason"
+                  hint=""
+                >
                   <input
+                    id={`fare-charge-reason-${index}`}
                     value={charge.reason}
                     maxLength={300}
                     onChange={(event) =>
@@ -587,7 +610,7 @@ export function FarePanel({
                       )
                     }
                   />
-                </label>
+                </FormField>
                 <label className="radio-option">
                   <input
                     type="checkbox"
@@ -653,7 +676,7 @@ export function FarePanel({
             </div>
           ) : null}
         </div>
-      </details>
+      </Disclosure>
     </>
   )
 
@@ -761,6 +784,7 @@ export function FarePanel({
               <Button
                 type="button"
                 emphasis="outline"
+                busy={busy}
                 disabled={busy}
                 onClick={() => void openReceipt(latest.receiptId!)}
               >
@@ -770,6 +794,7 @@ export function FarePanel({
             {ledger.canAcknowledge && latest.status === "PENDING" ? (
               <Button
                 type="button"
+                busy={busy}
                 disabled={busy}
                 onClick={() => void decide("ACKNOWLEDGE", latest.id)}
               >
@@ -811,7 +836,8 @@ export function FarePanel({
           {fareEditorFields}
           <Button
             type="button"
-            disabled={!canSubmitFare}
+            busy={busy}
+            disabled={!canSubmitFare || busy}
             onClick={handleSubmit}
           >
             Submit fare

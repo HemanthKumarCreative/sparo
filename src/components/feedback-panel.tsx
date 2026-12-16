@@ -1,10 +1,19 @@
 "use client"
 import { createId } from "@/lib/id"
 import { useState } from "react"
+import { otherRiders } from "../lib/rider-label"
 import type { MemberPool } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, FormField, Status } from "./ui"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select"
+import { EmptyState } from "./workspace-ui"
 
 const ratings = [
   { value: "SMOOTH", label: "Smooth trip" },
@@ -23,16 +32,17 @@ export function FeedbackPanel({
   active: boolean
 }) {
   const { api, state } = session
-  const [subjectId, setSubjectId] = useState("")
+  const [selection, setSubjectId] = useState("")
   const [rating, setRating] =
     useState<(typeof ratings)[number]["value"]>("SMOOTH")
   const [note, setNote] = useState("")
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
-  const coRiders = pool.riders.filter((r) => r.riderId !== session.profile?.id)
+  const coRiders = otherRiders(pool.riders, session.profile?.id)
+  const subjectId = coRiders.find(rider => rider.riderId === selection)?.riderId ?? ""
 
   const submit = async () => {
-    if (busy || state !== "ready" || !subjectId) return
+    if (!active || busy || state !== "ready" || !subjectId) return
     setBusy(true)
     setMessage("")
     try {
@@ -55,6 +65,7 @@ export function FeedbackPanel({
       }
       setMessage(text)
       setNote("")
+      setSubjectId("")
     } catch (error) {
       setMessage(errorText(error))
     } finally {
@@ -73,23 +84,28 @@ export function FeedbackPanel({
         do not prove misconduct on their own.
       </p>
       {!coRiders.length ? (
-        <p>No co-riders were on this trip.</p>
+        <EmptyState icon="person" title="No co-riders">
+          Feedback is only available when someone else shared this trip.
+        </EmptyState>
       ) : (
         <>
           <FormField id="feedback-subject" label="Co-rider" hint="" error="">
-            <select
-              id="feedback-subject"
-              value={subjectId}
+            <Select
+              value={subjectId || undefined}
               disabled={!active || busy}
-              onChange={(event) => setSubjectId(event.target.value)}
+              onValueChange={setSubjectId}
             >
-              <option value="">Select a co-rider</option>
-              {coRiders.map((rider, index) => (
-                <option key={rider.riderId} value={rider.riderId}>
-                  Co-rider {index + 1}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="feedback-subject">
+                <SelectValue placeholder="Select a co-rider" />
+              </SelectTrigger>
+              <SelectContent>
+                {coRiders.map((rider) => (
+                  <SelectItem key={rider.riderId} value={rider.riderId}>
+                    {rider.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
           <fieldset>
             <legend>Experience</legend>

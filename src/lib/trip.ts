@@ -18,6 +18,7 @@ export function tripFromDraft(data: TripDraftData): TripRequestData {
       zone,
       settings.departureEndOccurrence,
     );
+  if (settings.menOnly) throw new Error("Men-only matching is unavailable");
   if (
     !data.pickup.point ||
     !data.pickup.confirmedAt ||

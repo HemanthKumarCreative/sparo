@@ -664,10 +664,10 @@ export const handleDemoRequest = async (
     if (pool.id !== segments[1]) throw new ApiError("NOT_FOUND", 404)
     const poolId = pool.id
     const cab = {
-      plate: "KA01 DEMO",
-      model: "Demo Sedan",
-      provider: "Demo Cab",
-      etaAt: demoStore.iso(Date.now() + 8 * 60_000),
+      plate: String(body.plate ?? ""),
+      model: String(body.model ?? ""),
+      provider: String(body.provider ?? ""),
+      etaAt: String(body.etaAt ?? demoStore.iso(Date.now())),
       confirmedBy: DEMO_IDS.me,
       confirmedAt: demoStore.iso(Date.now()),
       verification: "RIDER_REPORTED" as const,
@@ -697,8 +697,10 @@ export const handleDemoRequest = async (
       const action = String(body.action ?? "")
       const travel = demoStore.ensureTravel()
       if (action === "ARRIVE") {
+        demoStore.bumpPool({})
         const next = {
           ...travel,
+          version: demoStore.get().pool!.version,
           members: travel.members.map((m) =>
             m.id === DEMO_IDS.me
               ? { ...m, arrivedAt: demoStore.iso(Date.now()) }
@@ -706,16 +708,24 @@ export const handleDemoRequest = async (
           ),
           canArrive: false,
           canBoard: true,
+          canStartTransit: false,
+        }
+        demoStore.set({ travel: next })
+        return { poolId: next.poolId, version: next.version, status: next.status, action, pickupDeadline: null }
+      }
+      if (action === "BOARD") {
+        demoStore.bumpPool({})
+        const next = {
+          ...travel,
+          version: demoStore.get().pool!.version,
+          members: travel.members.map((m) => m.id === DEMO_IDS.me ? { ...m, boardedAt: demoStore.iso(Date.now()) } : m),
+          canBoard: false,
           canStartTransit: true,
         }
         demoStore.set({ travel: next })
-        return {
-          poolId: travel.poolId,
-          version: travel.version,
-          status: travel.status,
-        }
+        return { poolId: next.poolId, version: next.version, status: next.status, action, pickupDeadline: null }
       }
-      if (action === "START_TRANSIT" || action === "BOARD") {
+      if (action === "START_TRANSIT") {
         demoStore.bumpPool({ status: "IN_TRANSIT" })
         const next = {
           ...travel,
@@ -724,21 +734,29 @@ export const handleDemoRequest = async (
           canStartTransit: false,
           canBoard: false,
           canMarkDrop: true,
-          canComplete: true,
+          canComplete: false,
         }
         demoStore.set({ travel: next })
         return {
           poolId: next.poolId,
           version: next.version,
           status: next.status,
+          action,
+          pickupDeadline: null,
         }
       }
-      if (action === "COMPLETE" || action === "MARK_DROP") {
+      if (action === "MARK_DROP") {
+        demoStore.bumpPool({})
+        const next = { ...travel, version: demoStore.get().pool!.version, canMarkDrop: false, canComplete: true }
+        demoStore.set({ travel: next })
+        return { poolId: next.poolId, version: next.version, status: next.status, action, pickupDeadline: null }
+      }
+      if (action === "COMPLETE") {
         demoStore.bumpPool({ status: "COMPLETED" })
         const next = {
           ...travel,
           status: "COMPLETED" as const,
-          version: demoStore.get().pool!.version,
+          version: demoStore.get().archivedPools[0]!.version,
           canComplete: false,
           canMarkDrop: false,
         }
@@ -747,6 +765,8 @@ export const handleDemoRequest = async (
           poolId: next.poolId,
           version: next.version,
           status: next.status,
+          action,
+          pickupDeadline: null,
         }
       }
       return {

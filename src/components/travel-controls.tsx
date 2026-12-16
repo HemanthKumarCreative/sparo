@@ -3,8 +3,8 @@ import { createId } from "@/lib/id"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TravelAction, TravelView } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError, errorText } from "../lib/api"
-import { BottomSheetQuestion, Button, Status } from "./ui"
+import { ApiError, errorText, isUncertainMutation } from "../lib/api"
+import { BottomSheetQuestion, Button, FormField, Status } from "./ui"
 
 type PromptKind =
   | "ARRIVE"
@@ -184,9 +184,10 @@ export function TravelControls({
   const [snoozed, setSnoozed] = useState<Set<string>>(() => new Set())
   const read = useRef<AbortController | null>(null)
   const write = useRef<AbortController | null>(null)
+  const command = useRef<{ signature: string; key: string; uncertain: boolean } | null>(null)
 
   const load = useCallback(async () => {
-    if (!active || state !== "ready" || read.current) return
+    if (!active || state !== "ready" || read.current || write.current) return
     const controller = new AbortController()
     read.current = controller
     setBusy(true)
@@ -214,7 +215,10 @@ export function TravelControls({
 
   useEffect(() => {
     void load()
-    return () => read.current?.abort()
+    return () => {
+      read.current?.abort()
+      read.current = null
+    }
   }, [load, poolId, version])
 
   const pendingPrompt = useMemo(() => {
@@ -240,23 +244,47 @@ export function TravelControls({
     if (write.current || state !== "ready" || !travel) return
     const controller = new AbortController()
     write.current = controller
+    const signature = JSON.stringify(body)
+    if (command.current?.signature !== signature)
+      command.current = { signature, key: createId(), uncertain: false }
+    const currentCommand = command.current
+    read.current?.abort()
+    read.current = null
     setBusy(true)
     setMessage("")
+    let saved = false
+    let next: TravelView | null = null
     try {
-      await api.updateTravel(poolId, body, createId(), controller.signal)
+      await api.updateTravel(poolId, body, currentCommand.key, controller.signal)
       if (controller.signal.aborted) return
-      setActivePrompt(null)
+      saved = true
+      command.current = null
+      next = await api.poolTravel(poolId, controller.signal)
+      if (controller.signal.aborted) return
       await onChanged()
-      await load()
     } catch (error) {
       if (controller.signal.aborted) return
       fail(error)
-      setMessage(errorText(error))
+      if (saved) {
+        next = null
+        setTravel(null)
+        setActivePrompt(null)
+        setMessage("Journey update saved. Refresh journey progress to see the latest status.")
+        void onChanged()
+      } else {
+        if (isUncertainMutation(error, currentCommand.uncertain)) currentCommand.uncertain = true
+        else command.current = null
+        setMessage(errorText(error))
+      }
     } finally {
       if (write.current === controller) {
         write.current = null
         setBusy(false)
       }
+    }
+    if (next) {
+      setActivePrompt(null)
+      setTravel(next)
     }
   }
 
@@ -286,7 +314,12 @@ export function TravelControls({
   }
 
   if (!travel && !message) return null
-  if (!travel) return message ? <Status error>{message}</Status> : null
+  if (!travel) return message ? (
+    <section aria-label="Travel progress">
+      <Status error>{message}</Status>
+      <Button type="button" disabled={!active || busy} onClick={() => void load()}>Refresh journey progress</Button>
+    </section>
+  ) : null
 
   const deadline = travel.pickupDeadline
   const sheetOpen = !!activePrompt && active && !interruptOpen
@@ -429,15 +462,15 @@ export function TravelControls({
           setInterruptReason("")
         }}
       >
-        <label className="field">
-          Reason
+        <FormField id="travel-interrupt-reason" label="Reason" hint="">
           <textarea
+            id="travel-interrupt-reason"
             value={interruptReason}
             onChange={(event) => setInterruptReason(event.target.value)}
             maxLength={300}
             rows={3}
           />
-        </label>
+        </FormField>
       </BottomSheetQuestion>
     </section>
   )

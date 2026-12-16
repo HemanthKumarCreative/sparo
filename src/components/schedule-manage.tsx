@@ -8,7 +8,15 @@ import type {
 import type { useRiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import { localTimestamp } from "../lib/time-zone";
-import { Button, Status } from "./ui";
+import { Button, FormField, Status } from "./ui";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { EmptyState } from "./workspace-ui";
 
 export function ScheduleManage({
   session,
@@ -271,21 +279,25 @@ export function ScheduleManage({
       )}
       {status === "OPEN" && editing && (
         <div className="trip-details-fields" aria-label="Edit schedule">
-          <label className="field">
-            Seats needed
-            <select
-              value={seatsNeeded}
-              onChange={(event) =>
-                setSeatsNeeded(Number(event.target.value) as 1 | 2)
+          <FormField id="schedule-seats" label="Seats needed" hint="">
+            <Select
+              value={String(seatsNeeded)}
+              onValueChange={(value) =>
+                setSeatsNeeded(Number(value) as 1 | 2)
               }
             >
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-            </select>
-          </label>
-          <label className="field">
-            Luggage units
+              <SelectTrigger id="schedule-seats">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">1</SelectItem>
+                <SelectItem value="2">2</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField id="schedule-luggage" label="Luggage units" hint="">
             <input
+              id="schedule-luggage"
               type="number"
               min={0}
               max={20}
@@ -294,15 +306,19 @@ export function ScheduleManage({
                 setLuggageUnits(Number(event.target.value) || 0)
               }
             />
-          </label>
-          <label className="field">
-            Flight note (optional)
+          </FormField>
+          <FormField
+            id="schedule-flight"
+            label="Flight note"
+            hint="Optional"
+          >
             <input
+              id="schedule-flight"
               value={flightNumber}
               maxLength={16}
               onChange={(event) => setFlightNumber(event.target.value)}
             />
-          </label>
+          </FormField>
           <label className="radio-option">
             <input
               type="checkbox"
@@ -315,15 +331,19 @@ export function ScheduleManage({
             <input
               type="checkbox"
               checked={verifiedOnly}
+              disabled={!session.profile?.contact_shared && !verifiedOnly}
               onChange={(event) => setVerifiedOnly(event.target.checked)}
             />
-            <span>Verified-contact preference</span>
+            <span>Only phone-verified riders</span>
           </label>
+          {!session.profile?.contact_shared && (
+            <p className="field-help">{verifiedOnly ? "Turn off the unavailable phone preference to save your changes." : "This preference is currently unavailable for your account."}</p>
+          )}
           <div className="action-row">
             <Button
               type="button"
               busy={busy}
-              disabled={state !== "ready"}
+              disabled={state !== "ready" || (verifiedOnly && !session.profile?.contact_shared)}
               onClick={() => void saveEdit()}
             >
               Save schedule edits
@@ -418,7 +438,11 @@ export function ScheduleManage({
         </>
       )}
       <h4>Activation proposals</h4>
-      {!proposals.length && <p>No shared activation proposals yet.</p>}
+      {!proposals.length ? (
+        <EmptyState icon="calendar" title="No activation proposals">
+          Shared activation proposals will appear here when someone starts one.
+        </EmptyState>
+      ) : null}
       <ul className="request-list">
         {proposals.map((proposal) => (
           <li className="match-card" key={proposal.proposalId}>

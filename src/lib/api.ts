@@ -1,2 +1,2 @@
-export { ApiError, errorText } from "./api/client"
+export { ApiError, errorText, isUncertainMutation } from "./api/client"
 export { RiderApi } from "./api/rider"

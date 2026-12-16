@@ -5,12 +5,13 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Sparo",
     short_name: "Sparo",
     description:
-      "Share a Spare, Save Every Mile. Match spare seats from the same starting point.",
-    start_url: "/",
+      "Plan routes and coordinate shared cabs with Sparo.",
+    id: "/",
+    scope: "/",
+    start_url: "/app",
     display: "standalone",
-    background_color: "#F0FDFA",
-    theme_color: "#0F766E",
-    orientation: "portrait-primary",
+    background_color: "#F4F8F5",
+    theme_color: "#08665C",
     icons: [
       {
         src: "/icons/icon.svg",
@@ -31,7 +32,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: "/icons/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

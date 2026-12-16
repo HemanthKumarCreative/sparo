@@ -403,8 +403,8 @@ label:has(> select) {
   line-height: 1.4;
   padding: 0.75rem 1.15rem;
   transition:
-    background-color 0.15s,
-    border-color 0.15s;
+    border-color var(--motion-fast),
+    transform var(--motion-fast);
   max-width: 100%;
 }
 .button-label {
@@ -423,7 +423,7 @@ label:has(> select) {
   background: transparent;
 }
 .button[data-intent="danger"][data-emphasis="outline"] {
-  border-color: #fecdd3;
+  border-color: var(--color-danger);
 }
 .button[data-intent="danger"][data-emphasis="outline"]:not(:disabled):hover,
 .button[data-intent="danger"][data-emphasis="ghost"]:not(:disabled):hover {
@@ -464,7 +464,7 @@ label:has(> select) {
 }
 .status[data-tone="error"] {
   background: var(--error-surface);
-  border-color: #fecdd3;
+  border-color: var(--color-danger);
   border-inline-start-color: var(--color-danger);
 }
 .status .button {

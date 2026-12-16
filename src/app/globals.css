@@ -1,181 +1,3 @@
-@layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "./tokens.generated.css";
-@import "tailwindcss/utilities.css" layer(utilities);
-* {
-  box-sizing: border-box;
-}
-/*
-  Scroll UX (mobile-first PWA):
-  - Default + phone shell / touch / ≤799px: hide scrollbar chrome (scroll still works)
-  - Fine-pointer desktop ≥800px: thin thumb, still hidden inside .app-phone
-  - Forced-colors: restore visible scrollbars (see below)
-*/
-html {
-  color-scheme: light;
-  overflow-x: clip;
-  scroll-behavior: smooth;
-  /* Keep anchored focus below fixed marketing / app chrome (WCAG focus-not-obscured) */
-  scroll-padding-top: calc(5.75rem + env(safe-area-inset-top, 0px));
-  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-}
-* {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-*::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
-@media (hover: hover) and (pointer: fine) and (min-width: 800px) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-muted) 50%, transparent)
-      transparent;
-    -ms-overflow-style: auto;
-  }
-  *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-    display: block;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background-color: color-mix(in srgb, var(--color-muted) 45%, transparent);
-    border-radius: 999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in srgb, var(--color-ink) 50%, transparent);
-  }
-  /* Phone shell stays native-clean even inside a desktop browser window */
-  .app-phone,
-  .app-phone * {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .app-phone::-webkit-scrollbar,
-  .app-phone *::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-    display: none;
-  }
-}
-:root {
-  --motion-fast: 150ms;
-  --motion-base: 220ms;
-  --motion-enter: 380ms;
-  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
-}
-body {
-  margin: 0;
-  color: var(--color-ink);
-  background: var(--color-background);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.55;
-  padding: max(0px, env(safe-area-inset-top)) max(0px, env(safe-area-inset-right))
-    max(0px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
-  overflow-x: clip;
-  overscroll-behavior-y: contain;
-  overscroll-behavior-x: none;
-}
-a,
-button,
-[role="button"],
-input,
-select,
-textarea,
-label {
-  touch-action: manipulation;
-}
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-h1,
-h2,
-p {
-  margin-top: 0;
-}
-h1,
-h2 {
-  font-family: var(--font-display);
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-}
-h1 {
-  font-size: clamp(1.8rem, 3vw, 2.5rem);
-  margin-bottom: 0.75rem;
-}
-h2 {
-  font-size: 1.2rem;
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input[type="radio"],
-label.radio-option {
-  -webkit-tap-highlight-color: transparent;
-}
-button:not(:disabled),
-a,
-input[type="radio"]:not(:disabled),
-label.radio-option:has(input:not(:disabled)) {
-  cursor: pointer;
-}
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 4px;
-}
-/* Keyboard skip link — must become visible on :focus (WCAG skip-links) */
-.sparo-skip-link {
-  position: absolute;
-  left: 1rem;
-  top: 1rem;
-  z-index: 60;
-  transform: translateY(-160%);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  padding: 0.75rem 1rem;
-  font: 600 0.875rem/1.4 var(--font-body);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 12%, transparent);
-}
-.sparo-skip-link:focus,
-.sparo-skip-link:focus-visible {
-  transform: translateY(0);
-  outline: 3px solid var(--color-focus);
-  outline-offset: 4px;
-}
-a {
-  color: var(--color-primary);
-}
-a:hover {
-  text-decoration-thickness: 2px;
-}
 .site-header,
 .app-layout,
 .site-footer {
@@ -1050,9 +872,7 @@ fieldset:disabled {
   .location-compose {
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-areas:
-      "map"
-      "details";
+    grid-template-areas: "search" "map" "details";
     gap: 0;
     margin-top: 0;
   }
@@ -1060,11 +880,9 @@ fieldset:disabled {
     position: relative;
   }
   .location-search-region {
-    grid-area: map;
-    z-index: 3;
+    grid-area: search;
     align-self: start;
-    padding: 0.75rem 0.75rem 0;
-    pointer-events: none;
+    padding: 0 .85rem;
   }
   .location-search-region > * {
     pointer-events: auto;
@@ -1078,45 +896,17 @@ fieldset:disabled {
     min-height: 18rem;
     border-radius: 1rem;
   }
-  /* Fill viewport between app header and bottom chrome — 8dp spacing rhythm. */
-  .trip-locating-shell .location-compose {
-    position: relative;
-  }
   .trip-locating-shell .location-map-shell .map-frame {
-    height: calc(
-      100dvh - 3.5rem - 4.5rem - env(safe-area-inset-bottom, 0px) -
-        env(safe-area-inset-top, 0px)
-    );
-    min-height: 18rem;
-    max-height: none;
+    height: clamp(17rem, 43dvh, 29rem);
     border-radius: 0;
     border-inline: 0;
     border-top: 0;
   }
   .trip-locating-shell .location-details-region {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    gap: 0.45rem;
-    padding: 1.75rem 0.85rem 0.75rem;
-    border-top: 0;
-    background: linear-gradient(
-      to top,
-      var(--color-surface) 0%,
-      var(--color-surface) 42%,
-      transparent 100%
-    );
-    pointer-events: none;
-  }
-  .trip-locating-shell .location-details-region > * {
-    pointer-events: auto;
+    padding: 0.85rem;
   }
   .trip-locating-shell .location-details-region-idle {
-    padding: 0;
-    background: none;
-    pointer-events: none;
+    display: none;
   }
   .location-sheet .place-input-group {
     min-height: 3rem;
@@ -1127,9 +917,6 @@ fieldset:disabled {
     padding-block: 0.45rem;
   }
   .place-action-toggle {
-    display: none !important;
-  }
-  .map-control-centre {
     display: none !important;
   }
   .trip-locating-stepper {
@@ -1202,43 +989,6 @@ fieldset:disabled {
     .trip-step-seg-btn {
       transition: none;
     }
-  }
-  .location-confirm-bar-sticky {
-    position: sticky;
-    bottom: calc(8.35rem + env(safe-area-inset-bottom, 0px));
-    z-index: 20;
-    margin-top: 0.25rem;
-    box-shadow: 0 -8px 24px rgb(15 61 76 / 0.1);
-  }
-  .map-controls.map-controls-zoom {
-    left: 0.75rem;
-    bottom: 0.85rem;
-  }
-  .map-controls.map-controls-actions {
-    right: 0.75rem;
-    bottom: 0.85rem;
-  }
-  .map-frame-with-chip .map-controls.map-controls-zoom,
-  .map-frame-with-chip .map-controls.map-controls-actions {
-    bottom: 4.5rem;
-  }
-  .trip-locating-shell .map-place-chip {
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0.85rem;
-  }
-  /* Keep chip clear of confirm CTA / details gradient */
-  .trip-locating-shell:has(.location-details-region:not(.location-details-region-idle))
-    .map-place-chip {
-    bottom: 5.75rem;
-  }
-  .trip-locating-shell:has(.location-details-region:not(.location-details-region-idle))
-    .map-frame-with-chip
-    .map-controls.map-controls-zoom,
-  .trip-locating-shell:has(.location-details-region:not(.location-details-region-idle))
-    .map-frame-with-chip
-    .map-controls.map-controls-actions {
-    bottom: 9.25rem;
   }
   .location-details-region {
     gap: 0.5rem;
@@ -3906,34 +3656,25 @@ button.ride-card:focus-visible {
   overflow: hidden;
 }
 .route-place-chips {
-  position: absolute;
-  top: 0.65rem;
-  left: 0.65rem;
-  right: 0.65rem;
-  z-index: 6;
   display: grid;
-  gap: 0.4rem;
-  pointer-events: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .4rem;
+  margin-bottom: .65rem;
 }
 .route-place-chip {
-  pointer-events: auto;
-  display: flex !important;
+  display: flex;
   align-items: center;
-  justify-content: flex-start !important;
-  gap: 0.55rem;
-  width: 100%;
+  gap: .55rem;
+  min-width: 0;
   min-height: 3rem;
-  padding: 0.5rem 0.75rem !important;
-  border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent) !important;
-  border-radius: var(--radius-control) !important;
-  background: color-mix(in srgb, var(--color-surface) 94%, transparent) !important;
-  color: var(--color-ink) !important;
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--color-ink) 8%, transparent),
-    0 10px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
-  backdrop-filter: blur(10px);
+  height: auto;
+  padding: .45rem .75rem;
   text-align: start;
+  color: var(--color-ink);
+  white-space: normal;
 }
+.route-place-chip .route-place-copy { flex: 1; }
+.route-place-chip svg { flex: none; color: var(--color-primary); }
 .route-place-chip:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 1px;
@@ -3958,12 +3699,11 @@ button.ride-card:focus-visible {
   color: var(--color-muted);
 }
 .route-place-label {
-  overflow: hidden;
-  font-size: 0.86rem;
+  font-size: .86rem;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--color-ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .trip-review-sheet {
   padding: 0 0.85rem 0.85rem;
@@ -4057,39 +3797,14 @@ button.ride-card:focus-visible {
 }
 @container app-phone (max-width: 48rem) {
   .trip-review-shell .trip-review {
-    min-height: calc(
-      100dvh - 4.5rem - env(safe-area-inset-bottom, 0px) -
-        env(safe-area-inset-top, 0px)
-    );
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-    gap: 0;
-  }
-  .trip-review-shell .trip-review-map {
-    flex: 1 1 auto;
     min-height: 0;
-  }
-  .trip-review-shell .trip-review {
-    padding-bottom: calc(11.5rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.5rem;
   }
   .trip-review-shell .trip-review-map .map-frame {
-    height: calc(
-      100dvh - 4.5rem - 11.75rem - env(safe-area-inset-bottom, 0px) -
-        env(safe-area-inset-top, 0px)
-    );
-    min-height: 14rem;
-    max-height: none;
+    height: clamp(12rem, 24dvh, 17rem);
+    min-height: 12rem;
     border-radius: 0;
     border-inline: 0;
-  }
-  .trip-review-panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
-    z-index: 35;
-    border-top: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
-    backdrop-filter: blur(10px);
   }
   .trip-review-sheet {
     flex: none;
@@ -4299,8 +4014,8 @@ input[type="checkbox"]:not(:disabled) {
   align-items: center;
   padding: 0.25rem 0.55rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
-  color: var(--color-primary);
+  background: var(--color-match-surface);
+  color: var(--color-match);
   font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -4452,14 +4167,6 @@ input[type="checkbox"]:not(:disabled) {
     grid-template-columns: 1fr;
     gap: 0.3rem;
   }
-}
-.not-found {
-  max-width: 40rem;
-  margin: 10vh auto;
-  padding: 2rem;
-}
-.not-found .button {
-  margin-top: 1rem;
 }
 @container app-phone (max-width: 48rem) {
   .site-header {

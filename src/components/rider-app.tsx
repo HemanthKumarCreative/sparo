@@ -9,18 +9,20 @@ import { TripPlanner } from "./trip-planner"
 import { MyRides } from "./my-rides"
 import { Onboarding } from "./onboarding"
 import { PwaInstallHint } from "./pwa-install-hint"
+import { NetworkNotice } from "./network-notice"
 import { Icon } from "./workspace-ui"
 import { BrandMark, BRAND_NAME } from "./brand"
 import { needsOnboarding } from "../lib/onboarding"
+import { isDemoMode } from "../lib/demo/mode"
+import { RouteIllustration } from "./route-illustration"
+import { InviteRecovery } from "./invite-recovery"
 import {
-  InviteRecovery,
   hasRideDeepLink,
   readJoinRequestDeepLink,
   readPoolDeepLink,
-} from "./invite-recovery"
+} from "../lib/ride-links"
 
-const tabButton =
-  "!flex !min-h-12 !w-full !flex-col !items-center !justify-center !gap-0.5 !rounded-xl !border-0 !px-2 !py-1.5 !text-[0.7rem] !font-semibold !text-[var(--color-muted)] aria-[current=page]:!bg-[color-mix(in_srgb,var(--color-primary)_12%,var(--color-surface))] aria-[current=page]:!text-[var(--color-primary)] [&_.button-label]:!flex [&_.button-label]:!flex-col [&_.button-label]:!items-center [&_.button-label]:!justify-center [&_.button-label]:!gap-0.5 [&_.icon]:!size-5";
+const tabButton = "rider-nav-button";
 
 export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const session = useRiderSession();
@@ -31,6 +33,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     [focusRideId, setFocusRideId] = useState<string | null>(null),
     [deepLinkNote, setDeepLinkNote] = useState(""),
     [rideDetailOpen, setRideDetailOpen] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const entryRouted = useRef(false)
   const hideAppTabs = screen === "rides" && rideDetailOpen
   const activeProfile =
@@ -44,6 +47,13 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       session.state === "expired" ||
       session.state === "error" ||
       setupNeeded)
+
+  useEffect(() => {
+    if (!inApp) return
+    const main = document.getElementById("main")
+    main?.scrollTo({ top: 0, behavior: "instant" })
+    if (screen === "profile") main?.querySelector<HTMLElement>(".profile-page h1")?.focus({ preventScroll: true })
+  }, [screen, inApp])
 
   const openRides = useCallback((poolId?: string) => {
     setRidesOpened(true)
@@ -105,7 +115,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   return (
     <div
       className={cn(
-        "flex min-h-0 flex-1 flex-col bg-background",
+        "rider-app flex min-h-0 flex-1 flex-col bg-background",
         !inApp && "sparo-auth-root",
       )}
     >
@@ -114,7 +124,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       </a>
       <header
         className={cn(
-          "relative z-20 shrink-0 border-b border-border bg-surface/88",
+          "rider-app-header relative z-20 shrink-0 border-b border-border bg-surface",
           inApp
             ? "mx-auto flex min-h-14 w-full items-center justify-between gap-4 px-4 py-2"
             : "flex min-h-14 w-full items-center px-4 py-3",
@@ -130,17 +140,22 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             <BrandMark />
             {BRAND_NAME}
           </span>
+          {isDemoMode() && <span className="demo-label">Demo</span>}
           {inApp && activeProfile ? (
-            <span
-              className="ms-auto flex items-center"
-              aria-label={activeProfile.display_name}
-              title={activeProfile.display_name}
+            <button
+              type="button"
+              className="rider-account ms-auto"
+              aria-label={`Open profile for ${activeProfile.display_name}`}
+              onClick={() => setScreen("profile")}
             >
               <span className="avatar" aria-hidden="true">
                 {activeProfile.display_name.slice(0, 1).toUpperCase()}
               </span>
-            </span>
-          ) : null}
+              <span className="rider-account-name">{activeProfile.display_name}</span>
+            </button>
+          ) : (
+            <a className="auth-guide-link ms-auto" href="/install" target="_blank" rel="noopener noreferrer">Install guide <span className="sr-only">(new tab)</span></a>
+          )}
         </div>
       </header>
 
@@ -150,8 +165,8 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             id="main"
             data-screen={screen}
             className={cn(
-              "mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain px-4 pt-3 pb-3 max-[380px]:px-3",
-              screen === "trip" && "!px-0 !pt-0 !pb-0",
+              "rider-app-main mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain px-4 pt-3 pb-3 max-[380px]:px-3",
+              screen === "trip" && "rider-main--trip",
               /* 16 gutter / 16 top / 8 bottom — same 8dp steps as ride cards */
               screen === "rides" && "px-4 pt-4 pb-2 max-[380px]:px-3",
               hideAppTabs && "pb-0",
@@ -160,6 +175,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             tabIndex={-1}
           >
             <section className="min-w-0 w-full" aria-label={BRAND_NAME}>
+              <NetworkNotice />
               {session.message && session.state !== "ready" && (
                 <div className="reconnect mb-4">
                   <Status error>{session.message}</Status>
@@ -211,8 +227,9 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             </section>
           </main>
           {!hideAppTabs ? (
-            <footer className="relative z-40 shrink-0 border-t border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-surface)_96%,transparent)] shadow-[0_-4px_12px_rgb(15_61_76/0.05)] backdrop-blur-sm">
+            <footer className="rider-app-footer relative z-40 shrink-0 border-t border-border bg-surface">
               <div className="mx-auto w-full px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+                <p className="rider-nav-label">Workspace</p>
                 <nav
                   className="grid grid-cols-3 gap-1"
                   aria-label={`${BRAND_NAME} sections`}
@@ -253,6 +270,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                     <span>Your profile</span>
                   </Button>
                 </nav>
+                <a className="rider-install-link" href="/install" target="_blank" rel="noopener noreferrer">Install guide <span className="sr-only">(new tab)</span></a>
               </div>
             </footer>
           ) : null}
@@ -260,20 +278,40 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       ) : (
         <main
           id="main"
-          className="sparo-auth-shell relative flex flex-1 flex-col justify-center px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
+          className="sparo-auth-shell relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom,0px))]"
           tabIndex={-1}
         >
-          <div className="relative z-10 mx-auto w-full max-w-md">
+          <div className="auth-layout relative z-10 m-auto w-full">
+            <aside className="auth-story" aria-label="About Sparo">
+              <p className="site-kicker"><span aria-hidden="true" /> Shared travel coordination</p>
+              <h2>One route. More ways to share.</h2>
+              <p>Plan your journey and review compatible rides before you decide to join.</p>
+              <RouteIllustration />
+            </aside>
+            <div className="auth-form">
             <section
               aria-label="Get started"
               aria-busy={session.booting || undefined}
             >
-              {session.booting ? (
-                <p className="sr-only">Checking your session…</p>
+              {session.booting || (session.state === "ready" && !session.profile) ? (
+                <div className="session-recovery">
+                  {session.message && !retrying ? (
+                    <>
+                      <h1>We couldn’t load your profile</h1>
+                      <Status error>{session.message}</Status>
+                      <Button type="button" onClick={async () => {
+                        setRetrying(true)
+                        try { await session.refresh(true) } catch { /* The session supplies the error. */ }
+                        finally { setRetrying(false) }
+                      }}>Retry loading profile</Button>
+                    </>
+                  ) : <p role="status">Checking your session…</p>}
+                </div>
               ) : showOnboarding ? (
                 <Onboarding session={session} />
               ) : null}
             </section>
+            </div>
           </div>
         </main>
       )}

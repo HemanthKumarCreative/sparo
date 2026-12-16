@@ -8,11 +8,13 @@ import {
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
 import { needsOnboarding } from "../lib/onboarding"
+import { genderLabels } from "../lib/profile-labels"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { DEMO_OTP_CODE, isDemoMode } from "../lib/demo/mode"
 import { errorText } from "../lib/api"
-import { BRAND_NAME, BRAND_TAGLINE } from "./brand"
+import { BRAND_NAME } from "./brand"
 import { Button, FormField, Status } from "./ui"
+import { Icon } from "./workspace-ui"
 import {
   Select,
   SelectContent,
@@ -28,13 +30,6 @@ type Step = "welcome" | "phone" | "otp" | "name" | "gender"
 const COUNTRY_CODE = "+91"
 const NATIONAL_LEN = 10
 const RESEND_COOLDOWN_MS = 30_000
-
-const genderLabels: Record<Profile["gender"], string> = {
-  UNDISCLOSED: "Prefer not to say",
-  WOMAN: "Woman",
-  MAN: "Man",
-  OTHER: "Another identity",
-}
 
 const toNationalDigits = (value: string) => {
   const digits = value.replace(/\D/g, "")
@@ -299,7 +294,7 @@ export const Onboarding = ({ session }: { session: Session }) => {
 
   const subtitle =
     step === "welcome"
-      ? BRAND_TAGLINE
+      ? "Plan a route, review compatible rides and coordinate a shared cab."
       : step === "phone"
         ? isDemoMode()
           ? "Demo mode — any Indian mobile works."
@@ -311,11 +306,7 @@ export const Onboarding = ({ session }: { session: Session }) => {
             : "Used only for women-only ride preferences."
 
   return (
-    <div className="sparo-sign-in relative overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface p-6 shadow-[0_12px_40px_color-mix(in_srgb,var(--color-ink)_8%,transparent)] sm:p-8">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(120%_80%_at_0%_0%,color-mix(in_srgb,var(--color-accent)_85%,transparent),transparent_70%)]"
-        aria-hidden="true"
-      />
+    <div className="sparo-sign-in relative overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface p-6 sm:p-8">
       <div className="relative grid gap-6">
         <div className="grid gap-3">
           <div
@@ -344,6 +335,17 @@ export const Onboarding = ({ session }: { session: Session }) => {
           </p>
         </div>
 
+        {step === "welcome" && (
+          <div className="onboarding-route" aria-hidden="true">
+            <span className="onboarding-route-end" />
+            <span className="onboarding-route-line" />
+            <span className="onboarding-route-car">
+              <Icon name="car" size="md" />
+            </span>
+            <span className="onboarding-route-line" />
+            <span className="onboarding-route-end onboarding-route-end-last" />
+          </div>
+        )}
         <div className="grid gap-1.5">
           <h1
             ref={titleRef}
@@ -372,16 +374,19 @@ export const Onboarding = ({ session }: { session: Session }) => {
         ) : null}
 
         {step === "welcome" ? (
-          <Button
-            type="button"
-            className="!min-h-12 !w-full !font-medium"
-            onClick={() => {
-              setFieldError("")
-              setStep("phone")
-            }}
-          >
-            Continue
-          </Button>
+          <div className="grid gap-3">
+            <Button
+              type="button"
+              className="!min-h-12 !w-full"
+              onClick={() => {
+                setFieldError("")
+                setStep("phone")
+              }}
+            >
+              Continue
+            </Button>
+            <a className="onboarding-about" href="/welcome#how-it-works">See how Sparo works</a>
+          </div>
         ) : null}
 
         {step === "phone" ? (
@@ -412,7 +417,7 @@ export const Onboarding = ({ session }: { session: Session }) => {
                   inputMode="numeric"
                   autoComplete="tel-national"
                   enterKeyHint="send"
-                  maxLength={NATIONAL_LEN}
+                  maxLength={24}
                   placeholder="9876543210"
                   value={national}
                   disabled={busy !== null}

@@ -7,22 +7,27 @@ import {
   STANDALONE_QUERY,
   canUseRiderApp,
 } from "../lib/device"
-import { cn } from "@/lib/utils"
-import { MarketingLanding } from "./marketing-landing"
+import dynamic from "next/dynamic"
+import type { MapConfig } from "../../map-config.mjs"
+import { hasRideDeepLink } from "../lib/ride-links"
+
+const RiderWorkspace = dynamic(() => import("./rider-workspace"), {
+  loading: () => <Opening />,
+})
 
 type GateMode = "loading" | "app" | "marketing"
 
 /**
- * Desktop/laptop browsers → marketing landing.
+ * Desktop/laptop browsers → marketing, except when opening a ride link.
  * Phone/tablet/PWA → rider app inside the app-phone shell so container
  * queries, fixed chrome, and Plan a ride layout keep working.
  */
-export const DeviceGate = ({ children }: { children: ReactNode }) => {
+export const DeviceGate = ({ children, mapConfig }: { children: ReactNode; mapConfig: MapConfig | null }) => {
   const [mode, setMode] = useState<GateMode>("loading")
 
   useEffect(() => {
     const sync = () => {
-      setMode(canUseRiderApp() ? "app" : "marketing")
+      setMode(canUseRiderApp() || hasRideDeepLink() ? "app" : "marketing")
     }
     sync()
 
@@ -41,7 +46,12 @@ export const DeviceGate = ({ children }: { children: ReactNode }) => {
     }
   }, [])
 
-  if (mode === "loading") {
+  if (mode === "loading") return <Opening />
+  if (mode === "marketing") return children
+  return <RiderWorkspace mapConfig={mapConfig} />
+}
+
+function Opening() {
     return (
       <div
         className="grid min-h-[100dvh] place-items-center gap-3 bg-background px-6"
@@ -56,25 +66,4 @@ export const DeviceGate = ({ children }: { children: ReactNode }) => {
         </p>
       </div>
     )
-  }
-
-  if (mode === "marketing") {
-    return <MarketingLanding />
-  }
-
-  return (
-    <div className="min-h-[100dvh] bg-background">
-      <div
-        className={cn(
-          "app-phone relative mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[27rem] flex-col overflow-x-clip overflow-y-hidden",
-          "@container/app-phone",
-          /* Containing block so position:fixed chrome stays inside the phone column. */
-          "transform-gpu",
-          "[--spacing-page-max:100%]",
-        )}
-      >
-        {children}
-      </div>
-    </div>
-  )
 }

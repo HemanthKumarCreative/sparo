@@ -1,10 +1,19 @@
 "use client"
 import { createId } from "@/lib/id"
 import { useState } from "react"
+import { otherRiders } from "../lib/rider-label"
 import type { MemberPool } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, FormField, Status } from "./ui"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select"
+import { EmptyState } from "./workspace-ui"
 
 const categories = [
   { value: "HARASSMENT", label: "Harassment or intimidation" },
@@ -24,18 +33,19 @@ export function ReportHelp({
   active: boolean
 }) {
   const { api, state } = session
-  const [subjectId, setSubjectId] = useState("")
+  const [selection, setSubjectId] = useState("")
   const [category, setCategory] = useState<(typeof categories)[number]["value"]>(
     "SAFETY",
   )
   const [note, setNote] = useState("")
-  const [preserve, setPreserve] = useState(true)
+  const [preserve, setPreserve] = useState(false)
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
-  const coRiders = pool.riders.filter((r) => r.riderId !== session.profile?.id)
+  const coRiders = otherRiders(pool.riders, session.profile?.id)
+  const subjectId = coRiders.find(rider => rider.riderId === selection)?.riderId ?? ""
 
   const submit = async (alsoBlock: boolean) => {
-    if (busy || state !== "ready" || !subjectId) return
+    if (!active || busy || state !== "ready" || !subjectId) return
     setBusy(true)
     setMessage("")
     try {
@@ -64,6 +74,8 @@ export function ReportHelp({
       }
       setMessage(text)
       setNote("")
+      setSubjectId("")
+      setPreserve(false)
     } catch (error) {
       setMessage(errorText(error))
     } finally {
@@ -75,7 +87,7 @@ export function ReportHelp({
     <section aria-label="Safety and reporting" className="safety-section">
       <h3>Safety and reporting</h3>
       <p className="field-help">
-        CoStride does not provide staffed emergency response. For immediate
+        Sparo does not provide staffed emergency response. For immediate
         danger, use your device&apos;s emergency call (for example 112 in
         India) or local emergency services.
       </p>
@@ -92,7 +104,9 @@ export function ReportHelp({
         </Button>
       </div>
       {!coRiders.length ? (
-        <p>Reports require another participant on this trip.</p>
+        <EmptyState icon="shield" title="No co-riders to report">
+          Reports require another participant on this trip.
+        </EmptyState>
       ) : (
         <>
           <FormField
@@ -101,19 +115,22 @@ export function ReportHelp({
             hint="Only riders who shared this trip can be reported."
             error=""
           >
-            <select
-              id="report-subject"
-              value={subjectId}
+            <Select
+              value={subjectId || undefined}
               disabled={!active || busy}
-              onChange={(event) => setSubjectId(event.target.value)}
+              onValueChange={setSubjectId}
             >
-              <option value="">Select a co-rider</option>
-              {coRiders.map((rider, index) => (
-                <option key={rider.riderId} value={rider.riderId}>
-                  Co-rider {index + 1}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="report-subject">
+                <SelectValue placeholder="Select a co-rider" />
+              </SelectTrigger>
+              <SelectContent>
+                {coRiders.map((rider) => (
+                  <SelectItem key={rider.riderId} value={rider.riderId}>
+                    {rider.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
           <FormField
             id="report-category"
@@ -121,22 +138,24 @@ export function ReportHelp({
             hint=""
             error=""
           >
-            <select
-              id="report-category"
+            <Select
               value={category}
               disabled={!active || busy}
-              onChange={(event) =>
-                setCategory(
-                  event.target.value as (typeof categories)[number]["value"],
-                )
+              onValueChange={(value) =>
+                setCategory(value as (typeof categories)[number]["value"])
               }
             >
-              {categories.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="report-category">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
           <FormField
             id="report-note"

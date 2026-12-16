@@ -6,6 +6,8 @@ import type { MapConfig } from "../../map-config.mjs"
 import { stitchRouteToPins } from "../lib/route-display"
 import { mapStyle } from "../lib/map-style"
 import { Button, Status } from "./ui"
+import { MapCredits } from "./map-credits"
+import { Icon } from "./workspace-ui"
 
 type Stop = { point: Point; label: string }
 type LngLat = [number, number]
@@ -71,6 +73,7 @@ export function TripContextMap({
     if (!config || !element.current) return
     let cancelled = false
     let failed = false
+    let loaded = false
     setStatus("loading")
     const timeout = setTimeout(() => {
       if (!cancelled) {
@@ -116,6 +119,7 @@ export function TripContextMap({
         markers.current = [pickupMarker, dropMarker]
         instance.on("load", () => {
           if (cancelled) return
+          loaded = true
           const color = getComputedStyle(document.documentElement)
             .getPropertyValue("--color-primary")
             .trim()
@@ -136,7 +140,7 @@ export function TripContextMap({
           if (!failed) setStatus("ready")
         })
         instance.on("error", () => {
-          if (!cancelled) {
+          if (!cancelled && !loaded) {
             failed = true
             clearTimeout(timeout)
             setStatus("failed")
@@ -159,7 +163,9 @@ export function TripContextMap({
   useEffect(() => {
     const instance = map.current
     if (!instance || status !== "ready") return
+    let cancelled = false
     void import("maplibre-gl").then(({ LngLatBounds, GeoJSONSource }) => {
+      if (cancelled || map.current !== instance) return
       const source = instance.getSource("context-route")
       if (source instanceof GeoJSONSource)
         source.setData(line(pickup.point, drop.point, geometry))
@@ -171,48 +177,62 @@ export function TripContextMap({
       )
       instance.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 })
     })
-  }, [pickupKey, dropKey, geometryKey, status, pickup, drop, geometry])
+    return () => { cancelled = true }
+    // Structurally equal stops are recreated by the planner on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickupKey, dropKey, geometryKey, status])
 
+  useEffect(() => {
+    if (status === "ready") map.current?.getCanvas().setAttribute("aria-label",
+      `Route from ${pickup.label} to ${drop.label}. Drag to move the map.`)
+  }, [pickup.label, drop.label, status])
+
+  const chips = (
+    <div className="route-place-chips">
+      {(
+        [
+          ["pickup", "Pickup", pickup.label],
+          ["drop", "Destination", drop.label],
+        ] as const
+      ).map(([kind, title, label]) => (
+        <Button
+          key={kind}
+          type="button"
+          emphasis="outline"
+          className="route-place-chip"
+          data-kind={kind}
+          onClick={() => onEdit(kind)}
+        >
+          <span className="sr-only">Change </span>
+          <span className="route-place-mark" data-kind={kind} aria-hidden="true" />
+          <span className="route-place-copy">
+            <span className="route-place-title">{title}</span>
+            <span className="route-place-label">{label}</span>
+          </span>
+          <Icon name="pencil" size="sm" />
+        </Button>
+      ))}
+    </div>
+  )
   if (!config)
     return (
-      <p className="map-fallback">
-        The map is unavailable. Pickup and drop stay listed below.
-      </p>
+      <section className="route-no-map" aria-label="Your stops">
+        {chips}
+        <p className="field-help">Map unavailable. Select either stop to change it.</p>
+      </section>
     )
 
   return (
     <div className="trip-review-map">
+      {chips}
       <div className="map-frame" aria-busy={status === "loading"}>
         <div ref={element} className="location-map" />
-        <div className="route-place-chips">
-          {(
-            [
-              ["drop", "Destination", drop.label],
-              ["pickup", "Pickup", pickup.label],
-            ] as const
-          ).map(([kind, title, label]) => (
-            <Button
-              key={kind}
-              type="button"
-              emphasis="outline"
-              className="route-place-chip"
-              data-kind={kind}
-              onClick={() => onEdit(kind)}
-              aria-label={`Change ${title.toLowerCase()}, ${label}`}
-            >
-              <span className="route-place-mark" data-kind={kind} aria-hidden="true" />
-              <span className="route-place-copy">
-                <span className="route-place-title">{title}</span>
-                <span className="route-place-label">{label}</span>
-              </span>
-            </Button>
-          ))}
-        </div>
         {status === "loading" && (
           <div className="map-message" role="status">
             Loading map…
           </div>
         )}
+        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
       {status === "failed" && (
         <Status error>

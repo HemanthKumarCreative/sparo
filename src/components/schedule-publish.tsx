@@ -3,7 +3,7 @@ import { createId } from "@/lib/id"
 import { useEffect, useRef, useState } from "react";
 import type { ScheduleDetails } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
-import { ApiError, errorText } from "../lib/api";
+import { errorText, isUncertainMutation } from "../lib/api";
 import { localTimestamp } from "../lib/time-zone";
 import { Button, Status } from "./ui";
 
@@ -13,12 +13,16 @@ export function SchedulePublish({
   session,
   active,
   onOpenRides,
+  onPublished,
+  onPendingChange,
 }: {
   details: ScheduleDetails;
   timeZone: string;
   session: ReturnType<typeof useRiderSession>;
   active: boolean;
   onOpenRides: () => void;
+  onPublished?: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -28,6 +32,9 @@ export function SchedulePublish({
     ),
     request = useRef<AbortController | null>(null),
     mounted = useRef(true);
+  useEffect(() => {
+    onPendingChange?.(busy || uncertain);
+  }, [busy, uncertain, onPendingChange]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -52,14 +59,12 @@ export function SchedulePublish({
       if (controller.signal.aborted || !mounted.current) return;
       pending.current = null;
       setUncertain(false);
+      onPublished?.();
       onOpenRides();
     } catch (error) {
       if (controller.signal.aborted || !mounted.current) return;
       session.fail(error);
-      const unknown =
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status >= 500;
+      const unknown = isUncertainMutation(error, uncertain);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
       setMessage(
@@ -114,7 +119,7 @@ export function SchedulePublish({
         >
           {uncertain ? "Retry scheduled publishing" : "Publish scheduled trip"}
         </Button>
-        <Button type="button" emphasis="outline" onClick={onOpenRides}>
+        <Button type="button" emphasis="outline" disabled={busy} onClick={onOpenRides}>
           My rides
         </Button>
       </div>

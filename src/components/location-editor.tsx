@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { type Point, type LocationDraft } from "@costride/shared";
+import { pointSchema, type Point, type LocationDraft } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { ApiError } from "../lib/api";
 import {
@@ -10,7 +10,7 @@ import {
   type Observation,
 } from "../lib/location";
 import type { useRiderSession } from "../lib/use-rider-session";
-import { Button, Status } from "./ui";
+import { Button, FormField, Status } from "./ui";
 import { LocationMap } from "./location-map";
 import { PlaceCredits } from "./place-credits";
 import { useAutomaticPickup } from "../lib/use-automatic-pickup";
@@ -21,6 +21,50 @@ import {
 import { PlaceSearchCombobox } from "./place-search-combobox";
 import { placeLines } from "../lib/place-label";
 import { cn } from "@/lib/utils";
+
+export type PlaceCaption = { label: string; credits: string[] }
+
+function CoordinateEntry({ disabled, onEdit, onChoose }: {
+  disabled: boolean
+  onEdit: () => void
+  onChoose: (point: Point) => void
+}) {
+  const [error, setError] = useState("")
+  const details = useRef<HTMLDetailsElement>(null)
+  return (
+    <details ref={details} className="coordinate-entry">
+      <summary onClick={onEdit}>Enter coordinates</summary>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        const decimal = (name: string) => {
+          const input = String(form.get(name) ?? "").trim()
+          return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(input) ? Number(input) : NaN
+        }
+        const result = pointSchema.safeParse({ lat: decimal("lat"), lng: decimal("lng") })
+        if (!result.success) {
+          setError("Enter latitude from −90 to 90 and longitude from −180 to 180 in decimal degrees.")
+          return
+        }
+        setError("")
+        onChoose(result.data)
+        if (details.current) {
+          details.current.open = false
+          details.current.querySelector("summary")?.focus()
+        }
+      }}>
+        <FormField id="manual-lat" label="Latitude" hint="−90 to 90">
+          <input id="manual-lat" name="lat" maxLength={24} aria-describedby="manual-lat-help" disabled={disabled} />
+        </FormField>
+        <FormField id="manual-lng" label="Longitude" hint="−180 to 180">
+          <input id="manual-lng" name="lng" maxLength={24} aria-describedby="manual-lng-help" disabled={disabled} />
+        </FormField>
+        {error && <Status error>{error}</Status>}
+        <Button type="submit" emphasis="outline" disabled={disabled}>Use coordinates</Button>
+      </form>
+    </details>
+  )
+}
 
 export function LocationEditor({
   kind,
@@ -41,7 +85,7 @@ export function LocationEditor({
   /** Camera context for an unset drop — never applied as the drop pin. */
   mapBias?: Point | null;
   /** Rider picked a place. Not called when a saved pin is only displayed. */
-  onPlaceChosen?: () => void;
+  onPlaceChosen?: (caption: PlaceCaption) => void;
 }) {
   const label = kind === "pickup" ? "pickup" : "destination",
     { api, fail, state } = session,
@@ -156,18 +200,7 @@ export function LocationEditor({
               ? ""
               : "No nearby address found. Your selected pin remains valid.",
           )
-          if (label && current.current.source !== "SEARCH") {
-            const clipped = label.slice(0, 200)
-            const prior = current.current
-            const nextQuery = prior.query || clipped
-            // Skip no-op patches so reverse geocode cannot dirty-loop autosave.
-            if (prior.landmark === clipped && prior.query === nextQuery) return
-            change.current({
-              ...prior,
-              landmark: clipped,
-              query: nextQuery,
-            })
-          }
+
         })
         .catch((caught) => {
           if (!controller.signal.aborted) {
@@ -187,7 +220,6 @@ export function LocationEditor({
     point: Point,
     source: NonNullable<LocationDraft["source"]>,
     observation?: Observation,
-    placeLabel?: string,
   ) {
     automatic.cancel();
     if (source !== "SEARCH") {
@@ -196,16 +228,11 @@ export function LocationEditor({
     }
     const observedAt =
       observation?.observedAt ?? new Date().toISOString()
-    const named = (placeLabel || "").trim().slice(0, 200)
-    // Search keeps the chosen place name. Map/GPS clear the old name so reverse geocode can fill it.
-    const landmark =
-      named ||
-      (source === "SEARCH" ? current.current.landmark.trim().slice(0, 200) : "")
-    const query =
-      named ||
-      (source === "SEARCH"
-        ? current.current.query.trim().slice(0, 200)
-        : current.current.query.trim().slice(0, 200))
+    // Provider results are display-only. Keep the rider's own search text.
+    searchActive.current = false
+    setResults([])
+    setSearchCredits([])
+    setSearchError("")
     change.current({
       ...current.current,
       point,
@@ -216,16 +243,15 @@ export function LocationEditor({
       accuracyM: observation?.accuracyM ?? null,
       // Selection / drag / GPS only place the pin. Rider confirms explicitly.
       confirmedAt: null,
-      landmark,
-      query: query || landmark,
+      landmark: "",
+      query: source === "SEARCH" ? current.current.query : "",
     })
     setError("")
   }
   function confirmPlace() {
     const point = current.current.point
     if (!point || locked) return
-    if (area === "outside" || area === "unavailable" || area === "checking")
-      return
+    if (area !== "inside") return
     const confirmedAt = new Date().toISOString()
     change.current({
       ...current.current,
@@ -235,7 +261,7 @@ export function LocationEditor({
       confirmedAt,
     })
     setError("")
-    onPlaceChosen?.()
+    onPlaceChosen?.({ label: pinLabel, credits: selectedPlace ? selectedCredits : credits })
   }
   function begin(kind: NonNullable<typeof busy>) {
     if (flight.current || disabled) return null;
@@ -280,7 +306,7 @@ export function LocationEditor({
       const place = await api.placeDetails(id, controller.signal);
       if (!alive.current || controller.signal.aborted) return;
       setSelectedCredits(place.attributionHtml);
-      choose(place.point, "SEARCH", undefined, place.label);
+      choose(place.point, "SEARCH");
     } catch (caught) {
       if (alive.current && !controller.signal.aborted) {
         fail(caught);
@@ -317,10 +343,9 @@ export function LocationEditor({
     change.current({ ...current.current, query: "" });
   }
   const placeName =
-    value.landmark ||
     selectedPlace?.label ||
-    value.query ||
-    (nearby ? nearby : "")
+    nearby ||
+    value.landmark
   const locateError =
     error &&
     (busy === null || busy === "location") &&
@@ -373,8 +398,7 @@ export function LocationEditor({
   const lowAccuracy =
     !!value.point &&
     value.source === "BROWSER" &&
-    value.accuracyM !== null &&
-    value.accuracyM > 40
+    (value.accuracyM === null || value.accuracyM > 40)
   const pinLabel =
     placeName ||
     (value.point
@@ -384,9 +408,7 @@ export function LocationEditor({
   const canConfirm =
     !!value.point &&
     !locked &&
-    area !== "outside" &&
-    area !== "unavailable" &&
-    area !== "checking"
+    area === "inside"
   const detailsActive =
     !!value.point ||
     !!locateError ||
@@ -433,17 +455,14 @@ export function LocationEditor({
 
       {lowAccuracy ? (
         <p className="m-0 text-[0.78rem] text-muted">
-          Low GPS accuracy (~{Math.ceil(value.accuracyM!)} m). Nudge the map if
-          needed.
+          {value.accuracyM === null ? "GPS accuracy is unknown." : `GPS accuracy is about ${Math.ceil(value.accuracyM)} m.`} Check the pin before confirming.
         </p>
       ) : null}
 
       {reverseMessage ? (
-        <p className="field-help max-md:hidden">{reverseMessage}</p>
+        <p className="field-help">{reverseMessage}</p>
       ) : null}
-      <div className="max-md:hidden">
-        <PlaceCredits html={credits} />
-      </div>
+      <PlaceCredits html={credits} />
 
       {area === "outside" ? (
         <Status error>Outside the service area. Move the pin.</Status>
@@ -463,12 +482,22 @@ export function LocationEditor({
 
       {value.point ? (
         <div className="location-confirm-bar location-confirm-bar-sticky">
-          <div className="location-pin-summary">
+          <div className="location-pin-summary" role="status">
             <p className="location-pin-title">{pinLines.primary}</p>
+            {value.source === "MANUAL" && placeName && (
+              <p className="location-pin-meta">{value.point.lat}, {value.point.lng}</p>
+            )}
             {pinLines.secondary ? (
               <p className="location-pin-meta">{pinLines.secondary}</p>
             ) : null}
           </div>
+          <details className="stop-name">
+            <summary>{value.landmark || "Add a short name for this stop"}</summary>
+            <FormField id="stop-name" label="Stop name (optional)" hint="Use a landmark co-riders can recognise. Leave out private details.">
+              <input id="stop-name" maxLength={200} value={value.landmark} disabled={locked} aria-describedby="stop-name-help"
+                onChange={event => change.current({ ...current.current, landmark: event.target.value })} />
+            </FormField>
+          </details>
           {area === "checking" ? (
             <p className="location-gps-note" role="status">
               Checking service area…
@@ -490,6 +519,7 @@ export function LocationEditor({
   return (
     <div
       data-menu-open={menuOpen || undefined}
+      data-without-map={!config || undefined}
       className="location-sheet"
     >
       <h2 className="mb-1 text-[1.4rem] max-md:sr-only">
@@ -497,7 +527,16 @@ export function LocationEditor({
       </h2>
 
       <div className="location-compose">
-        <div className="location-search-region">{searchBlock}</div>
+        <div className="location-search-region">
+          {searchBlock}
+          {!value.point && !menuOpen && <p className="field-help stop-hint">
+            {kind === "pickup" ? "Choose a meeting point you can describe, like a terminal exit." : "Try a station, airport or a nearby landmark."}
+          </p>}
+          <CoordinateEntry disabled={locked} onEdit={automatic.cancel} onChoose={(point) => choose(point, "MANUAL")} />
+          {!config && kind === "pickup" && (
+            <Button emphasis="outline" disabled={locked} busy={busy === "location" || automatic.pending} onClick={useLocation}>Use current location</Button>
+          )}
+        </div>
         <div
           className={cn(
             "location-map-region",

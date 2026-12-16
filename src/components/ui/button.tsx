@@ -4,7 +4,7 @@ import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] text-sm font-semibold transition-colors duration-[var(--motion-base,220ms)] disabled:cursor-not-allowed disabled:opacity-60",
+  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] text-sm font-semibold transition-[border-color,transform] duration-[var(--motion-base,220ms)] disabled:cursor-not-allowed disabled:opacity-60",
   {
     variants: {
       emphasis: {

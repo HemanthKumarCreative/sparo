@@ -3,11 +3,11 @@ import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JoinInboxData, JoinReview, MemberPool } from "@costride/shared";
 import type { useRiderSession } from "../lib/use-rider-session";
-import { ApiError, errorText } from "../lib/api";
+import { errorText, isUncertainMutation } from "../lib/api";
 import { localTimeCompact, localTimestamp } from "../lib/time-zone"
 import { activityRealtime } from "../lib/activity-realtime";
 import { Button, Status } from "./ui";
-import { EmptyState } from "./workspace-ui";
+import { Disclosure, EmptyState } from "./workspace-ui";
 
 const duration = (seconds: number) => `${Math.ceil(seconds / 60)} min`;
 export function JoinProposal({
@@ -363,8 +363,7 @@ export function JoinInbox({
       if (controller.signal.aborted || !mounted.current) return;
       fail(e);
       setError(true);
-      const unknown =
-        !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+      const unknown = isUncertainMutation(e, uncertain);
       setUncertain(unknown);
       if (!unknown) {
         pending.current = null;
@@ -532,10 +531,10 @@ export function JoinInbox({
         </div>
       ) : null}
       {historyCount > 0 && !review ? (
-        <details className="join-history">
-          <summary>
-            {historyCount} closed request{historyCount === 1 ? "" : "s"}
-          </summary>
+        <Disclosure
+          title={`${historyCount} closed request${historyCount === 1 ? "" : "s"}`}
+          className="join-history"
+        >
           {rejectedRequests.length > 0 ? (
             <ul
               className="join-request-list"
@@ -588,7 +587,7 @@ export function JoinInbox({
               ))}
             </ul>
           ) : null}
-        </details>
+        </Disclosure>
       ) : null}
       {review ? (
         <section

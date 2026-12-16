@@ -17,7 +17,7 @@ export const isStandaloneDisplay = () => {
 
 /**
  * Whether this device may run the rider app (OTP, trips, live rides).
- * Desktop/laptop browsers get marketing only.
+ * Desktop visits to / usually get marketing; /app and ride links open the workspace.
  * Installed PWA (standalone) always gets the app.
  */
 export const canUseRiderApp = () => {

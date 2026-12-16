@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { MemberPool, OwnJoinRequest } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError, errorText } from "../lib/api"
+import { errorText, isUncertainMutation } from "../lib/api"
 import { deviceTimeZone, localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduledListings } from "./scheduled-listings"
@@ -67,6 +67,9 @@ const isArchivedRide = (pool: MemberPool, now: number) => {
     return false
   return now >= approximateDropAtMs(pool)
 }
+
+const isTerminalRide = (pool: MemberPool) =>
+  ["COMPLETED", "SETTLED", "CANCELLED", "EXPIRED"].includes(pool.status)
 
 const requestTone = (status: OwnJoinRequest["status"]) => {
   if (status === "PENDING") return "live"
@@ -172,7 +175,7 @@ export function MyRides({
       setSelectedRideId((prev) => {
         if (hasFocused) return focused
         if (!prev) return null
-        return selectable.some((item) => item.id === prev) ? prev : null
+        return activePools.pools.some((item) => item.id === prev && (!isArchivedRide(item, Date.now()) || isTerminalRide(item))) ? prev : null
       })
       if (
         cancellation.current &&
@@ -290,10 +293,7 @@ export function MyRides({
     } catch (error) {
       if (!mounted.current || controller.signal.aborted) return
       fail(error)
-      const unknown =
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status >= 500
+      const unknown = isUncertainMutation(error, uncertain)
       setUncertain(unknown)
       if (!unknown) {
         cancellation.current = null
@@ -335,7 +335,7 @@ export function MyRides({
       ? archivedPools
       : archivedPools.slice(0, ARCHIVED_PREVIEW_COUNT)
   const selectedPool =
-    activePools.find((item) => item.id === selectedRideId) ?? null
+    pools.find((item) => item.id === selectedRideId && (!isArchivedRide(item, now) || isTerminalRide(item))) ?? null
   const showingDetail = !!selectedPool
   useEffect(() => {
     onDetailOpenChange?.(active && showingDetail)
@@ -357,7 +357,7 @@ export function MyRides({
     const leg = ownLeg(pool, session.profile?.id)
     const statusLabel = poolLabels[pool.status]
     const leaveLabel = localTimeCompact(pool.departure_start, zone)
-    const whenKind = interactive ? "Leaves" : "Pickup"
+    const whenKind = interactive && !isTerminalRide(pool) ? "Leaves" : "Pickup"
     const riderCount = pool.riders.length
     const riderLabel = riderCount === 1 ? "rider" : "riders"
     const body = (
@@ -419,7 +419,7 @@ export function MyRides({
         type="button"
         className={cn("ride-card", `ride-card--${poolTone(pool.status)}`)}
         onClick={() => setSelectedRideId(pool.id)}
-        aria-label={`Open ride: ${statusLabel}. From ${leg.pickup.label} to ${leg.drop.label}. Leaves ${leaveLabel}. ${riderCount} ${riderLabel}.`}
+        aria-label={`Open ride: ${statusLabel}. From ${leg.pickup.label} to ${leg.drop.label}. ${whenKind} ${leaveLabel}. ${riderCount} ${riderLabel}.`}
       >
         {body}
       </button>
@@ -435,13 +435,14 @@ export function MyRides({
       )}
     >
       {!showingDetail ? (
-        <h1 ref={title} tabIndex={-1} className="sr-only">
+        <h1 ref={title} tabIndex={-1} className="rider-page-title">
           My rides
         </h1>
       ) : null}
 
       <div className="my-rides-scroll">
         {message ? <Status error>{message}</Status> : null}
+        {!checkedAt && message && !busy && <Button type="button" emphasis="outline" onClick={() => void refresh()}>Retry loading rides</Button>}
         {uncertain ? (
           <Status error>
             Cancellation has not been confirmed.{" "}
@@ -470,6 +471,7 @@ export function MyRides({
               config={config}
               onBack={() => setSelectedRideId(null)}
               onRefresh={() => void refresh()}
+              onCancel={() => { setCancelMessage(""); setCancelOpen(true) }}
             />
           </div>
         ) : checkedAt ? (
@@ -676,7 +678,7 @@ export function MyRides({
                 >
                   {visibleArchivedPools.map((pool) => (
                     <li key={pool.id} role="listitem">
-                      {renderRideCard(pool, false)}
+                      {renderRideCard(pool, isTerminalRide(pool))}
                     </li>
                   ))}
                 </ul>
@@ -715,7 +717,7 @@ export function MyRides({
         busy={cancelBusy}
         message={cancelMessage}
         title="Cancel your unmatched live pool?"
-        description="Your listing will stop accepting requests. Your trip draft stays saved so you can search again."
+        description="Your listing will stop accepting requests. You can plan a new ride afterwards."
         confirmLabel={uncertain ? "Retry cancellation" : "Cancel live pool"}
         cancelLabel={uncertain ? "Check current status" : "Keep live pool"}
       />

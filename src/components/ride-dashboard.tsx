@@ -1,4 +1,5 @@
 "use client"
+import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
 import { useRef, useState } from "react"
@@ -8,7 +9,7 @@ import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
-import { Icon, Workspace, type WorkspaceItem } from "./workspace-ui"
+import { Disclosure, Icon, Workspace, type WorkspaceItem } from "./workspace-ui"
 import { JoinInbox } from "./join-inbox"
 import { LiveRoom } from "./live-room"
 import { BookingPanel } from "./booking-panel"
@@ -18,6 +19,8 @@ import { FareGate } from "./fare-gate"
 import { SettlementPanel } from "./settlement-panel"
 import { LeaveReplan } from "./leave-replan"
 import { RideRouteMap } from "./ride-route-map"
+import { ReportHelp } from "./report-help"
+import { FeedbackPanel } from "./feedback-panel"
 
 const ownLeg = (pool: MemberPool, riderId: string | undefined) =>
   pool.riders.find((rider) => rider.riderId === riderId) ?? pool.riders[0]
@@ -78,6 +81,7 @@ export function RideDashboard({
   onChanged,
   onBack,
   onRefresh,
+  onCancel,
   config,
 }: {
   pool: MemberPool
@@ -91,6 +95,7 @@ export function RideDashboard({
   onChanged: () => Promise<void>
   onBack: () => void
   onRefresh: () => void
+  onCancel: () => void
   config: MapConfig | null
 }) {
   const { api, fail, state, profile } = session
@@ -165,10 +170,7 @@ export function RideDashboard({
     point: stop.point,
     label: stop.point.label,
   }))
-  const riderName = (riderId: string) =>
-    riderId === profile?.id
-      ? "You"
-      : `Co-rider ${pool.riders.findIndex((r) => r.riderId === riderId) + 1}`
+  const riderName = (riderId: string) => riderLabel(riderId, profile?.id, pool.riders)
   const seatsTaken = pool.riders.reduce((sum, rider) => sum + rider.seatsNeeded, 0)
   const luggageTaken = pool.riders.reduce(
     (sum, rider) => sum + rider.luggageUnits,
@@ -374,6 +376,13 @@ export function RideDashboard({
 
           {bookingPanel}
 
+          {pool.riders.length > 1 ? (
+            <Disclosure title="Safety and feedback">
+              <ReportHelp pool={pool} session={session} active={ready} />
+              <FeedbackPanel pool={pool} session={session} active={ready} />
+            </Disclosure>
+          ) : null}
+
           {needsMembershipHelp ? (
             <LeaveReplan
               pool={pool}
@@ -381,6 +390,21 @@ export function RideDashboard({
               active={ready}
               onChanged={onChanged}
             />
+          ) : null}
+
+          {canCancelPool ? (
+            <div className="overview-leave">
+              <Button
+                type="button"
+                intent="danger"
+                emphasis="ghost"
+                className="overview-leave-btn"
+                disabled={!fresh || busy || state !== "ready"}
+                onClick={onCancel}
+              >
+                Cancel live pool
+              </Button>
+            </div>
           ) : null}
 
           {canLeave ? (
@@ -410,14 +434,14 @@ export function RideDashboard({
       content: (
         <div className="ride-route-view">
           <div className="ride-route-map-wrap">
-            <RideRouteMap
+            {section === "route" && <RideRouteMap
               key={`${pool.id}:${pool.route_version}:${routeStops.length}`}
               config={config}
               stops={mapStops}
               {...(pool.route?.geometry
                 ? { geometry: pool.route.geometry }
                 : {})}
-            />
+            />}
           </div>
 
           <section
@@ -473,7 +497,7 @@ export function RideDashboard({
               poolId={pool.id}
               version={pool.version}
               session={session}
-              active={ready}
+              active={ready && section === "route"}
               onChanged={onChanged}
             />
           ) : null}
@@ -629,7 +653,7 @@ export function RideDashboard({
         busy={leaveBusy}
         message={leaveMessage}
         title="Leave this pool?"
-        description="You will leave this live ride. Your trip draft stays saved so you can plan again."
+        description="You will leave this live ride. You can plan a new ride afterwards."
         confirmLabel="Leave pool"
         cancelLabel="Stay in pool"
         confirmDisabled={!canLeave}

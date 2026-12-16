@@ -8,6 +8,16 @@ import { Input } from "./input";
 import { Label } from "./label";
 
 export { Input };
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./select";
 
 export function Button({
   busy,

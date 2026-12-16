@@ -1,4 +1,4 @@
-<!-- @license lucide-static v0.469.0 - ISC -->
+<!-- Lucide CarFront — keep stroke in sync with src/lib/icons.ts ICON_STROKE -->
 <svg
   class="lucide lucide-car-front"
   xmlns="http://www.w3.org/2000/svg"
@@ -7,7 +7,7 @@
   viewBox="0 0 24 24"
   fill="none"
   stroke="currentColor"
-  stroke-width="2"
+  stroke-width="1.75"
   stroke-linecap="round"
   stroke-linejoin="round"
 >

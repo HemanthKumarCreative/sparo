@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { Icon } from "../workspace-ui"
 
 const Select = ({
   ...props
@@ -51,8 +51,8 @@ const SelectTrigger = ({
     {...props}
   >
     {children}
-    <SelectPrimitive.Icon asChild>
-      <ChevronDownIcon aria-hidden="true" className="size-5 opacity-70" />
+    <SelectPrimitive.Icon className="opacity-70">
+      <Icon name="chevronDown" size="md" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 )
@@ -129,7 +129,7 @@ const SelectItem = ({
       className="absolute right-3 flex size-5 items-center justify-center text-primary"
     >
       <SelectPrimitive.ItemIndicator>
-        <CheckIcon aria-hidden="true" className="size-4" />
+        <Icon name="check" size="sm" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -159,7 +159,7 @@ const SelectScrollUpButton = ({
     )}
     {...props}
   >
-    <ChevronUpIcon aria-hidden="true" className="size-4" />
+    <Icon name="chevronUp" size="sm" />
   </SelectPrimitive.ScrollUpButton>
 )
 
@@ -175,7 +175,7 @@ const SelectScrollDownButton = ({
     )}
     {...props}
   >
-    <ChevronDownIcon aria-hidden="true" className="size-4" />
+    <Icon name="chevronDown" size="sm" />
   </SelectPrimitive.ScrollDownButton>
 )
 

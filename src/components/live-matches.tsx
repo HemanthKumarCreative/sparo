@@ -9,9 +9,10 @@ import {
   type TripRequestData,
 } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError, errorText } from "../lib/api"
+import { ApiError, errorText, isUncertainMutation } from "../lib/api"
 import { localTimestamp } from "../lib/time-zone"
 import { Button, Status } from "./ui"
+import { Disclosure } from "./workspace-ui"
 import { cn } from "@/lib/utils"
 
 const minutes = (seconds: number) => Math.ceil(seconds / 60)
@@ -98,16 +99,13 @@ export function MatchDetails({
         Area centres only, not meeting points. Exact co-rider pins stay private
         until you become a member.
       </p>
-      <p className="field-help">
-        {match.trust.verifiedContactCount} of {match.participantCount} rider
-        accounts verified a phone number. This is not identity verification.
-      </p>
+      <p className="field-help">Route fit does not verify a rider’s identity or phone number.</p>
       {(match.preferences.womenOnly ||
         match.preferences.verifiedContactOnly) && (
         <p>
           {match.preferences.womenOnly ? "Women-only journey. " : ""}
           {match.preferences.verifiedContactOnly
-            ? "Phone-verified riders only."
+            ? "A phone preference was requested. Verification is unavailable."
             : ""}
         </p>
       )}
@@ -127,6 +125,7 @@ export function LiveMatches({
   active,
   onOpenRides,
   onCreated,
+  onPendingChange,
   onCreateRide,
   onSchedule,
   autoSearch = false,
@@ -138,6 +137,7 @@ export function LiveMatches({
   active: boolean
   onOpenRides: (poolId?: string) => void
   onCreated?: () => Promise<void>
+  onPendingChange?: (pending: boolean) => void
   onCreateRide?: (
     trip: TripRequestData,
     key: string,
@@ -162,6 +162,9 @@ export function LiveMatches({
     match?: PublicMatchCard
   } | null>(null)
   const mounted = useRef(true)
+  useEffect(() => {
+    onPendingChange?.(busy === "create" || busy === "join" || uncertain)
+  }, [busy, uncertain, onPendingChange])
   const summary = useRef<HTMLDivElement>(null)
   const reviewTitle = useRef<HTMLHeadingElement>(null)
   const tripKey = [
@@ -197,8 +200,10 @@ export function LiveMatches({
         request.current = null
         setBusy(null)
       }
-      setResult(null)
-      setReview(null)
+      if (!mutation.current) {
+        setResult(null)
+        setReview(null)
+      }
     }
     const tick = () => setNow(Date.now())
     tick()
@@ -237,7 +242,12 @@ export function LiveMatches({
       if (controller.signal.aborted || !mounted.current) return
       setResult(next)
       setNow(Date.now())
-      requestAnimationFrame(() => summary.current?.focus())
+      requestAnimationFrame(() => {
+        const target = summary.current
+        if (!target) return
+        target.focus({ preventScroll: true })
+        target.closest(".rider-app-main")?.scrollTo({ top: 0, behavior: "instant" })
+      })
     } catch (error) {
       if (controller.signal.aborted || !mounted.current) return
       sessionRef.current.fail(error)
@@ -256,8 +266,12 @@ export function LiveMatches({
     if (mutation.current) return
     void search()
     return () => {
-      request.current?.abort()
-      request.current = null
+      // The shared controller may now belong to a join or create request.
+      if (!mutation.current) {
+        request.current?.abort()
+        request.current = null
+        setBusy(null)
+      }
     }
   }, [autoSearch, active, ready, live, tripKey, search])
 
@@ -323,15 +337,18 @@ export function LiveMatches({
     } catch (error) {
       if (controller.signal.aborted || !mounted.current) return
       session.fail(error)
-      const unknown =
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status >= 500
+      if (error instanceof ApiError && error.code === "OFFLINE") {
+        if (!uncertain) mutation.current = null
+        setMessage(errorText(error))
+        return
+      }
+      const unknown = isUncertainMutation(error, uncertain)
       setUncertain(unknown)
       if (!unknown) {
         mutation.current = null
         setReview(null)
         setResult(null)
+        setFailed(true)
       }
       setMessage(
         unknown
@@ -382,10 +399,7 @@ export function LiveMatches({
       ) : (
         <header className="live-matches-head">
           <h3>Matching rides</h3>
-          <p className="live-matches-intro">
-            Ranked by route fit, then leave-time closeness, then added drive.
-            Requesting to join does not book a cab or reserve a seat.
-          </p>
+
           {(result || failed) && (
             <Button
               type="button"
@@ -403,17 +417,16 @@ export function LiveMatches({
 
       {!live ? (
         <Status error>
-          This pickup window is out of date. Update your leave time above.
+          This pickup window has passed. Go back to choose a new time.
         </Status>
       ) : null}
       {busy === "search" ? (
         <Status>Checking compatible routes and current capacity…</Status>
       ) : null}
-      {message ? <Status error>{message}</Status> : null}
+      {message && !review ? <Status error>{message}</Status> : null}
       {failed ? (
         <p className="live-matches-fail">
-          We could not complete the search. Your confirmed pins and ride details
-          are unchanged.
+          Your confirmed pins and ride details are unchanged.
         </p>
       ) : null}
 
@@ -437,11 +450,17 @@ export function LiveMatches({
               You can create your own ride below so others can request to join.
             </p>
           ) : null}
-          <p className="field-help">
-            Fit is route overlap vs your solo drive. Leave skew is how far the
-            ride&apos;s window is from yours. Road estimates exclude live
-            traffic. Checked {localTimestamp(result.checkedAt, timeZone)}.
-          </p>
+          <Disclosure title="How ride fit works" className="fit-help">
+            <p>
+              Fit compares extra driving time with your solo drive. A 10%
+              increase gives a 90% fit. The closest fits appear first, then the
+              closest departure times, then the shortest extra drive.
+            </p>
+            <p>
+              Traffic is excluded. A request does not reserve a seat or book a
+              cab. Checked {localTimestamp(result.checkedAt, timeZone)}.
+            </p>
+          </Disclosure>
           {stale ? (
             <Status error>
               These results have expired. Search again before choosing a ride.
@@ -457,13 +476,13 @@ export function LiveMatches({
                   <span className="match-fit-badge" aria-label={`${match.fitPercent} percent fit`}>
                     {match.fitPercent}% fit
                   </span>
-                  <span className="match-result-rank">#{i + 1}</span>
+                  <span className="match-result-rank">{i === 0 ? "Best fit" : `#${i + 1}`}</span>
                 </div>
                 <p className="match-result-when">
                   Pickup {localTimestamp(match.estimatedPickupAt, timeZone)}
                   {skew === 0
-                    ? " · leave aligned"
-                    : ` · leave ${skew} min apart`}
+                    ? " · same departure time"
+                    : ` · ${skew} min apart`}
                 </p>
                 <dl className="match-result-stats">
                   <div>
@@ -485,6 +504,7 @@ export function LiveMatches({
                   {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units
                   available
                 </p>
+                {match.preferences.womenOnly && <p className="field-help">Women only · based on self-declared profiles</p>}
                 <div className="match-result-actions">
                   <Button
                     type="button"
@@ -510,10 +530,9 @@ export function LiveMatches({
             })}
 
             <li className="match-result-card match-result-card--create">
-              <h4>Create your own ride</h4>
+              <h4>Prefer to host?</h4>
               <p className="field-help">
-                Publish a live pool with your pins. Others can request to join
-                for up to 30 minutes.
+                Invite requests for up to 30 minutes. You decide who joins.
               </p>
               <Button
                 type="button"
@@ -585,6 +604,10 @@ export function LiveMatches({
               </p>
             </>
           )}
+          {message && <Status error>{message}</Status>}
+          {!uncertain && review !== "create" && stale && (
+            <Status error>This match has expired. Search again to see current rides.</Status>
+          )}
           <div className="match-review-actions">
             <Button
               type="button"
@@ -607,7 +630,11 @@ export function LiveMatches({
                 type="button"
                 emphasis="ghost"
                 disabled={!!busy}
-                onClick={() => setReview(null)}
+                onClick={() => {
+                  setReview(null)
+                  setMessage("")
+                  summary.current?.focus()
+                }}
               >
                 Keep reviewing
               </Button>

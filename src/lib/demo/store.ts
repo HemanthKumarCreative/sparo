@@ -401,7 +401,7 @@ export const demoStore = {
     return booking
   },
   ensureTravel: (): TravelView => {
-    const pool = state.pool
+    const pool = state.pool ?? state.archivedPools[0]
     if (!pool) throw new Error("NO_POOL")
     if (state.travel) return state.travel
     const travel: TravelView = {
@@ -443,7 +443,7 @@ export const demoStore = {
     return travel
   },
   ensureFares: (): FareLedgerView => {
-    const pool = state.pool
+    const pool = state.pool ?? state.archivedPools[0]
     if (!pool) throw new Error("NO_POOL")
     if (state.fares) return state.fares
     const fares: FareLedgerView = {
@@ -463,7 +463,7 @@ export const demoStore = {
     return fares
   },
   ensureSettlement: (): SettlementView => {
-    const pool = state.pool
+    const pool = state.pool ?? state.archivedPools[0]
     if (!pool) throw new Error("NO_POOL")
     if (state.settlement) return state.settlement
     const settlement: SettlementView = {

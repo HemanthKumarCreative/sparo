@@ -1,74 +1,40 @@
-/**
- * Writes PWA PNGs (solid brand field) plus copies the Lucide-based SVG mark.
- * Glyph geometry comes from Lucide CarFront (ISC) — not hand-invented paths.
- */
-import { mkdir, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { deflateSync } from "node:zlib"
+import sharp from "sharp"
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const outDir = join(__dirname, "..", "public", "icons")
-const PRIMARY = "#0F766E"
-
-const crcTable = (() => {
-  const table = new Uint32Array(256)
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    table[n] = c
-  }
-  return table
-})()
-
-const crc32 = (buf) => {
-  let c = 0xffffffff
-  for (let i = 0; i < buf.length; i++)
-    c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
-  return (c ^ 0xffffffff) >>> 0
+const root = new URL("../", import.meta.url)
+const design = await readFile(new URL("DESIGN.md", root), "utf8")
+const primary = design.match(/^  primary: "(#[0-9a-f]{6})"/im)?.[1]
+const foreground = design.match(/^  on-primary: "(#[0-9a-f]{6})"/im)?.[1]
+if (!primary || !foreground) throw new Error("Missing brand colors in DESIGN.md")
+const car = await readFile(new URL("public/icons/car-front.svg", root), "utf8")
+const glyph = car.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i)?.[1]
+if (!glyph) throw new Error("Missing CarFront artwork")
+const icon = (maskable) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Sparo">
+  <rect width="512" height="512" rx="${maskable ? 0 : 112}" fill="${primary}"/>
+  <g fill="none" stroke="${foreground}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" transform="translate(128 128) scale(10.6667)">${glyph}</g>
+</svg>\n`
+const output = new URL("public/icons/", root)
+await mkdir(output, { recursive: true })
+await writeFile(new URL("icon.svg", output), icon(false))
+for (const [name, size, maskable] of [
+  ["icon-192.png", 192, false],
+  ["icon-512.png", 512, false],
+  ["icon-maskable-512.png", 512, true],
+  ["apple-touch-icon.png", 180, true],
+]) {
+  await sharp(Buffer.from(icon(maskable))).resize(size, size).png().toFile(fileURLToPath(new URL(name, output)))
 }
-
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4)
-  len.writeUInt32BE(data.length)
-  const typeBuf = Buffer.from(type)
-  const body = Buffer.concat([typeBuf, data])
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(body))
-  return Buffer.concat([len, body, crc])
-}
-
-const solidPng = (size, hex) => {
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  const row = Buffer.alloc(1 + size * 3)
-  for (let x = 0; x < size; x++) {
-    const o = 1 + x * 3
-    row[o] = r
-    row[o + 1] = g
-    row[o + 2] = b
-  }
-  const raw = Buffer.concat(Array.from({ length: size }, () => row))
-  const compressed = deflateSync(raw)
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(size, 0)
-  ihdr.writeUInt32BE(size, 4)
-  ihdr[8] = 8
-  ihdr[9] = 2
-  ihdr[10] = 0
-  ihdr[11] = 0
-  ihdr[12] = 0
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", compressed),
-    chunk("IEND", Buffer.alloc(0)),
-  ])
-}
-
-await mkdir(outDir, { recursive: true })
-await writeFile(join(outDir, "icon-192.png"), solidPng(192, PRIMARY))
-await writeFile(join(outDir, "icon-512.png"), solidPng(512, PRIMARY))
-
-console.log("PWA icons written to public/icons (Lucide CarFront mark in icon.svg)")
+// Browsers also request /favicon.ico directly. Embed a 32px PNG in an ICO.
+const favicon = await sharp(Buffer.from(icon(false))).resize(32, 32).png().toBuffer()
+const header = Buffer.alloc(22)
+header.writeUInt16LE(1, 2)
+header.writeUInt16LE(1, 4)
+header[6] = 32
+header[7] = 32
+header.writeUInt16LE(1, 10)
+header.writeUInt16LE(32, 12)
+header.writeUInt32LE(favicon.length, 14)
+header.writeUInt32LE(22, 18)
+await writeFile(new URL("src/app/favicon.ico", root), Buffer.concat([header, favicon]))
+console.log("Generated Sparo app icons")

@@ -1,0 +1,116 @@
+import assert from "node:assert/strict"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import { chromium } from "@playwright/test"
+import sharp from "sharp"
+
+const origin = new URL(process.env.SPARO_ORIGIN ?? "http://127.0.0.1:3188").origin
+const profile = await mkdtemp(join(tmpdir(), "sparo-pwa-"))
+let context
+try {
+  context = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true })
+  const page = context.pages()[0] ?? await context.newPage()
+  await page.goto(`${origin}/app`)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 30_000 })
+  const cdp = await context.newCDPSession(page)
+  const manifestResult = await cdp.send("Page.getAppManifest")
+  assert.equal(manifestResult.errors.filter((error) => error.critical).length, 0)
+  const manifest = JSON.parse(manifestResult.data)
+  assert.equal(manifest.id, "/")
+  assert.equal(manifest.start_url, "/app")
+  assert.equal(manifest.scope, "/")
+  assert.equal(manifest.display, "standalone")
+  const icons = []
+  const checkIcon = async (src, size, purpose) => {
+    const url = new URL(src, origin)
+    assert.equal(url.origin, origin)
+    const response = await context.request.get(url.href)
+    assert.ok(response.ok(), `Could not load ${purpose} icon`)
+    const image = await sharp(await response.body()).metadata()
+    assert.equal(image.format, "png")
+    assert.equal(image.width, size)
+    assert.equal(image.height, size)
+    icons.push({ path: url.pathname, purpose, width: image.width, height: image.height })
+  }
+  for (const [size, purpose] of [[192, "any"], [512, "any"], [512, "maskable"]]) {
+    const icon = manifest.icons.find((item) => item.sizes === `${size}x${size}` && item.purpose === purpose)
+    assert.ok(icon, `Missing ${size}px ${purpose} icon`)
+    await checkIcon(icon.src, size, purpose)
+  }
+  const apple = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href")
+  assert.ok(apple, "Missing Apple touch icon")
+  await checkIcon(apple, 180, "apple-touch-icon")
+  const installability = await cdp.send("Page.getInstallabilityErrors")
+  assert.deepEqual(installability.installabilityErrors, [])
+  const readCache = () => page.evaluate(async () => {
+    const entries = []
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) {
+        const url = new URL(request.url)
+        if (url.origin !== location.origin || url.search) throw new Error("Unexpected cache origin or query")
+        entries.push(url.pathname)
+      }
+    }
+    return entries.sort()
+  })
+  const cacheEntries = await readCache()
+  const allowed = new Set(["/offline.html", "/icons/icon.svg", ...icons.map(({ path }) => path)])
+  assert.ok(cacheEntries.includes("/offline.html"))
+  assert.ok(cacheEntries.every((path) => allowed.has(path)), "Unexpected cached asset")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await context.setOffline(true)
+  await page.goto(`${origin}/share/LOCALDEMO12345678`)
+  await page.getByRole("heading", { name: "Connection needed" }).waitFor()
+  const retryPath = "/install?source=retry"
+  await page.goto(origin + retryPath)
+  await page.getByRole("heading", { name: "Connection needed" }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  assert.equal(page.url(), origin + retryPath)
+  await page.screenshot({ path: "docs/ui-ux-redesign/screenshots/production-mobile-offline.png" })
+  await context.setOffline(false)
+  await page.getByRole("button", { name: "Try again", exact: true }).click()
+  await page.getByRole("heading", { name: "Keep Sparo close." }).waitFor()
+  await page.getByRole("progressbar", { name: "Installation steps" }).waitFor()
+  assert.equal(page.url(), origin + retryPath)
+  assert.deepEqual(await readCache(), cacheEntries)
+  // In this disposable browser profile, change the worker script URL to
+  // exercise an actual update without changing any files in the app.
+  const other = await context.newPage()
+  await other.goto(origin + "/install")
+  await other.getByRole("progressbar").waitFor()
+  const untouched = await other.evaluate(() => performance.timeOrigin)
+  const original = await page.evaluate(() => performance.timeOrigin)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/sw.js?test=update", { scope: "/" })
+  })
+  const update = page.getByRole("button", { name: "Update and reload" })
+  await update.waitFor({ timeout: 15000 })
+  await other.getByRole("button", { name: "Update and reload" }).waitFor()
+  assert.equal(await page.evaluate(() => performance.timeOrigin), original)
+  await Promise.all([page.waitForEvent("load"), update.click()])
+  await page.getByRole("progressbar").waitFor()
+  assert.notEqual(await page.evaluate(() => performance.timeOrigin), original)
+  assert.equal(page.url(), origin + retryPath)
+  assert.equal(await other.evaluate(() => performance.timeOrigin), untouched)
+  await other.close()
+  assert.deepEqual(await readCache(), cacheEntries)
+  const evidence = {
+    browser: context.browser()?.version() ?? "unknown",
+    manifest: { id: manifest.id, startUrl: manifest.start_url, scope: manifest.scope, display: manifest.display },
+    icons,
+    installabilityErrors: installability.installabilityErrors,
+    cacheEntries,
+    offlineNavigation: "offline fallback rendered",
+    offlineRetry: { recovered: retryPath, viewportWidth: 320, cacheUnchanged: true },
+    update: { offeredInBothTabs: true, onlyInitiatingTabReloaded: true, preservedUrl: true },
+    physicalInstallation: "not tested",
+  }
+  await mkdir("docs/ui-ux-redesign/evidence", { recursive: true })
+  await writeFile("docs/ui-ux-redesign/evidence/pwa-browser.json", JSON.stringify(evidence, null, 2) + "\n")
+  console.log(JSON.stringify(evidence, null, 2))
+} finally {
+  await context?.close()
+  if (dirname(resolve(profile)) === resolve(tmpdir()) && basename(profile).startsWith("sparo-pwa-"))
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+}

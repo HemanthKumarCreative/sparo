@@ -14,9 +14,14 @@ import {
   CarFront,
   Check,
   ChevronDown,
+  ChevronUp,
+  Compass,
+  Copy,
   Globe,
+  Home,
   LocateFixed,
   MapPin,
+  Menu,
   MessageCircle,
   Minus,
   Pencil,
@@ -25,44 +30,25 @@ import {
   Route,
   Search,
   SendHorizontal,
+  Share2,
   Shield,
   UserRound,
+  UsersRound,
   Wallet,
   X,
   type LucideIcon,
   type LucideProps,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { ICON_SIZE, ICON_STROKE } from "../lib/icons";
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { ICON_SIZE, ICON_STROKE, type IconName } from "../lib/icons"
 
-export type IconName =
-  | "route"
-  | "rides"
-  | "person"
-  | "pin"
-  | "calendar"
-  | "chat"
-  | "shield"
-  | "wallet"
-  | "arrow"
-  | "arrowLeft"
-  | "check"
-  | "globe"
-  | "search"
-  | "close"
-  | "plus"
-  | "minus"
-  | "chevronDown"
-  | "locate"
-  | "car"
-  | "refresh"
-  | "send"
-  | "pencil";
+export type { IconName }
 
 const icons: Record<IconName, LucideIcon> = {
   route: Route,
   rides: Car,
   person: UserRound,
+  users: UsersRound,
   pin: MapPin,
   calendar: Calendar,
   chat: MessageCircle,
@@ -77,12 +63,18 @@ const icons: Record<IconName, LucideIcon> = {
   plus: Plus,
   minus: Minus,
   chevronDown: ChevronDown,
+  chevronUp: ChevronUp,
   locate: LocateFixed,
   car: CarFront,
   refresh: RefreshCw,
   send: SendHorizontal,
   pencil: Pencil,
-};
+  copy: Copy,
+  home: Home,
+  menu: Menu,
+  share: Share2,
+  compass: Compass,
+}
 
 export type IconSize = keyof typeof ICON_SIZE;
 
@@ -231,26 +223,6 @@ export function Workspace({
 
   return (
     <div className="ride-workspace" data-active-panel={current}>
-      <div className="ride-workspace-panels">
-        {items.map((item) => {
-          const active = current === item.id
-          return (
-            <section
-              key={item.id}
-              id={`${id}-${item.id}`}
-              role="tabpanel"
-              className={cn(
-                "ride-workspace-panel",
-                item.id === "chat" && "ride-workspace-panel--chat",
-              )}
-              aria-labelledby={`${id}-tab-${item.id}`}
-              hidden={!active}
-            >
-              {item.content}
-            </section>
-          )
-        })}
-      </div>
       <footer className="ride-detail-footer">
         <div
           id={tablistId}
@@ -280,6 +252,27 @@ export function Workspace({
           })}
         </div>
       </footer>
+      <div className="ride-workspace-panels">
+        {items.map((item) => {
+          const active = current === item.id
+          return (
+            <section
+              key={item.id}
+              id={`${id}-${item.id}`}
+              role="tabpanel"
+              tabIndex={active ? 0 : -1}
+              className={cn(
+                "ride-workspace-panel",
+                item.id === "chat" && "ride-workspace-panel--chat",
+              )}
+              aria-labelledby={`${id}-tab-${item.id}`}
+              hidden={!active}
+            >
+              {item.content}
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -4,6 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, FormField, Status } from "./ui"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select"
 
 type BlockRow = { id: string; display_name: string; created_at: string }
 
@@ -125,19 +132,22 @@ export function BlocksPanel({
             label="Block a related rider"
             hint="Only riders from a shared pool or join relationship appear here."
           >
-            <select
-              id="block-subject"
-              value={subjectId}
+            <Select
+              value={subjectId || undefined}
               disabled={!active || busy || state !== "ready"}
-              onChange={(event) => setSubjectId(event.target.value)}
+              onValueChange={setSubjectId}
             >
-              <option value="">Select a rider</option>
-              {available.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="block-subject">
+                <SelectValue placeholder="Select a rider" />
+              </SelectTrigger>
+              <SelectContent>
+                {available.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
           <Button
             type="button"

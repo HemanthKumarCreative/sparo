@@ -3,8 +3,9 @@ import { BrandMark, BRAND_NAME } from "../../../components/brand";
 import { handleDemoRequest } from "../../../lib/demo/handlers";
 import { isDemoMode } from "../../../lib/demo/mode";
 import { getApiOrigin } from "../../../lib/api-origin";
+import "../../workspace-styles.css";
 
-export const metadata = { title: `Shared trip progress · ${BRAND_NAME}` };
+export const metadata = { title: `Shared trip progress · ${BRAND_NAME}`, referrer: "no-referrer" as const };
 const stamp = (value: string) =>
   new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
@@ -51,6 +52,7 @@ export default async function FamilySharePage({
         <p>
           This link could not be loaded. It may have expired or been revoked.
         </p>
+        <a className="button" data-emphasis="outline" href="/welcome">Visit Sparo home</a>
       </main>
     );
   if (view.stale)
@@ -68,6 +70,7 @@ export default async function FamilySharePage({
             : ""}
           .
         </p>
+        <a className="button" data-emphasis="outline" href="/welcome">Visit Sparo home</a>
       </main>
     );
   return (
@@ -75,7 +78,7 @@ export default async function FamilySharePage({
       <p className="wordmark">
         <BrandMark /> {BRAND_NAME}
       </p>
-      <p className="eyebrow">A little peace of mind</p>
+      <p className="eyebrow">Read-only link</p>
       <h1>Shared trip progress</h1>
       <p className="field-help">
         Read-only view for family or friends. No chat, payments or other
@@ -104,7 +107,7 @@ export default async function FamilySharePage({
         {view.participantCount !== undefined && (
           <div>
             <dt>Travelling together</dt>
-            <dd>{view.participantCount} rider accounts</dd>
+            <dd>{view.participantCount} rider {view.participantCount === 1 ? "account" : "accounts"}</dd>
           </div>
         )}
       </dl>

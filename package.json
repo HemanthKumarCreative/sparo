@@ -4,11 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/sync-design-tokens.mjs && node scripts/generate-pwa-icons.mjs && node scripts/prepare-map.mjs && next dev --hostname 0.0.0.0 --port 3000",
-    "build": "node scripts/sync-design-tokens.mjs && node scripts/generate-pwa-icons.mjs && node scripts/prepare-map.mjs && next build",
+    "prepare:web": "node scripts/sync-design-tokens.mjs && node scripts/generate-pwa-icons.mjs && node scripts/prepare-map.mjs",
+    "dev": "pnpm prepare:web && next dev --hostname 0.0.0.0 --port 3000",
+    "dev:e2e": "pnpm prepare:web && next dev --hostname 127.0.0.1 --port 3187",
+    "build": "pnpm prepare:web && next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "ui:tokens": "node scripts/sync-design-tokens.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:integration": "playwright test --config playwright.integration.config.ts"
   },
   "dependencies": {
     "@js-temporal/polyfill": "0.5.1",
@@ -21,6 +26,7 @@
     "lucide-react": "^1.88.0",
     "maplibre-gl": "6.20.0",
     "next": "16.4.6",
+    "qrcode": "^1.5.4",
     "radix-ui": "^1.8.4",
     "react": "19.3.1",
     "react-aria-components": "1.22.1",
@@ -32,9 +38,15 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.15.3",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "typescript": "~5.9.3"
+    "lighthouse": "^13.8.0",
+    "sharp": "^0.35.6",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.1"
   }
 }

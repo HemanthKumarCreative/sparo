@@ -6,6 +6,7 @@ import type { MapConfig } from "../../map-config.mjs"
 import { stitchRouteToPins } from "../lib/route-display"
 import { mapStyle } from "../lib/map-style"
 import { Button, Status } from "./ui"
+import { MapCredits } from "./map-credits"
 
 type RideStop = {
   kind: "PICKUP" | "DROP"
@@ -192,7 +193,9 @@ export function RideRouteMap({
   useEffect(() => {
     const instance = map.current
     if (!instance || status !== "ready" || stops.length < 2) return
+    let cancelled = false
     void import("maplibre-gl").then(({ LngLatBounds, GeoJSONSource }) => {
+      if (cancelled || map.current !== instance) return
       const source = instance.getSource("ride-route")
       if (source instanceof GeoJSONSource)
         source.setData(lineFeature(stops, geometry))
@@ -206,7 +209,10 @@ export function RideRouteMap({
       )
       instance.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 })
     })
-  }, [stopsKey, geometryKey, status, stops, geometry])
+    return () => { cancelled = true }
+    // Ride timers rebuild the arrays. Only recenter for new coordinates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopsKey, geometryKey, status])
 
   if (!config)
     return (
@@ -236,6 +242,7 @@ export function RideRouteMap({
             Loading map…
           </div>
         )}
+        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
       {status === "failed" && (
         <Status error>

@@ -5,28 +5,7 @@ import type { useRiderSession } from "../lib/use-rider-session";
 import { errorText } from "../lib/api";
 import { Button, Status } from "./ui";
 
-const uuidParam = (key: string): string | null => {
-  if (typeof window === "undefined") return null;
-  const value = new URLSearchParams(window.location.search).get(key);
-  return value && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
-};
-
-export function readInvitePoolId(): string | null {
-  return uuidParam("invite");
-}
-
-/** Optional Mini App deep links — chat flows do not depend on these. */
-export function readPoolDeepLink(): string | null {
-  return uuidParam("pool");
-}
-
-export function readJoinRequestDeepLink(): string | null {
-  return uuidParam("request");
-}
-
-export function hasRideDeepLink(): boolean {
-  return !!(readInvitePoolId() || readPoolDeepLink() || readJoinRequestDeepLink());
-}
+import { readInvitePoolId, readJoinRequestDeepLink } from "../lib/ride-links"
 
 export function InviteRecovery({
   session,
@@ -111,7 +90,7 @@ export function InviteRecovery({
           </p>
           {preview.preferences.womenOnly && <p>Women-only preference applies.</p>}
           {preview.preferences.verifiedContactOnly && (
-            <p>Contact-shared riders only.</p>
+            <p>A phone verification preference applies.</p>
           )}
           <p>
             Plan your own trip with matching pins, then search or open My rides

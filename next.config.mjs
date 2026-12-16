@@ -24,6 +24,7 @@ const connectSrc = `'self' ${apiOrigin} ${tileOrigin} ws: wss:`;
 
 const config = {
   poweredByHeader: false,
+  devIndicators: false,
   // Allow phone/LAN access to Next.js HMR & dev resources (same Wi‑Fi)
   allowedDevOrigins: ["192.168.1.2", "127.0.0.1", "localhost"],
   async headers() {

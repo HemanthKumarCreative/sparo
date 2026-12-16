@@ -1,45 +1,40 @@
 "use client"
+import type { PlaceCaption } from "./location-editor"
+import { PlaceCredits } from "./place-credits"
 import { useEffect, useId, useRef, useState } from "react"
 import {
   departureInput,
   departureInstant,
   departureOccurrence,
   emptyTripSettings,
-  haversineM,
   tripSettingsErrors,
   tripTimeZone,
   type Point,
   type TripSettings,
   type TripDraftData,
   type TripRequestData,
-  type LocationDraft,
+  type RoutePreview,
 } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { useRiderSession } from "../lib/use-rider-session"
-import { ApiError } from "../lib/api"
+import { errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
 import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
+import { TripDetails } from "./trip-details"
+import { SchedulePublish } from "./schedule-publish"
 import { Button, Status } from "./ui"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
-
-/** Move a draft pin onto the road snap returned by routing. */
-const locationOnRoad = (stop: LocationDraft, snapped: Point): LocationDraft => {
-  const now = new Date().toISOString()
-  return {
-    ...stop,
-    point: snapped,
-    latitude: String(snapped.lat),
-    longitude: String(snapped.lng),
-    source: "MAP",
-    accuracyM: null,
-    observedAt: stop.observedAt ?? now,
-    confirmedAt: stop.confirmedAt ? now : null,
-  }
-}
 
 /** Build a preview trip for road geometry only (leave-time must stay live-valid). */
 const tripForMapPreview = (
@@ -84,7 +79,7 @@ type Ask = "when" | "seats" | "bags" | "people"
 
 const ASKS: Ask[] = ["when", "seats", "bags", "people"]
 const SEAT_OPTIONS = [1, 2] as const
-const LUGGAGE_OPTIONS = ["1", "2", "3"] as const
+const LUGGAGE_OPTIONS = ["No bags", "Cabin bag", "One suitcase", "Suitcase + bag", "Two suitcases"] as const
 const LEAVE_PRESETS = [10, 15, 20, 25, 30] as const
 
 const leaveMinutesFromSettings = (
@@ -94,17 +89,18 @@ const leaveMinutesFromSettings = (
 ) => {
   if (!departureStart) return 10
   const startIso = departureInstant(departureStart, zone)
-  if (!startIso) return 10
+  if (!startIso) return "saved"
   const minutes = Math.round((Date.parse(startIso) - now) / 60_000)
   const match = LEAVE_PRESETS.find((value) => Math.abs(value - minutes) <= 1)
-  return match ?? 10
+  return match ?? "saved"
 }
 
 export function TripRouteStep({
   data,
+  captions,
   update,
-  patchStopLabel,
-  snapStops,
+  commandPending,
+  onPendingChange,
   session,
   config,
   active,
@@ -114,12 +110,10 @@ export function TripRouteStep({
   onConfirmed,
 }: {
   data: TripDraftData
+  captions: { pickup?: PlaceCaption; drop?: PlaceCaption }
   update: (settings: TripSettings) => void
-  patchStopLabel: (kind: "pickup" | "drop", label: string) => void
-  snapStops: (next: {
-    pickup?: LocationDraft
-    drop?: LocationDraft
-  }) => void
+  commandPending: boolean
+  onPendingChange: (pending: boolean) => void
   session: ReturnType<typeof useRiderSession>
   config: MapConfig | null
   active: boolean
@@ -142,13 +136,17 @@ export function TripRouteStep({
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(false)
   const [ask, setAsk] = useState<Ask>("when")
-  const [phase, setPhase] = useState<"asks" | "matches">("asks")
+  const [phase, setPhase] = useState<"asks" | "matches" | "scheduled">("asks")
+  const [preview, setPreview] = useState<RoutePreview | null>(null)
+  const [previewError, setPreviewError] = useState("")
+  const [attempt, setAttempt] = useState(0)
+  const setup = useRef<HTMLDivElement>(null)
   const [routeGeometry, setRouteGeometry] = useState<[number, number][] | null>(
     null,
   )
   const [resolvedLabels, setResolvedLabels] = useState<{
-    pickup?: string
-    drop?: string
+    pickup?: PlaceCaption
+    drop?: PlaceCaption
   }>({})
   const askIndex = ASKS.indexOf(ask)
   const pickupDropKey = [
@@ -163,11 +161,15 @@ export function TripRouteStep({
   // mid-search (that aborted /api/routes/search after OPTIONS only).
   const tripIdentity = [
     pickupDropKey,
+    zone,
+    settings.departureStartOccurrence,
+    settings.departureEndOccurrence,
     settings.departureStart,
     settings.departureEnd,
     settings.seatsNeeded,
     settings.luggageUnits,
     settings.womenOnly,
+    settings.menOnly,
     settings.verifiedOnly,
     settings.kind,
   ].join(":")
@@ -201,6 +203,9 @@ export function TripRouteStep({
   useEffect(() => {
     previewRequest.current?.abort()
     previewRequest.current = null
+    setPreview(null)
+    setPreviewError("")
+    setRouteGeometry(null)
     if (
       !active ||
       session.state !== "ready" ||
@@ -222,48 +227,15 @@ export function TripRouteStep({
       .previewRoute(trip, controller.signal)
       .then((preview) => {
         if (controller.signal.aborted || !mounted.current) return
-        const [pickupWay, dropWay] = preview.route.waypoints
-        const draftNow = dataRef.current
-        const threshold = Math.max(preview.snapWarningM, 15)
-        const next: { pickup?: LocationDraft; drop?: LocationDraft } = {}
-        if (
-          draftNow.pickup.point &&
-          (pickupWay.distanceM > threshold ||
-            haversineM(draftNow.pickup.point, pickupWay.snapped) > threshold)
-        )
-          next.pickup = locationOnRoad(draftNow.pickup, pickupWay.snapped)
-        if (
-          draftNow.drop.point &&
-          (dropWay.distanceM > threshold ||
-            haversineM(draftNow.drop.point, dropWay.snapped) > threshold)
-        )
-          next.drop = locationOnRoad(draftNow.drop, dropWay.snapped)
-        if (next.pickup || next.drop) {
-          snapStopsRef.current(next)
-          // Geometry will refresh after the draft pins move.
-          return
-        }
-        setRouteGeometry(
-          routeDisplay(preview.route, {
-            pickup: draftNow.pickup.point,
-            drop: draftNow.drop.point,
-          }).geometry,
-        )
+        setPreview(preview)
+        setRouteGeometry(routeDisplay(preview.route, {
+          pickup: data.pickup.point, drop: data.drop.point,
+        }).geometry)
       })
       .catch((error) => {
         if (controller.signal.aborted || !mounted.current) return
-        setRouteGeometry(null)
-        if (error instanceof ApiError && error.status === 0) return
-        // Keep the map usable with a straight fallback when routing rejects pins.
-        if (
-          error instanceof ApiError &&
-          (error.code === "ROUTE_REVIEW_REQUIRED" ||
-            error.code === "UNROUTABLE_PINS" ||
-            error.code === "OUTSIDE_SERVICE_AREA" ||
-            error.code === "ROUTING_UNAVAILABLE")
-        )
-          return
-        console.warn("Route preview unavailable", error)
+        session.fail(error)
+        setPreviewError(errorText(error))
       })
       .finally(() => {
         if (previewRequest.current === controller)
@@ -276,14 +248,7 @@ export function TripRouteStep({
     }
     // Intentionally keyed on pin confirmation, not every settings keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, session.state, session.api, conflict, pickupDropKey, zone])
-
-  const patchStopLabelRef = useRef(patchStopLabel)
-  patchStopLabelRef.current = patchStopLabel
-  const snapStopsRef = useRef(snapStops)
-  snapStopsRef.current = snapStops
-  const dataRef = useRef(data)
-  dataRef.current = data
+  }, [active, session.state, session.api, conflict, pickupDropKey, zone, attempt])
 
   useEffect(() => {
     setResolvedLabels({})
@@ -293,7 +258,7 @@ export function TripRouteStep({
         ["pickup", data.pickup],
         ["drop", data.drop],
       ] as const
-    ).filter(([, stop]) => stop.point && !(stop.landmark || stop.query).trim())
+    ).filter(([kind, stop]) => stop.point && !stop.landmark.trim() && !captions[kind])
     if (!stops.length) return
     const controller = new AbortController()
     void Promise.all(
@@ -307,19 +272,19 @@ export function TripRouteStep({
           const label = response.results[0]?.label?.trim()
           if (!label) return
           const clipped = label.slice(0, 200)
-          setResolvedLabels((prior) => ({ ...prior, [kind]: clipped }))
-          patchStopLabelRef.current(kind, clipped)
+          setResolvedLabels((prior) => ({ ...prior, [kind]: { label: clipped, credits: response.attributionHtml } }))
         } catch {
           /* Keep map usable if reverse naming fails. */
         }
       }),
     )
     return () => controller.abort()
-    // Resolve names when pins change; draft patches use a ref.
+    // Nearby names are only used for display.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, session.state, session.api, pickupDropKey])
+  }, [active, session.state, session.api, pickupDropKey, captions])
 
-  const setExactTime = (value: string) => {
+  const setExactTime = (startMs: number) => {
+    const value = departureInput(startMs, zone)
     const next: TripSettings = {
       ...settings,
       departureStart: value,
@@ -328,16 +293,6 @@ export function TripRouteStep({
     }
     delete next.departureStartOccurrence
     delete next.departureEndOccurrence
-    if (!value) {
-      update(next)
-      return
-    }
-    const startIso = departureInstant(value, zone)
-    if (!startIso) {
-      update(next)
-      return
-    }
-    const startMs = Date.parse(startIso)
     const endMs = startMs + 15 * 60_000
     next.departureEnd = departureInput(endMs, zone)
     next.kind = startMs - Date.now() > 30 * 60_000 ? "SCHEDULED" : "LIVE"
@@ -352,8 +307,18 @@ export function TripRouteStep({
 
   const applyLeaveInMinutes = (minutes: number) => {
     const start = Date.now() + minutes * 60_000
-    setExactTime(departureInput(start, zone))
+    setExactTime(start)
   }
+
+  useEffect(() => {
+    if (phase !== "asks" || !active) return
+    const heading = setup.current?.querySelector<HTMLElement>(".ride-ask-heading")
+    if (heading && (ask !== "when" || settings.kind === "SCHEDULED")) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: "nearest", behavior: "instant" })
+    }
+  }, [ask, phase, active, settings.kind])
 
   const handleContinue = () => {
     if (ask === "when") {
@@ -361,11 +326,11 @@ export function TripRouteStep({
         ...settings,
         kind: settings.kind ?? "LIVE",
       })
-      if (nextErrors.departureStart || nextErrors.departureEnd) {
+      if (nextErrors.departureStart || nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber) {
         setErrors(nextErrors)
         setMessage(
           nextErrors.departureStart ||
-            nextErrors.departureEnd ||
+          nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber ||
             "Choose when you are leaving.",
         )
         return
@@ -377,7 +342,7 @@ export function TripRouteStep({
 
   const handleBack = () => {
     setMessage("")
-    if (phase === "matches") {
+    if (phase !== "asks") {
       setPhase("asks")
       setAsk("people")
       return
@@ -391,16 +356,16 @@ export function TripRouteStep({
     if (settings.womenOnly && session.profile.gender !== "WOMAN")
       nextErrors.womenOnly =
         "Update your profile or choose another company preference."
-    if (settings.menOnly && session.profile.gender !== "MAN")
+    if (settings.verifiedOnly && !session.profile.contact_shared)
+      nextErrors.verifiedOnly = "Turn off the unavailable phone preference before continuing."
+    if (settings.menOnly)
       nextErrors.menOnly =
-        "Update your profile or choose another company preference."
-    if (settings.womenOnly && settings.menOnly)
-      nextErrors.womenOnly = "Choose either women only or men only, not both."
+        "Men-only matching is unavailable. Choose Anyone or Women only."
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) {
-      if (nextErrors.departureStart || nextErrors.departureEnd) setAsk("when")
+      if (nextErrors.departureStart || nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber) setAsk("when")
       else if (nextErrors.luggageUnits) setAsk("bags")
-      else if (nextErrors.womenOnly || nextErrors.menOnly) setAsk("people")
+      else if (nextErrors.womenOnly || nextErrors.menOnly || nextErrors.verifiedOnly) setAsk("people")
       setMessage("Check the highlighted ride details.")
       return null
     }
@@ -422,13 +387,13 @@ export function TripRouteStep({
       !session.profile ||
       conflict ||
       created ||
-      phase === "matches"
+      phase !== "asks"
     )
       return
     const trip = validateRideDetails()
     if (!trip) return
     setMessage("")
-    setPhase("matches")
+    setPhase(settings.kind === "SCHEDULED" ? "scheduled" : "matches")
   }
 
   const createRideFromTrip = async (
@@ -436,32 +401,8 @@ export function TripRouteStep({
     key: string,
     signal: AbortSignal,
   ) => {
-    const preview = await session.api.previewRoute(requestTrip, signal)
-    const [pickupWay, dropWay] = preview.route.waypoints
-    const threshold = Math.max(preview.snapWarningM, 15)
-    let roadTrip = requestTrip
-    if (
-      pickupWay.distanceM > threshold ||
-      dropWay.distanceM > threshold
-    ) {
-      const draftNow = dataRef.current
-      snapStopsRef.current({
-        pickup: locationOnRoad(draftNow.pickup, pickupWay.snapped),
-        drop: locationOnRoad(draftNow.drop, dropWay.snapped),
-      })
-      roadTrip = {
-        ...requestTrip,
-        pickup: {
-          ...pickupWay.snapped,
-          label: requestTrip.pickup.label,
-        },
-        drop: {
-          ...dropWay.snapped,
-          label: requestTrip.drop.label,
-        },
-      }
-    }
-    const result = await session.api.createPool(roadTrip, key, signal)
+    await session.api.previewRoute(requestTrip, signal)
+    const result = await session.api.createPool(requestTrip, key, signal)
     session.publish({
       ...session.profile!,
       pool_id: result.poolId,
@@ -484,13 +425,13 @@ export function TripRouteStep({
     const stop = data[kind]
     const named = (
       stop.landmark ||
-      stop.query ||
-      resolvedLabels[kind] ||
+      captions[kind]?.label ||
+      resolvedLabels[kind]?.label ||
       ""
     ).trim()
     if (named) return named
     if (stop.source === "BROWSER") return "Current location"
-    if (stop.point) return "Finding place name…"
+    if (stop.point) return `${stop.point.lat.toFixed(5)}, ${stop.point.lng.toFixed(5)}`
     return "Not set"
   }
   const company =
@@ -502,9 +443,10 @@ export function TripRouteStep({
     zone,
   )
   const leaveError = errors.departureStart || errors.departureEnd || ""
+  const scheduleTime = phase === "asks" && ask === "when" && settings.kind === "SCHEDULED"
 
   useEffect(() => {
-    if (!active || ask !== "when" || actionsDisabled) return
+    if (!active || ask !== "when" || actionsDisabled || settings.kind === "SCHEDULED") return
     if (settings.departureStart) return
     applyLeaveInMinutes(10)
     // Default once when the leave-time step opens empty.
@@ -512,8 +454,15 @@ export function TripRouteStep({
   }, [active, ask, actionsDisabled, settings.departureStart, zone])
 
   return (
-    <div className="trip-review">
-      {data.pickup.point && data.drop.point ? (
+    <div className={cn("trip-review", phase === "matches" && "trip-review--matches", phase === "scheduled" && "trip-review--scheduled", scheduleTime && "trip-review--schedule-time")}>
+      {(phase !== "asks" || scheduleTime) && (
+        <p className="match-route-summary">
+          <span>{stopLabel("pickup")}</span>
+          <span aria-hidden="true">→</span>
+          <span>{stopLabel("drop")}</span>
+        </p>
+      )}
+      {phase === "asks" && !scheduleTime && (data.pickup.point && data.drop.point ? (
         <TripContextMap
           config={config}
           pickup={{ point: data.pickup.point, label: stopLabel("pickup") }}
@@ -525,7 +474,11 @@ export function TripRouteStep({
         <p className="map-fallback">
           Set a destination and a pickup before confirming the ride.
         </p>
-      )}
+      ))}
+      <PlaceCredits html={Array.from(new Set([
+        ...((captions.pickup ?? resolvedLabels.pickup)?.credits ?? []),
+        ...((captions.drop ?? resolvedLabels.drop)?.credits ?? []),
+      ]))} />
       <div className="trip-review-panel">
         <div className="trip-review-sheet">
           {phase === "matches" && matchTrip ? (
@@ -533,7 +486,8 @@ export function TripRouteStep({
               trip={matchTrip}
               timeZone={zone}
               session={session}
-              active={active && !created}
+              active={active && !created && (!conflict || commandPending)}
+              onPendingChange={onPendingChange}
               autoSearch
               variant="planner"
               onOpenRides={onOpenRides}
@@ -541,8 +495,36 @@ export function TripRouteStep({
               onCreated={onConfirmed}
             />
           ) : null}
+          {phase === "scheduled" && (() => {
+            try {
+              const trip = tripFromDraft(data)
+              return <SchedulePublish
+                details={{ trip, flightNumber: settings.flightNumber?.trim() || null }}
+                timeZone={zone}
+                session={session}
+                active={active && (!conflict || commandPending)}
+                onPendingChange={onPendingChange}
+                onPublished={() => void onConfirmed()}
+                onOpenRides={() => onOpenRides()}
+              />
+            } catch {
+              return <Status error>Confirm both pins and a pickup window, then go back to continue.</Status>
+            }
+          })()}
           {phase === "asks" ? (
-          <div className="ride-ask" aria-live="polite">
+          <div className="ride-ask" aria-live="polite" ref={setup}>
+            {ask === "when" && !scheduleTime && (
+              <div className="route-estimate">
+                {preview ? <>
+                  <p>{(preview.route.distanceM / 1000).toFixed(1)} km · about {Math.ceil(preview.route.durationS / 60)} min without traffic</p>
+                  {preview.route.waypoints.map((point, i) => point.distanceM > preview.snapWarningM ? (
+                    <Status key={i}>The road is {Math.round(point.distanceM)} m from your {i === 0 ? "pickup" : "destination"} pin. Check access and edit the pin if needed.</Status>
+                  ) : null)}
+                </> : previewError ? (
+                  <Status error>{previewError} The line only connects your pins. <Button type="button" emphasis="outline" onClick={() => setAttempt(n => n + 1)}>Retry route</Button></Status>
+                ) : <p role="status">Checking the driving route…</p>}
+              </div>
+            )}
             {ask === "when" && (
               <fieldset disabled={actionsDisabled} className="ride-ask-when">
                 <legend className="ride-ask-heading">
@@ -551,24 +533,63 @@ export function TripRouteStep({
                     {askIndex + 1} of {ASKS.length}
                   </span>
                 </legend>
-                <select
-                  id={timeField}
-                  className="ride-ask-select"
-                  value={leaveMinutes}
-                  required
-                  aria-label="Leave in how many minutes"
-                  aria-invalid={!!leaveError}
-                  aria-describedby={leaveError ? `${timeField}-error` : undefined}
-                  onChange={(event) =>
-                    applyLeaveInMinutes(Number(event.target.value))
-                  }
-                >
-                  {LEAVE_PRESETS.map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {minutes} minutes
-                    </option>
-                  ))}
-                </select>
+                {settings.kind === "SCHEDULED" && session.profile ? (
+                  <>
+                    <TripDetails
+                      value={settings}
+                      onChange={update}
+                      disabled={actionsDisabled}
+                      errors={errors}
+                      profile={session.profile}
+                      timingOnly
+                    />
+                    <Button type="button" emphasis="outline" onClick={() => applyLeaveInMinutes(10)}>
+                      Switch to a live ride
+                    </Button>
+                  </>
+                ) : (
+                  <Select
+                    value={
+                      leaveMinutes === "saved"
+                        ? "saved"
+                        : String(leaveMinutes)
+                    }
+                    disabled={actionsDisabled}
+                    onValueChange={(value) => {
+                      if (value === "scheduled") {
+                        setExactTime(Date.now() + 60 * 60_000)
+                      } else {
+                        applyLeaveInMinutes(Number(value))
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      id={timeField}
+                      className="ride-ask-select"
+                      aria-label="Leave in how many minutes"
+                      aria-invalid={!!leaveError}
+                      aria-describedby={
+                        leaveError ? `${timeField}-error` : undefined
+                      }
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {leaveMinutes === "saved" ? (
+                        <SelectItem value="saved" disabled>
+                          Saved time ·{" "}
+                          {settings.departureStart.replace("T", " ")}
+                        </SelectItem>
+                      ) : null}
+                      {LEAVE_PRESETS.map((minutes) => (
+                        <SelectItem key={minutes} value={String(minutes)}>
+                          {minutes} minutes
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="scheduled">Schedule for later</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
                 {leaveError ? (
                   <p
                     id={`${timeField}-error`}
@@ -625,11 +646,13 @@ export function TripRouteStep({
                 </span>
               </legend>
               <div
-                className="ride-ask-choices ride-ask-grid-3"
+                className="ride-ask-choices luggage-choices"
                 role="radiogroup"
                 aria-label="Luggage units"
               >
-                {LUGGAGE_OPTIONS.map((units) => (
+                {LUGGAGE_OPTIONS.map((label, index) => {
+                  const units = String(index)
+                  return (
                   <label
                     className={cn(
                       "ride-ask-choice ride-ask-tile",
@@ -645,16 +668,11 @@ export function TripRouteStep({
                         update({ ...settings, luggageUnits: units })
                       }
                     />
-                    <strong aria-hidden="true">{units}</strong>
-                    <span>
-                      {units === "1"
-                        ? "Cabin bag"
-                        : units === "2"
-                          ? "One suitcase"
-                          : "Two suitcases"}
-                    </span>
+                    <strong>{units}</strong>
+                    <span>{label}</span>
                   </label>
-                ))}
+                  )
+                })}
               </div>
             </fieldset>
           )}
@@ -684,9 +702,7 @@ export function TripRouteStep({
                     [
                       "men",
                       "Men only",
-                      session.profile.gender === "MAN"
-                        ? "Based on profiles people declare"
-                        : "Available when your profile says you are a man",
+                      "This preference is unavailable for matching",
                     ],
                   ] as const
                 ).map(([value, title, hint]) => {
@@ -694,9 +710,7 @@ export function TripRouteStep({
                     (value === "women" &&
                       session.profile!.gender !== "WOMAN" &&
                       company !== "women") ||
-                    (value === "men" &&
-                      session.profile!.gender !== "MAN" &&
-                      company !== "men")
+                    value === "men"
                   return (
                     <label
                       className={cn(
@@ -716,7 +730,6 @@ export function TripRouteStep({
                             ...settings,
                             womenOnly: value === "women",
                             menOnly: value === "men",
-                            verifiedOnly: false,
                           })
                         }
                       />
@@ -726,8 +739,23 @@ export function TripRouteStep({
                   )
                 })}
               </div>
-              {errors.womenOnly || errors.menOnly ? (
-                <Status error>{errors.womenOnly || errors.menOnly}</Status>
+              <label className="radio-option">
+                <input
+                  type="checkbox"
+                  checked={settings.verifiedOnly}
+                  disabled={!session.profile.contact_shared && !settings.verifiedOnly}
+                  aria-describedby="planner-contact-preference-help"
+                  onChange={(event) => update({ ...settings, verifiedOnly: event.target.checked })}
+                />
+                Only phone-verified riders
+              </label>
+              <p id="planner-contact-preference-help" className="field-help">
+                {session.profile.contact_shared
+                  ? "Phone verification does not verify identity."
+                  : "This preference is currently unavailable for your account."}
+              </p>
+              {errors.womenOnly || errors.menOnly || errors.verifiedOnly ? (
+                <Status error>{errors.womenOnly || errors.menOnly || errors.verifiedOnly}</Status>
               ) : null}
             </fieldset>
           )}
@@ -751,11 +779,11 @@ export function TripRouteStep({
           ) : null}
         </div>
         <div className="ride-ask-footer" role="group" aria-label="Ride setup">
-          {phase === "matches" || askIndex > 0 ? (
+          {phase !== "asks" || askIndex > 0 ? (
             <Button
               type="button"
               emphasis="outline"
-              disabled={busy || created}
+              disabled={busy || created || commandPending}
               onClick={handleBack}
             >
               Back
@@ -763,7 +791,7 @@ export function TripRouteStep({
           ) : (
             <span className="ride-ask-footer-spacer" aria-hidden="true" />
           )}
-          {phase === "matches" ? (
+          {phase !== "asks" ? (
             <span className="ride-ask-footer-spacer" aria-hidden="true" />
           ) : ask === "people" ? (
             <Button
@@ -771,7 +799,7 @@ export function TripRouteStep({
               disabled={busy || created || conflict || session.state !== "ready"}
               onClick={handleFindMatches}
             >
-              Continue
+              {settings.kind === "SCHEDULED" ? "Review schedule" : "Continue"}
             </Button>
           ) : (
             <Button

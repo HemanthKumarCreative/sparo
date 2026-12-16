@@ -5,9 +5,30 @@ import { cn } from "@/lib/utils";
 import type { useRiderSession } from "../lib/use-rider-session";
 import { useTripDraft } from "../lib/use-trip-draft";
 import { Button, ConfirmDialog, Status } from "./ui";
-import { LocationEditor } from "./location-editor";
+import { LocationEditor, type PlaceCaption } from "./location-editor";
 import { TripRouteStep } from "./trip-route-step";
 import { Icon } from "./workspace-ui";
+import type { TripDraftData } from "@costride/shared"
+
+function DraftSummary({ data }: { data?: TripDraftData }) {
+  if (!data) return <p>The saved draft was cleared or expired.</p>
+  const stop = (kind: "pickup" | "drop") => {
+    const place = data[kind]
+    return place.landmark || (place.point
+      ? `${place.point.lat.toFixed(5)}, ${place.point.lng.toFixed(5)}` : place.query || "Not set")
+  }
+  const settings = data.settings
+  return <dl className="draft-summary">
+    <div><dt>Pickup</dt><dd>{stop("pickup")}</dd></div>
+    <div><dt>Destination</dt><dd>{stop("drop")}</dd></div>
+    {settings && <>
+      <div><dt>Pickup window</dt><dd>{settings.departureStart.replace("T", " ")} – {settings.departureEnd.replace("T", " ")} · {settings.timeZone ?? "Asia/Kolkata"}</dd></div>
+      <div><dt>Party</dt><dd>{settings.seatsNeeded} seat(s) · {settings.luggageUnits} luggage unit(s)
+        {settings.womenOnly && " · Women only"}{settings.menOnly && " · Men only"}{settings.verifiedOnly && " · Phone preference"}
+        {settings.flightNumber && " · " + settings.flightNumber}</dd></div>
+    </>}
+  </dl>
+}
 
 export function TripPlanner({
   session,
@@ -25,6 +46,9 @@ export function TripPlanner({
   const draft = useTripDraft(session),
     [step, setStep] = useState<"pickup" | "drop" | "review">("drop"),
     [clearing, setClearing] = useState(false),
+    [commandPending, setCommandPending] = useState(false),
+    [captions, setCaptions] = useState<{ pickup?: PlaceCaption; drop?: PlaceCaption }>({}),
+    [revision, setRevision] = useState(0),
     title = useRef<HTMLHeadingElement>(null),
     restored = useRef(false),
     automaticLocationAttempted = useRef(false);
@@ -39,8 +63,21 @@ export function TripPlanner({
     }
   }, [draft.loaded, draft.data]);
   useEffect(() => {
-    if (active) title.current?.focus();
+    if (active) {
+      title.current?.focus({ preventScroll: true });
+      title.current?.closest(".rider-app-main")?.scrollTo({ top: 0, behavior: "instant" });
+    }
   }, [step, active, focusToken]);
+  const resolve = (local: boolean) => {
+    if (!local) {
+      setCaptions({})
+      const next = draft.remote?.draft?.data
+      setStep(next?.drop.confirmedAt ? (next.pickup.confirmedAt ? "review" : "pickup") : "drop")
+      setRevision(n => n + 1)
+    }
+    draft.resolveConflict(local)
+    title.current?.focus()
+  }
   const canEdit = session.state === "ready",
     locating = step !== "review"
   const locatingTitle =
@@ -49,7 +86,8 @@ export function TripPlanner({
       : step === "pickup"
         ? "Set pickup"
         : "Review your ride"
-  const advance = () => {
+  const advance = (caption: PlaceCaption) => {
+    setCaptions(prior => ({ ...prior, [step]: caption }))
     setStep((current) =>
       current === "drop" ? "pickup" : current === "pickup" ? "review" : current,
     )
@@ -61,17 +99,10 @@ export function TripPlanner({
         step === "review" && "trip-review-shell",
       )}
     >
-      <header
-        className={cn(
-          "mb-8 flex items-start justify-between gap-6 max-md:mb-6 max-md:gap-4",
-          (locating || step === "review") && "max-md:sr-only max-md:mb-0",
-        )}
-      >
+      <header className="trip-planner-heading">
         <div className="min-w-0">
-          <span
-            className={cn("eyebrow", locating && "max-md:hidden")}
-          >
-            Let's go together
+          <span className="eyebrow">
+            Step {step === "drop" ? 1 : step === "pickup" ? 2 : 3} of 3
           </span>
           <h1
             ref={title}
@@ -80,15 +111,14 @@ export function TripPlanner({
               locating && "max-md:outline-none",
             )}
           >
-            {locating ? locatingTitle : "Where are you going?"}
+            {locatingTitle}
           </h1>
           <p
             className={cn(
-              "intro max-md:text-sm",
-              locating && "max-md:hidden",
+              "intro",
             )}
           >
-            Set your route. Find your people. Share the journey.
+          Confirm your locations and departure details before reviewing matches.
           </p>
         </div>
         <span
@@ -119,17 +149,29 @@ export function TripPlanner({
         </>
       ) : (
         <>
-          {draft.busy && (
-            <div
-              className={cn(
-                "flex items-center gap-2 text-[0.78rem] font-semibold text-[var(--color-primary)] before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
-                locating && "max-md:sr-only",
+          {draft.conflict ? (
+            <section className="draft-conflict" aria-label="Trip draft conflict">
+              <Status error>Your trip draft changed in another session. Review it before saving.</Status>
+              {draft.error && <Status error>{draft.error}</Status>}
+              {draft.remote ? <>
+                <div className="draft-versions">
+                  <div><h2>Your edits</h2><DraftSummary data={draft.data} /></div>
+                  <div><h2>Saved draft</h2><DraftSummary data={draft.remote.draft?.data} /></div>
+                </div>
+                <div className="actions">
+                  <Button type="button" disabled={commandPending} onClick={() => resolve(false)}>Use saved draft</Button>
+                  <Button type="button" disabled={commandPending} emphasis="outline" onClick={() => resolve(true)}>Save my edits instead</Button>
+                </div>
+              </> : (
+                <Button type="button" busy={draft.busy} onClick={() => void draft.reload(true)}>Review saved draft</Button>
               )}
-              role="status"
-            >
-              Saving your trip…
-            </div>
-          )}
+            </section>
+          ) : draft.error ? (
+            <section className="draft-conflict" aria-label="Unsaved draft">
+              <Status error>Trip draft not saved. {draft.error}</Status>
+              <Button type="button" emphasis="outline" busy={draft.busy} onClick={() => void draft.save()}>Retry saving draft</Button>
+            </section>
+          ) : null}
           <div className="flex flex-col">
             <div
               className={cn(
@@ -141,7 +183,7 @@ export function TripPlanner({
             >
               {step !== "review" && active && (
                 <LocationEditor
-                  key={step}
+                  key={step + revision}
                   kind={step}
                   value={draft.data[step]}
                   session={session}
@@ -158,58 +200,42 @@ export function TripPlanner({
               )}
               {step === "review" && (
                 <TripRouteStep
+                  key={revision}
+                  captions={captions}
+                  commandPending={commandPending}
+                  onPendingChange={setCommandPending}
                   onOpenRides={onOpenRides}
                   data={draft.data}
                   session={session}
                   config={config}
                   active={active}
                   edit={setStep}
-                  conflict={false}
+                  conflict={draft.conflict}
                   update={(settings) =>
                     draft.update((prior) => ({ ...prior, settings }))
                   }
-                  patchStopLabel={(kind, label) =>
-                    draft.update((prior) => ({
-                      ...prior,
-                      [kind]: {
-                        ...prior[kind],
-                        landmark: label,
-                        query: prior[kind].query || label,
-                      },
-                    }))
-                  }
-                  snapStops={(next) =>
-                    draft.update((prior) => ({
-                      ...prior,
-                      ...(next.pickup ? { pickup: next.pickup } : {}),
-                      ...(next.drop ? { drop: next.drop } : {}),
-                    }))
-                  }
                   onConfirmed={async () => {
+                    setCaptions({})
                     automaticLocationAttempted.current = false
                     // Clear the draft while still on review so LocationEditor
                     // cannot remount with the previous pins before reset lands.
-                    await draft.reset()
+                    setCommandPending(false)
                     setStep("drop")
+                    await draft.reset()
                   }}
                 />
               )}
             </div>
-            <div
-              className={cn(
-                "draft-actions order-3",
-                (locating || step === "review") && "max-md:hidden",
-              )}
-            >
+            <div className="draft-actions order-3">
               <p className="field-help">
-                Only you can see this draft.{" "}
+                <span role="status">{draft.busy ? "Saving your draft…" : draft.conflict || draft.error || draft.dirty ? "Unsaved changes." : "Only you can see this draft."}</span>{" "}
                 {config &&
                   "Map providers receive requests for the area you view."}
               </p>
               <Button
                 emphasis="ghost"
                 intent="danger"
-                disabled={!canEdit || draft.busy}
+                disabled={!canEdit || draft.busy || draft.conflict || !!draft.error || commandPending}
                 onClick={() => setClearing(true)}
               >
                 Clear trip draft
@@ -220,8 +246,10 @@ export function TripPlanner({
             open={clearing}
             onClose={() => setClearing(false)}
             onConfirm={() => {
+              setCaptions({})
               automaticLocationAttempted.current = false
               setStep("drop")
+              setRevision(n => n + 1)
               setClearing(false)
               void draft.reset()
             }}

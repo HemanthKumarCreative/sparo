@@ -17,6 +17,14 @@ export class ApiError extends Error {
   }
 }
 
+// A browser known to be offline never sent this attempt. An earlier attempt
+// may still be uncertain, so keep its original command key in that case.
+export function isUncertainMutation(error: unknown, previouslyUncertain = false) {
+  if (!(error instanceof ApiError)) return true
+  if (error.code === "OFFLINE") return previouslyUncertain
+  return error.status === 0 || error.status >= 500
+}
+
 export class RiderApiClient {
   protected token: string | undefined
   generation = 0
@@ -48,6 +56,8 @@ export class RiderApiClient {
     } = {},
   ) {
     const generation = this.generation
+    if (typeof navigator !== "undefined" && !navigator.onLine)
+      throw new ApiError("OFFLINE", 0)
     if (isDemoMode()) {
       if (options.signal?.aborted || generation !== this.generation)
         throw new ApiError("ABORTED", 0)
@@ -162,9 +172,11 @@ export class RiderApiClient {
 
 export function errorText(error: unknown): string {
   if (!(error instanceof ApiError))
-    return "We couldn’t read the response. Try again; your edits are still here."
-  if (error.status === 401)
-    return "Your session has expired. Sign in again to continue; your edits are still here."
+    return "We couldn’t read the response. Please try again."
+  if (error.code === "OFFLINE")
+    return "You’re offline. Connect to the internet and try again."
+  if (error.status === 401 && !["INVALID_OTP", "OTP_EXPIRED"].includes(error.code))
+    return "Your session has expired. Sign in again to continue."
   const routeErrors: Record<string, string> = {
     DISCOVERY_UNAVAILABLE:
       "Live matching is temporarily unavailable. This does not mean there are no co-riders. Your ride details are unchanged; try searching again.",
@@ -241,8 +253,8 @@ export function errorText(error: unknown): string {
   if (error.status === 429)
     return "Too many attempts. Wait a moment, then try again."
   if (error.code === "NETWORK_UNCERTAIN")
-    return "We couldn’t confirm the result. Check your connection and retry; your edits are still here."
+    return "We couldn’t confirm the result. Check your connection and try again."
   if (error.code === "INVALID_INPUT")
     return "Some trip details could not be saved. Check pickup, drop-off and ride options, then try again."
-  return "CoStride is temporarily unavailable. Try again shortly; your edits are still here."
+  return "Sparo is temporarily unavailable. Try again shortly."
 }

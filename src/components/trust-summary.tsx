@@ -4,6 +4,7 @@ import type { TrustSummary } from "@costride/shared"
 import type { useRiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, Status } from "./ui"
+import { isDemoMode } from "../lib/demo/mode"
 
 const labelText: Record<TrustSummary["label"], string> = {
   NEW_RIDER: "New rider",
@@ -54,6 +55,7 @@ export function TrustSummaryPanel({
   return (
     <section aria-label="Trust summary" className="trust-section">
       <h3>Trust summary</h3>
+      {isDemoMode() && <p className="field-help">Demo data: these values do not describe a real rider.</p>}
       <p className="field-help">
         Aggregated from completed trips. This is not an identity or background
         check.

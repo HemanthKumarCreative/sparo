@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Connection needed · Sparo</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #f4f8f5; color: #102a2a; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+      main { width: min(28rem, 100%); background: white; padding: 1.5rem; border: 1px solid #c7dad3; border-radius: 1rem; }
+      img { width: 3rem; height: 3rem; }
+      h1 { line-height: 1.15; }
+      p { line-height: 1.55; }
+      button { background: #08665c; color: white; font: inherit; cursor: pointer; display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1rem; border: 1px solid currentColor; border-radius: .6rem; font-weight: 700; }
+      button:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon.svg" alt="Sparo">
+      <h1>Connection needed</h1>
+      <p>Connect to the internet to view current rides and save changes. Once you’re back online, try this page again.</p>
+      <button type="button">Try again</button>
+      <script>document.querySelector("button").addEventListener("click", () => window.location.reload())</script>
+    </main>
+  </body>
+</html>

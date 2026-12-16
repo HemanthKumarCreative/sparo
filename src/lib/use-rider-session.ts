@@ -85,7 +85,10 @@ export function useRiderSession() {
         api.clear();
         setProfile(null);
         setState("expired");
-      } else if (error instanceof ApiError && error.status === 403) {
+      } else if (
+        error instanceof ApiError && error.status === 403 &&
+        error.code !== "PREFERENCE_INELIGIBLE" && error.code !== "RIDER_INELIGIBLE"
+      ) {
         setMessage(errorText(error));
         api.clear();
         setProfile(null);
@@ -198,7 +201,7 @@ export function useRiderSession() {
   useEffect(() => {
     if (state !== "ready") return;
     if (!profile) {
-      void refresh(false).catch(() => {});
+      void refresh(true).catch(() => {});
     }
   }, [state, profile, refresh]);
 
@@ -235,7 +238,7 @@ export function useRiderSession() {
             setProfile(null);
             setState("expired");
             setMessage(
-              "Your session has expired. Sign in again to continue; your edits are still here.",
+              "Your session has expired. Sign in again to continue.",
             );
           }, remaining)
         : undefined;

@@ -68,7 +68,8 @@ export function LocationMap({
   useEffect(() => {
     if (!config || !element.current) return;
     let cancelled = false,
-      failed = false;
+      failed = false,
+      loaded = false;
     setStatus("loading");
     const timeout = setTimeout(() => {
       if (!cancelled) {
@@ -108,12 +109,15 @@ export function LocationMap({
           );
         instance.on("load", () => {
           if (!cancelled) {
+            loaded = true;
             clearTimeout(timeout);
             if (!failed) setStatus("ready");
           }
         });
         instance.on("error", () => {
-          if (!cancelled) {
+          // A tile or sprite can fail after the map has loaded. Keep the
+          // remaining map usable and retain its attribution in that case.
+          if (!cancelled && !loaded) {
             failed = true;
             clearTimeout(timeout);
             setStatus("failed");
@@ -198,7 +202,7 @@ export function LocationMap({
   if (!config)
     return (
       <p className="map-fallback">
-        The map is unavailable. Use place search to choose your pin.
+        The map is unavailable. Search for a place or enter coordinates.
       </p>
     );
   return (
@@ -223,8 +227,8 @@ export function LocationMap({
             {pinKind === "pickup"
               ? "Pickup point"
               : unset
-                ? "Set drop point"
-                : "Drop point"}
+                ? "Set destination"
+                : "Destination"}
           </span>
           <span className="centre-pin-stem" />
           <span className="centre-pin-head">
@@ -296,16 +300,15 @@ export function LocationMap({
         </div>
         {status === "loading" && (
           <div className="map-message" role="status">
-            Loading map…
+            Loading map. Place search is available.
           </div>
         )}
+        {status === "failed" && <div className="map-message">Map unavailable</div>}
+        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
       <p className="field-help max-md:hidden">
         Drag the map under the pin with one finger, or use zoom and arrow keys.
       </p>
-      <div className="max-md:hidden">
-        <MapCredits config={config} />
-      </div>
       {status === "failed" && (
         <>
           <Status error>
