@@ -65,6 +65,13 @@ export class PoolRealtime {
       path: "/socket.io",
       transports: ["websocket", "polling"],
       auth: { token },
+      // Free ngrok interstitial blocks browser GETs used by Engine.IO polling.
+      extraHeaders: { "ngrok-skip-browser-warning": "1" },
+      transportOptions: {
+        polling: {
+          extraHeaders: { "ngrok-skip-browser-warning": "1" },
+        },
+      },
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 8,

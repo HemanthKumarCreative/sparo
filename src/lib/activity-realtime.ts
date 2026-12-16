@@ -44,6 +44,12 @@ class ActivityRealtime {
       path: "/socket.io",
       transports: ["websocket", "polling"],
       auth: { token },
+      extraHeaders: { "ngrok-skip-browser-warning": "1" },
+      transportOptions: {
+        polling: {
+          extraHeaders: { "ngrok-skip-browser-warning": "1" },
+        },
+      },
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 12,

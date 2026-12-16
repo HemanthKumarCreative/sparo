@@ -25,6 +25,7 @@ async function loadShare(token: string) {
     `${origin}/api/share/${encodeURIComponent(token)}`,
     {
       cache: "no-store",
+      headers: { "ngrok-skip-browser-warning": "1" },
     },
   ).catch(() => null);
   if (!response?.ok) return null;

@@ -89,6 +89,8 @@ export class RiderApiClient {
         credentials: "omit",
         redirect: "error",
         headers: {
+          // Free ngrok serves an HTML interstitial for browser GETs unless skipped.
+          "ngrok-skip-browser-warning": "1",
           ...(options.body === undefined
             ? {}
             : { "Content-Type": "application/json" }),

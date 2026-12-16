@@ -152,6 +152,7 @@ export class SettlementApi extends TravelBookingApi {
           credentials: "omit",
           redirect: "error",
           headers: {
+            "ngrok-skip-browser-warning": "1",
             ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
           },
         },
