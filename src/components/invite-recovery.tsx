@@ -102,7 +102,6 @@ export function InviteRecovery({
         <>
           <p>
             Status: {joinRequest.status.replaceAll("_", " ").toLowerCase()}.
-            Expires {new Date(joinRequest.expiresAt).toLocaleString()}.
           </p>
           <p>
             Open My rides to follow this request or respond if you are hosting.

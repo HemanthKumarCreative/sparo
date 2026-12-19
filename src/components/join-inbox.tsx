@@ -47,10 +47,6 @@ export function JoinProposal({
               : "Unavailable"}
           </dd>
         </div>
-        <div>
-          <dt>Expires</dt>
-          <dd>{localTimeCompact(review.expiresAt, timeZone)}</dd>
-        </div>
         {review.plan ? (
           <div>
             <dt>Drive</dt>
@@ -328,7 +324,6 @@ export function JoinInbox({
     !!review.plan &&
     review.poolVersion === pool.version &&
     review.currentVersion === pool.version &&
-    now < Date.parse(review.expiresAt) &&
     now - Date.parse(review.checkedAt) < 30000 &&
     review.plan.departureMs >= now - 30000;
   const missing = review?.riders.some(
@@ -493,36 +488,23 @@ export function JoinInbox({
       ) : null}
       {pendingRequests.length > 0 && !review ? (
         <ul className="join-request-list" aria-label="Pending join requests">
-          {pendingRequests.map((item) => {
-            const live = now < Date.parse(item.expiresAt)
-            return (
-              <li className="join-request-card" key={item.requestId}>
-                <div className="join-request-copy">
-                  <strong>{item.requesterName}</strong>
-                  <span>
-                    {requestMeta(item)}
-                    <span aria-hidden="true"> · </span>
-                    {live
-                      ? `Expires ${localTimeCompact(item.expiresAt, timeZone)}`
-                      : `Expired ${localTimeCompact(item.expiresAt, timeZone)}`}
-                  </span>
-                </div>
-                {live ? (
-                  <Button
-                    type="button"
-                    disabled={state !== "ready" || !!pending.current}
-                    data-request={item.requestId}
-                    onClick={() => void open(item.requestId)}
-                    aria-label={`Review request from ${item.requesterName}`}
-                  >
-                    Review
-                  </Button>
-                ) : (
-                  <span className="join-request-badge">Expired</span>
-                )}
-              </li>
-            )
-          })}
+          {pendingRequests.map((item) => (
+            <li className="join-request-card" key={item.requestId}>
+              <div className="join-request-copy">
+                <strong>{item.requesterName}</strong>
+                <span>{requestMeta(item)}</span>
+              </div>
+              <Button
+                type="button"
+                disabled={state !== "ready" || !!pending.current}
+                data-request={item.requestId}
+                onClick={() => void open(item.requestId)}
+                aria-label={`Review request from ${item.requesterName}`}
+              >
+                Review
+              </Button>
+            </li>
+          ))}
         </ul>
       ) : null}
       {acceptedRequests.length > 0 && !review ? (
@@ -595,10 +577,12 @@ export function JoinInbox({
                     <strong>{item.requesterName}</strong>
                     <span>
                       {requestMeta(item)}
-                      <span aria-hidden="true"> · </span>
-                      {item.respondedAt
-                        ? localTimeCompact(item.respondedAt, timeZone)
-                        : `Expired ${localTimeCompact(item.expiresAt, timeZone)}`}
+                      {item.respondedAt ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          {localTimeCompact(item.respondedAt, timeZone)}
+                        </>
+                      ) : null}
                     </span>
                   </div>
                   <span className="join-request-badge">

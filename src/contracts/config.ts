@@ -23,7 +23,7 @@ export const policySchema = z
     chatBuffer: z.number().int().positive().default(50),
     searchesPerMinute: z.number().int().positive().default(20),
     joinsPerMinute: z.number().int().positive().default(5),
-    /** Informational: join requests expire with the pool discovery window. */
+    /** Unused: pending join requests stay open until the ride ends. */
     joinExpirySeconds: z.number().int().positive().default(1800),
     chatMaxChars: z.number().int().positive().default(500),
     noShowWarningSeconds: z.number().int().positive().default(180),

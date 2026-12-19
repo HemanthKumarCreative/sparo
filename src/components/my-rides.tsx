@@ -139,7 +139,6 @@ export function MyRides({
       approximateDropAtMs(pool),
       Math.min(Date.parse(pool.discovery_expires_at), Date.parse(pool.departure_end)),
     ]),
-    ...requests.map(request => Date.parse(request.expiresAt)),
   ])
   const title = useRef<HTMLHeadingElement>(null),
     read = useRef<AbortController | null>(null),
@@ -348,16 +347,8 @@ export function MyRides({
     onDetailOpenChange?.(active && showingDetail)
     return () => onDetailOpenChange?.(false)
   }, [active, showingDetail, onDetailOpenChange])
-  const pendingRequests = requests.filter((item) => {
-    const expired =
-      item.status === "PENDING" && now >= Date.parse(item.expiresAt)
-    return item.status === "PENDING" && !expired
-  })
-  const otherRequests = requests.filter((item) => {
-    const expired =
-      item.status === "PENDING" && now >= Date.parse(item.expiresAt)
-    return !(item.status === "PENDING" && !expired)
-  })
+  const pendingRequests = requests.filter((item) => item.status === "PENDING")
+  const otherRequests = requests.filter((item) => item.status !== "PENDING")
   const orderedRequests = [...pendingRequests, ...otherRequests]
 
   const renderRideCard = (pool: MemberPool, interactive: boolean) => {
@@ -524,11 +515,7 @@ export function MyRides({
                 ) : null}
                 <ul className="ride-card-list" role="list">
                   {orderedRequests.map((item) => {
-                    const status =
-                      item.status === "PENDING" &&
-                      now >= Date.parse(item.expiresAt)
-                        ? "EXPIRED"
-                        : item.status
+                    const { status } = item
                     return (
                       <li key={item.requestId} role="listitem">
                         <article
@@ -556,24 +543,7 @@ export function MyRides({
                                 Route preview unavailable
                               </span>
                             )}
-                            {status === "PENDING" ? (
-                              <>
-                                <span
-                                  aria-hidden="true"
-                                  className="ride-card-fact-sep"
-                                >
-                                  ·
-                                </span>
-                                <span className="ride-card-fact ride-card-fact--when">
-                                  <span className="ride-card-fact-label">
-                                    Expires
-                                  </span>{" "}
-                                  <time dateTime={item.expiresAt}>
-                                    {localTimeCompact(item.expiresAt, zone)}
-                                  </time>
-                                </span>
-                              </>
-                            ) : status === "ACCEPTED" &&
+                            {status === "ACCEPTED" &&
                               pools.some((ride) => ride.id === item.poolId) ? (
                               <>
                                 <span
