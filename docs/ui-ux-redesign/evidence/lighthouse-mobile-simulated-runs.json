@@ -1,0 +1,188 @@
+[
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T16:19:08.985Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 1582.5,
+    "runWarnings": [],
+    "categories": {
+      "performance": 0.96,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 693.9315,
+        "display": "0.7 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 215.0000000000001,
+        "display": "220 ms"
+      },
+      "first-contentful-paint": {
+        "value": 693.9315,
+        "display": "0.7 s"
+      },
+      "speed-index": {
+        "value": 1005.4608936779135,
+        "display": "1.0 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.88,
+        "displayValue": "220 ms"
+      },
+      {
+        "id": "max-potential-fid",
+        "title": "Max Potential First Input Delay",
+        "score": 0.61,
+        "displayValue": "210 ms"
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0,
+        "displayValue": "Est savings of 240 ms"
+      }
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
+  },
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T16:19:16.888Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 1575,
+    "runWarnings": [],
+    "categories": {
+      "performance": 0.99,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 615.658,
+        "display": "0.6 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 130,
+        "display": "130 ms"
+      },
+      "first-contentful-paint": {
+        "value": 615.658,
+        "display": "0.6 s"
+      },
+      "speed-index": {
+        "value": 834.21599999997,
+        "display": "0.8 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0,
+        "displayValue": "Est savings of 300 ms"
+      }
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
+  },
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T16:19:25.762Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 2677,
+    "runWarnings": [],
+    "categories": {
+      "performance": 1,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 607.6545,
+        "display": "0.6 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 17,
+        "display": "20 ms"
+      },
+      "first-contentful-paint": {
+        "value": 607.6545,
+        "display": "0.6 s"
+      },
+      "speed-index": {
+        "value": 607.6545,
+        "display": "0.6 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0,
+        "displayValue": "Est savings of 300 ms"
+      }
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
+  }
+]

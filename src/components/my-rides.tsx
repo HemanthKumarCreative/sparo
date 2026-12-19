@@ -1,17 +1,22 @@
 "use client"
+import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { MemberPool, OwnJoinRequest } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText, isUncertainMutation } from "../lib/api"
 import { deviceTimeZone, localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduledListings } from "./scheduled-listings"
-import { RideDashboard } from "./ride-dashboard"
+import dynamic from "next/dynamic"
 import { EmptyState, Icon } from "./workspace-ui"
 import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
+
+const RideDashboard = dynamic(() => import("./ride-dashboard").then(m => m.RideDashboard), {
+  loading: () => <p role="status">Loading ride…</p>,
+})
 
 const ARCHIVED_PREVIEW_COUNT = 3
 
@@ -107,7 +112,7 @@ export function MyRides({
   onPlanRide,
   onDetailOpenChange,
 }: {
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   config: MapConfig | null
   focusRideId?: string | null
@@ -128,8 +133,14 @@ export function MyRides({
     [uncertain, setUncertain] = useState(false),
     [selectedRideId, setSelectedRideId] = useState<string | null>(null),
     [showAllArchived, setShowAllArchived] = useState(false),
-    [zone] = useState(deviceTimeZone),
-    [now, setNow] = useState(Date.now)
+    [zone] = useState(deviceTimeZone)
+  const now = useDeadlineClock(active && state === "ready", [
+    ...pools.flatMap(pool => [
+      approximateDropAtMs(pool),
+      Math.min(Date.parse(pool.discovery_expires_at), Date.parse(pool.departure_end)),
+    ]),
+    ...requests.map(request => Date.parse(request.expiresAt)),
+  ])
   const title = useRef<HTMLHeadingElement>(null),
     read = useRef<AbortController | null>(null),
     write = useRef<AbortController | null>(null),
@@ -165,7 +176,6 @@ export function MyRides({
       )
       setTruncated(history.truncated)
       setCheckedAt(new Date().toISOString())
-      setNow(Date.now())
       const focused = focusRide.current
       const selectable = activePools.pools.filter(
         (item) => !isArchivedRide(item, Date.now()),
@@ -231,10 +241,8 @@ export function MyRides({
       return
     }
     void refresh()
-    const tick = setInterval(() => setNow(Date.now()), 1000)
     const resume = () => {
       if (document.visibilityState === "visible") {
-        setNow(Date.now())
         void refresh()
       }
     }
@@ -247,7 +255,6 @@ export function MyRides({
     })
     document.addEventListener("visibilitychange", resume)
     return () => {
-      clearInterval(tick)
       unsub()
       document.removeEventListener("visibilitychange", resume)
       read.current?.abort()
@@ -435,9 +442,22 @@ export function MyRides({
       )}
     >
       {!showingDetail ? (
-        <h1 ref={title} tabIndex={-1} className="rider-page-title">
-          My rides
-        </h1>
+        <div className="my-rides-heading">
+          <h1 ref={title} tabIndex={-1} className="rider-page-title">My rides</h1>
+          {!!checkedAt && (
+            <Button
+              type="button"
+              emphasis="ghost"
+              className="ride-detail-icon-btn"
+              busy={busy}
+              disabled={state !== "ready" || cancelBusy}
+              onClick={() => void refresh()}
+              aria-label={busy ? "Refreshing rides" : "Refresh rides"}
+            >
+              <Icon name="refresh" />
+            </Button>
+          )}
+        </div>
       ) : null}
 
       <div className="my-rides-scroll">
@@ -576,14 +596,14 @@ export function MyRides({
               </section>
             ) : null}
 
-            <section className="my-rides-section" aria-labelledby="active-rides-heading">
-              <div className="my-rides-section-head">
-                <h2
-                  id="active-rides-heading"
-                  className="my-rides-section-title"
-                >
-                  Active rides
-                  {activePools.length ? (
+            {activePools.length > 0 && (
+              <section className="my-rides-section" aria-labelledby="active-rides-heading">
+                <div className="my-rides-section-head">
+                  <h2
+                    id="active-rides-heading"
+                    className="my-rides-section-title"
+                  >
+                    Active rides
                     <span className="my-rides-count">
                       {activePools.length}
                       <span className="sr-only">
@@ -592,21 +612,8 @@ export function MyRides({
                           : " active rides"}
                       </span>
                     </span>
-                  ) : null}
-                </h2>
-                <Button
-                  type="button"
-                  emphasis="ghost"
-                  className="ride-detail-icon-btn"
-                  busy={busy}
-                  disabled={state !== "ready" || cancelBusy}
-                  onClick={() => void refresh()}
-                  aria-label={busy ? "Refreshing rides" : "Refresh rides"}
-                >
-                  <Icon name="refresh" />
-                </Button>
-              </div>
-              {activePools.length ? (
+                  </h2>
+                </div>
                 <ul className="ride-card-list" role="list">
                   {activePools.map((pool) => (
                     <li key={pool.id} role="listitem">
@@ -614,39 +621,48 @@ export function MyRides({
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <EmptyState
-                  className="my-rides-empty"
-                  icon="route"
-                  title="No active rides yet"
-                  action={
-                    onPlanRide ? (
-                      <Button
-                        type="button"
-                        className="my-rides-empty-cta"
-                        onClick={onPlanRide}
-                      >
-                        Plan a ride
-                      </Button>
-                    ) : undefined
-                  }
-                >
-                  Rides you plan or join show up here while they are still open.
-                </EmptyState>
-              )}
-            </section>
+              </section>
+            )}
 
-            <section
-              className="my-rides-section"
-              aria-labelledby="archived-rides-heading"
-            >
-              <div className="my-rides-section-head">
-                <h2
-                  id="archived-rides-heading"
-                  className="my-rides-section-title"
-                >
-                  Archived rides
-                  {archivedPools.length ? (
+            <ScheduledListings
+              session={session}
+              active={active}
+              timeZone={zone}
+            />
+
+            {!activePools.length && !orderedRequests.length && !archivedPools.length && (
+              <EmptyState
+                className="my-rides-empty"
+                heading="h2"
+                icon="route"
+                title="No active rides yet"
+                action={
+                  onPlanRide ? (
+                    <Button
+                      type="button"
+                      className="my-rides-empty-cta"
+                      onClick={onPlanRide}
+                    >
+                      Plan a ride
+                    </Button>
+                  ) : undefined
+                }
+              >
+                Plan your first ride or join someone going your way.
+              </EmptyState>
+            )}
+
+            {archivedPools.length > 0 && (
+              <section
+                className="my-rides-section"
+                aria-labelledby="archived-rides-heading"
+              >
+                <div className="my-rides-section-head">
+                  <h2
+                    id="archived-rides-heading"
+                    className="my-rides-section-title"
+                  >
+                    Archived rides
                     <span className="my-rides-count">
                       {archivedPools.length}
                       <span className="sr-only">
@@ -655,22 +671,20 @@ export function MyRides({
                           : " archived rides"}
                       </span>
                     </span>
+                  </h2>
+                  {archivedHasMore ? (
+                    <Button
+                      type="button"
+                      emphasis="ghost"
+                      className="my-rides-view-all"
+                      onClick={() => setShowAllArchived((open) => !open)}
+                      aria-expanded={showAllArchived}
+                      aria-controls="archived-rides-list"
+                    >
+                      {showAllArchived ? "Show less" : "View all"}
+                    </Button>
                   ) : null}
-                </h2>
-                {archivedHasMore ? (
-                  <Button
-                    type="button"
-                    emphasis="ghost"
-                    className="my-rides-view-all"
-                    onClick={() => setShowAllArchived((open) => !open)}
-                    aria-expanded={showAllArchived}
-                    aria-controls="archived-rides-list"
-                  >
-                    {showAllArchived ? "Show less" : "View all"}
-                  </Button>
-                ) : null}
-              </div>
-              {archivedPools.length ? (
+                </div>
                 <ul
                   id="archived-rides-list"
                   className="ride-card-list"
@@ -682,23 +696,8 @@ export function MyRides({
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <EmptyState
-                  className="my-rides-empty my-rides-empty--quiet"
-                  icon="calendar"
-                  title="No archived rides yet"
-                >
-                  Completed, cancelled, and expired rides appear here after
-                  their estimated drop time.
-                </EmptyState>
-              )}
-            </section>
-
-            <ScheduledListings
-              session={session}
-              active={active}
-              timeZone={zone}
-            />
+              </section>
+            )}
           </div>
         ) : (
           <p className="my-rides-loading" aria-live="polite">

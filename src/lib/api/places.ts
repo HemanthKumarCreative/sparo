@@ -3,8 +3,8 @@ import {
   placeDetailsResultSchema,
   placeReverseResultSchema,
   locationCheckSchema,
-  type Point,
-} from "@costride/shared"
+} from "../../contracts/locations"
+import { type Point } from "../../contracts/schemas"
 import { DraftsApi } from "./drafts"
 
 export class PlacesApi extends DraftsApi {

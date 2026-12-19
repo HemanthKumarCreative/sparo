@@ -1,16 +1,17 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import "maplibre-gl/dist/maplibre-gl.css"
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { Point } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { Button, Status } from "./ui";
 import { Icon } from "./workspace-ui";
 import { mapStyle } from "../lib/map-style";
+import { CityOverview, mapLabel } from "./city-overview"
 import { MapCredits } from "./map-credits";
 import { cn } from "@/lib/utils";
 import { DEMO_CURRENT_LOCATION, isDemoMode } from "../lib/demo/mode";
-/** City overview when no pin / bias — Bengaluru service area. */
-const cityCentre: Point = { lat: 12.9716, lng: 77.5946 };
+import { cityCentre, hasCityOverview } from "../lib/map-overview";
 const streetZoom = 16;
 const overviewZoom = 12;
 const emptyCamera = (
@@ -65,8 +66,26 @@ export function LocationMap({
       "loading",
     ),
     [attempt, setAttempt] = useState(0);
+  const [overview, setOverview] = useState(() =>
+    !point && !bias && pinKind === "drop" &&
+    hasCityOverview(config)
+  );
+  const [requested, setRequested] = useState(false);
+  const requestMap = useCallback(() => setRequested(true), []);
+  const zoomBy = useRef<((amount: number) => void) | null>(null);
+  const showOverview = overview && !point && !bias && status !== "failed";
+  const interactive = requested || !showOverview;
   useEffect(() => {
-    if (!config || !element.current) return;
+    const frame = element.current;
+    if (!showOverview || !frame) return;
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width > 488 || contentRect.height > 512) setOverview(false);
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [showOverview]);
+  useEffect(() => {
+    if (!interactive || !config || !element.current) return;
     let cancelled = false,
       failed = false,
       loaded = false;
@@ -105,7 +124,7 @@ export function LocationMap({
           .getCanvas()
           .setAttribute(
             "aria-label",
-            "Location map. Drag with one finger to move the pin, or use arrow keys and zoom controls. Place search is another way to choose.",
+            mapLabel,
           );
         instance.on("load", () => {
           if (!cancelled) {
@@ -157,7 +176,7 @@ export function LocationMap({
       map.current?.remove();
       map.current = null;
     };
-  }, [config, attempt]);
+  }, [config, attempt, interactive]);
   useEffect(() => {
     const instance = map.current;
     if (!instance || !point) return;
@@ -214,9 +233,13 @@ export function LocationMap({
     >
       <div
         className={cn("map-frame", placeLabel && "map-frame-with-chip")}
-        aria-busy={status === "loading"}
+        aria-busy={status === "loading" && !showOverview}
       >
-        <div ref={element} className="location-map" />
+        <div ref={element} className="location-map" inert={showOverview} />
+        {showOverview && (
+          <CityOverview disabled={disabled} start={requestMap} ready={status === "ready"}
+            map={map} zoomBy={zoomBy} onPan={onChange} onHandoff={() => setOverview(false)} />
+        )}
         <div
           className="centre-pin"
           data-kind={pinKind}
@@ -249,8 +272,8 @@ export function LocationMap({
           <Button
             emphasis="outline"
             className="map-control-btn"
-            disabled={disabled || status !== "ready"}
-            onClick={() => map.current?.zoomIn({ duration: 0 })}
+            disabled={disabled || (!showOverview && status !== "ready")}
+            onClick={() => showOverview ? zoomBy.current?.(1) : map.current?.zoomIn({ duration: 0 })}
             aria-label="Zoom in"
           >
             <Icon name="plus" size="md" />
@@ -258,8 +281,8 @@ export function LocationMap({
           <Button
             emphasis="outline"
             className="map-control-btn"
-            disabled={disabled || status !== "ready"}
-            onClick={() => map.current?.zoomOut({ duration: 0 })}
+            disabled={disabled || (!showOverview && status !== "ready")}
+            onClick={() => showOverview ? zoomBy.current?.(-1) : map.current?.zoomOut({ duration: 0 })}
             aria-label="Zoom out"
           >
             <Icon name="minus" size="md" />
@@ -285,9 +308,9 @@ export function LocationMap({
           <Button
             emphasis="outline"
             className="map-control-btn map-control-centre"
-            disabled={disabled || status !== "ready"}
+            disabled={disabled || (!showOverview && status !== "ready")}
             onClick={() => {
-              const at = map.current?.getCenter().wrap()
+              const at = showOverview ? cityCentre : map.current?.getCenter().wrap()
               if (at)
                 onChange({
                   lat: Number(at.lat.toFixed(6)),
@@ -298,7 +321,7 @@ export function LocationMap({
             Use map centre
           </Button>
         </div>
-        {status === "loading" && (
+        {!showOverview && status === "loading" && (
           <div className="map-message" role="status">
             Loading map. Place search is available.
           </div>

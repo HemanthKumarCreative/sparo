@@ -1,12 +1,6 @@
 import { z } from "zod";
-import { defaultPolicy } from "./config";
 import { roadPointSchema, tripRequestSchema } from "./schemas";
-import {
-  timeZoneSchema,
-  legacyTripTimeZone,
-  departureInstant,
-  resolveDeparture,
-} from "./time";
+import { timeZoneSchema, legacyTripTimeZone } from "./time-zones";
 
 export const tripSettingsSchema = z
   .object({
@@ -40,6 +34,15 @@ export function emptyTripSettings(timeZone?: string): TripSettings {
 export function tripTimeZone(settings: TripSettings): string {
   return settings.timeZone ?? legacyTripTimeZone;
 }
+const liveLeadMs = 1_800_000
+const liveGraceMs = 60_000
+
+/** Millisecond instants at which the same live window may change eligibility. */
+export function liveDepartureDeadlines(window: { start: string; end: string }) {
+  const start = Date.parse(window.start)
+  return [start - liveLeadMs, start + liveGraceMs + 1, Date.parse(window.end)]
+}
+
 export function liveDepartureValid(
   window: { start: string; end: string },
   now = Date.now(),
@@ -49,8 +52,8 @@ export function liveDepartureValid(
   return (
     Number.isFinite(start) &&
     Number.isFinite(end) &&
-    start >= now - 60000 &&
-    start <= now + 1800000 &&
+    start >= now - liveGraceMs &&
+    start <= now + liveLeadMs &&
     end > now &&
     end >= start &&
     end - start <= 1800000
@@ -81,63 +84,3 @@ export const routePreviewSchema = z
   .strict();
 export type RoutePreview = z.infer<typeof routePreviewSchema>;
 export type TripRequestData = z.infer<typeof tripRequestSchema>;
-export function tripSettingsErrors(settings: TripSettings, now = Date.now()) {
-  const errors: Partial<Record<keyof TripSettings, string>> = {};
-  const zone = tripTimeZone(settings);
-  if (!timeZoneSchema.safeParse(zone).success)
-    errors.timeZone = "Choose a valid pickup timezone.";
-  const start = departureInstant(
-      settings.departureStart,
-      zone,
-      settings.departureStartOccurrence,
-    ),
-    end = departureInstant(
-      settings.departureEnd,
-      zone,
-      settings.departureEndOccurrence,
-    );
-  const dateError = (value: string, title: string) => {
-    const result = resolveDeparture(value, zone);
-    if (result.kind === "NONEXISTENT")
-      return `This time does not occur in ${zone} because clocks change. Choose another time.`;
-    if (result.kind === "VALID" && result.choices.length === 2)
-      return "This time occurs twice. Choose the first or second occurrence.";
-    return `Choose ${title} pickup date and time in ${zone}.`;
-  };
-  if (!start)
-    errors.departureStart = dateError(settings.departureStart, "an earliest");
-  else if (
-    settings.kind === "SCHEDULED" &&
-    (Date.parse(start) < now + defaultPolicy.scheduledMinSeconds * 1000 ||
-      Date.parse(start) > now + defaultPolicy.scheduledMaxSeconds * 1000)
-  )
-    errors.departureStart =
-      "Choose a scheduled pickup between 30 minutes and 12 hours from now.";
-  else if (
-    settings.kind !== "SCHEDULED" &&
-    (Date.parse(start) < now - 60000 || Date.parse(start) > now + 1800000)
-  )
-    errors.departureStart =
-      "Choose a pickup within the next 30 minutes, or refresh the departure window.";
-  if (!end) errors.departureEnd = dateError(settings.departureEnd, "a latest");
-  else if (Date.parse(end) <= now)
-    errors.departureEnd = "This pickup window has passed. Choose a new time.";
-  else if (
-    start &&
-    (Date.parse(end) < Date.parse(start) ||
-      Date.parse(end) - Date.parse(start) > 1800000)
-  )
-    errors.departureEnd =
-      "Latest pickup must follow earliest pickup, within a 30-minute window.";
-  if (
-    settings.luggageUnits === "" ||
-    Number(settings.luggageUnits) > defaultPolicy.maxLuggageUnits
-  )
-    errors.luggageUnits = `Enter 0 to ${defaultPolicy.maxLuggageUnits} luggage units.`;
-  if (
-    settings.kind === "SCHEDULED" &&
-    !/^[A-Za-z0-9 -]{0,16}$/.test(settings.flightNumber ?? "")
-  )
-    errors.flightNumber = "Use up to 16 letters, digits, spaces or hyphens.";
-  return errors;
-}

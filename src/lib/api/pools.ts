@@ -1,7 +1,7 @@
 import { z } from "zod"
+import { tripRequestSchema } from "../../contracts/schemas"
+import { type TripRequestData } from "../../contracts/journeys"
 import {
-  tripRequestSchema,
-  type TripRequestData,
   poolCommandResultSchema,
   memberPoolSchema,
   memberPoolsSchema,
@@ -10,6 +10,8 @@ import {
   joinInboxSchema,
   joinReviewSchema,
   joinDecisionResultSchema,
+} from "../../contracts/live"
+import {
   chatHistorySchema,
   chatMessageSchema,
   chatSendSchema,
@@ -17,7 +19,7 @@ import {
   peerLocationsSchema,
   type ChatSend,
   type LocationUpdate,
-} from "@costride/shared"
+} from "../../contracts/realtime"
 import { PlacesApi } from "./places"
 
 export class PoolsApi extends PlacesApi {

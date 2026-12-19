@@ -2,7 +2,7 @@
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SettlementView } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import {
   copyText,
@@ -21,7 +21,7 @@ export function SettlementPanel({
 }: {
   poolId: string;
   version: number;
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   active: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -32,14 +32,18 @@ export function SettlementPanel({
   const { api, fail, state } = session;
   const [view, setView] = useState<SettlementView | null>(null);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [readError, setReadError] = useState("");
+  const busy = loading || writing;
   const read = useRef<AbortController | null>(null);
   const write = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
     if (!active || state !== "ready" || read.current) return;
     const controller = new AbortController();
     read.current = controller;
-    setBusy(true);
+    setLoading(true);
+    setReadError("");
     setMessage("");
     try {
       const [data, fares] = await Promise.all([
@@ -55,29 +59,31 @@ export function SettlementPanel({
       setCanCreateObligations(fares.canCreateObligations);
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiError && error.code === "NOT_FOUND") {
-        setView(null);
-        return;
-      }
-      fail(error);
       setView(null);
-      setMessage(errorText(error));
+      setCanCreateObligations(false);
+      setRevisionId(undefined);
+      if (error instanceof ApiError && error.code === "NOT_FOUND") return;
+      fail(error);
+      setReadError(errorText(error));
     } finally {
       if (read.current === controller) {
         read.current = null;
-        setBusy(false);
+        setLoading(false);
       }
     }
   }, [active, state, api, poolId, fail]);
   useEffect(() => {
     void load();
-    return () => read.current?.abort();
+    return () => {
+      read.current?.abort();
+      read.current = null;
+    };
   }, [load, poolId, version]);
   const mutate = async (body: unknown) => {
     if (write.current) return;
     const controller = new AbortController();
     write.current = controller;
-    setBusy(true);
+    setWriting(true);
     setMessage("");
     try {
       await api.updatePayment(
@@ -97,7 +103,7 @@ export function SettlementPanel({
     } finally {
       if (write.current === controller) {
         write.current = null;
-        setBusy(false);
+        setWriting(false);
       }
     }
   };
@@ -105,7 +111,7 @@ export function SettlementPanel({
     if (write.current) return;
     const controller = new AbortController();
     write.current = controller;
-    setBusy(true);
+    setWriting(true);
     setMessage("");
     try {
       const payload = await api.paymentUpiPayload(
@@ -127,11 +133,13 @@ export function SettlementPanel({
     } finally {
       if (write.current === controller) {
         write.current = null;
-        setBusy(false);
+        setWriting(false);
       }
     }
   };
-  if (!view && !message && !canCreateObligations) return null;
+  if (!view && !message && !readError && !canCreateObligations) {
+    return loading && active ? <Status>Loading settlement details…</Status> : null;
+  }
   const obligations = view?.obligations ?? [];
   const statusLabel = (status: string) =>
     status.replaceAll("_", " ").toLowerCase();
@@ -148,7 +156,18 @@ export function SettlementPanel({
           </p>
         </div>
       </header>
-      {message ? <Status error>{message}</Status> : null}
+      {readError && (
+        <>
+          <Status error>{readError}</Status>
+          <Button type="button" emphasis="outline" disabled={busy || !active || state !== "ready"} onClick={() => void load()}>
+            Retry settlement
+          </Button>
+        </>
+      )}
+      {message && !disputeId ? <Status error>{message}</Status> : null}
+      {view && !view.allConfirmed && !canCreateObligations && !obligations.length && (
+        <p className="field-help">No reimbursements to review yet.</p>
+      )}
       {view?.allConfirmed ? (
         <Status>All reimbursements are confirmed.</Status>
       ) : null}
@@ -209,7 +228,7 @@ export function SettlementPanel({
                     disabled={busy}
                     onClick={() => void payWithUpi(item.id)}
                   >
-                    Open UPI ({formatInrFromPaise(item.amountPaise)})
+                    Open UPI (₹{formatInrFromPaise(item.amountPaise)})
                   </Button>
                 ) : null}
                 {item.canConfirm ? (

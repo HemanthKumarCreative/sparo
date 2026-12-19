@@ -9,7 +9,8 @@ const origin = new URL(process.env.SPARO_ORIGIN ?? "http://127.0.0.1:3188").orig
 const profile = await mkdtemp(join(tmpdir(), "sparo-pwa-"))
 let context
 try {
-  context = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true })
+  const channel = process.env.SPARO_BROWSER === "chromium" ? undefined : "chrome"
+  context = await chromium.launchPersistentContext(profile, { channel, headless: true })
   const page = context.pages()[0] ?? await context.newPage()
   await page.goto(`${origin}/app`)
   await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 30_000 })
@@ -79,20 +80,44 @@ try {
   const other = await context.newPage()
   await other.goto(origin + "/install")
   await other.getByRole("progressbar").waitFor()
+  const welcome = await context.newPage()
+  await welcome.goto(origin + "/welcome")
+  await welcome.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  const publicStart = await welcome.evaluate(() => performance.timeOrigin)
   const untouched = await other.evaluate(() => performance.timeOrigin)
   const original = await page.evaluate(() => performance.timeOrigin)
+  await page.setViewportSize({ width: 320, height: 480 })
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js?test=update", { scope: "/" })
   })
   const update = page.getByRole("button", { name: "Update and reload" })
   await update.waitFor({ timeout: 15000 })
   await other.getByRole("button", { name: "Update and reload" }).waitFor()
+  await welcome.getByRole("button", { name: "Update and reload" }).waitFor()
+  await welcome.getByRole("button", { name: "Later", exact: true }).press("Enter")
+  await welcome.getByRole("complementary", { name: "Sparo update" }).waitFor({ state: "hidden" })
+  const later = other.getByRole("button", { name: "Later", exact: true })
+  await later.press("Enter")
+  await other.getByRole("complementary", { name: "Sparo update" }).waitFor({ state: "hidden" })
+  const banner = page.getByRole("complementary", { name: "Sparo update" })
+  const targets = await banner.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { width, height, left, right, top, bottom } = button.getBoundingClientRect()
+      return { width, height, top, inView: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight }
+    }),
+  )
+  assert.equal(targets.length, 2)
+  assert.ok(targets.every(({ width, height, inView }) => width >= 44 && height >= 44 && inView))
+  assert.equal(targets[0].top, targets[1].top, "Default-size update controls should share a row at 320px")
+  await page.screenshot({ path: "docs/ui-ux-redesign/screenshots/production-mobile-update.png" })
   assert.equal(await page.evaluate(() => performance.timeOrigin), original)
   await Promise.all([page.waitForEvent("load"), update.click()])
   await page.getByRole("progressbar").waitFor()
   assert.notEqual(await page.evaluate(() => performance.timeOrigin), original)
   assert.equal(page.url(), origin + retryPath)
   assert.equal(await other.evaluate(() => performance.timeOrigin), untouched)
+  assert.equal(await welcome.evaluate(() => performance.timeOrigin), publicStart)
+  await welcome.close()
   await other.close()
   assert.deepEqual(await readCache(), cacheEntries)
   const evidence = {
@@ -103,7 +128,15 @@ try {
     cacheEntries,
     offlineNavigation: "offline fallback rendered",
     offlineRetry: { recovered: retryPath, viewportWidth: 320, cacheUnchanged: true },
-    update: { offeredInBothTabs: true, onlyInitiatingTabReloaded: true, preservedUrl: true },
+    update: {
+      offeredInBothTabs: true,
+      standaloneWelcomeDismissed: true,
+      keyboardDismissedInOtherTab: true,
+      viewport: page.viewportSize(),
+      targets,
+      onlyInitiatingTabReloaded: true,
+      preservedUrl: true,
+    },
     physicalInstallation: "not tested",
   }
   await mkdir("docs/ui-ux-redesign/evidence", { recursive: true })

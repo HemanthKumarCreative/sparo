@@ -4,10 +4,10 @@ import { createId } from "@/lib/id"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FareLedgerView, MemberPool } from "@costride/shared";
 import { defaultPolicy, parseRupees, splitFare } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
 import { formatInrFromPaise } from "../lib/upi";
-import { Button, ConfirmDialog, FormField, Status } from "./ui";
+import { Button, ConfirmDialog, FieldErrorSummary, focusFormErrors, FormField, Status } from "./ui";
 import {
   Select,
   SelectContent,
@@ -17,6 +17,15 @@ import {
 } from "./ui/select";
 import { Dialog } from "./ui/dialog";
 import { Disclosure, EmptyState, Icon } from "./workspace-ui";
+
+function amountError(amount: string) {
+  try {
+    parseRupees(amount.trim())
+    return ""
+  } catch {
+    return "Enter a rupee amount with up to two decimal places, such as 450.50."
+  }
+}
 
 const fareStatusChip = (status: string) => {
   if (status === "PENDING") return "Awaiting review"
@@ -77,7 +86,7 @@ export function FarePanel({
   routeVersion: number;
   riders: MemberPool["riders"];
   bookerId: string | null;
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   active: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -87,6 +96,7 @@ export function FarePanel({
   const actorId = profile?.id ?? "";
   const isBooker = !!bookerId && bookerId === actorId;
   const [ledger, setLedger] = useState<FareLedgerView | null>(null);
+  const [checkAmounts, setCheckAmounts] = useState(false)
   const [totalRupees, setTotalRupees] = useState("");
   const [quoteType, setQuoteType] = useState<"ESTIMATE" | "FINAL">("ESTIMATE");
   const [charges, setCharges] = useState<ChargeDraft[]>([]);
@@ -231,7 +241,7 @@ export function FarePanel({
     setMessage("");
     setMessageError(false);
     try {
-      const totalFarePaise = parseRupees(totalRupees);
+      const totalFarePaise = parseRupees(totalRupees.trim());
       const participants = riders.map((rider) => ({
         id: rider.riderId,
         passengers: rider.seatsNeeded,
@@ -240,7 +250,7 @@ export function FarePanel({
         .filter((c) => c.amountRupees.trim())
         .map((c) => ({
           kind: c.kind.trim() || "OTHER",
-          amountPaise: parseRupees(c.amountRupees),
+          amountPaise: parseRupees(c.amountRupees.trim()),
           includedInTotal: c.includedInTotal,
           eligibleParticipants: participants,
           ...(c.reason.trim() ? { reason: c.reason.trim() } : {}),
@@ -282,6 +292,7 @@ export function FarePanel({
   const handleOpenEditor = (latestFare: NonNullable<FareLedgerView["revisions"][0]>) => {
     setMessage("")
     setMessageError(false)
+    setCheckAmounts(false)
     setTotalRupees(formatInrFromPaise(latestFare.totalFarePaise))
     setQuoteType(latestFare.quoteType)
     setCharges([])
@@ -338,19 +349,19 @@ export function FarePanel({
     }
   }
   const latest = ledger?.revisions[0]
+  const totalError = totalRupees.trim() ? amountError(totalRupees) : "Enter the full cab fare in rupees."
+  const chargeErrors = charges.map(charge => charge.amountRupees.trim() && amountError(charge.amountRupees))
   const handleSubmit = () => {
-    if (!totalRupees.trim()) {
-      setMessageError(true)
-      setMessage("Enter the all-in cab fare in rupees.")
+    if (totalError || chargeErrors.some(Boolean)) {
+      setCheckAmounts(true)
+      setMessage("")
+      const root = fareAmountRef.current?.closest<HTMLElement>(".fare-submit, .fare-revise-dialog")
+      // An invalid extra charge may be inside a collapsed disclosure.
+      if (chargeErrors.some(Boolean)) root?.querySelector("details")?.setAttribute("open", "")
+      focusFormErrors(root ?? null)
       return
     }
-    try {
-      parseRupees(totalRupees.trim())
-    } catch {
-      setMessageError(true)
-      setMessage("Enter rupees with at most two decimal places (example 450 or 450.50).")
-      return
-    }
+    setCheckAmounts(false)
     void submit()
   }
 
@@ -458,11 +469,19 @@ export function FarePanel({
 
   const fareEditorFields = (
     <>
+      {checkAmounts && <FieldErrorSummary fields={[
+        { id: "fare-amount", label: "Cab fare", error: totalError },
+        ...chargeErrors.map((error, index) => ({
+          id: `fare-charge-amount-${index}`, label: `Charge ${index + 1} amount`, error,
+        })),
+      ]} />}
       <div className="fare-submit-fields">
-        <FormField id="fare-amount" label="Cab fare (₹)" hint="">
+        <FormField id="fare-amount" label="Cab fare (₹)" hint="" error={checkAmounts ? totalError : ""}>
           <input
             ref={fareAmountRef}
             id="fare-amount"
+            aria-describedby={checkAmounts && totalError ? "fare-amount-help" : undefined}
+            aria-invalid={checkAmounts && !!totalError}
             inputMode="decimal"
             value={totalRupees}
             onChange={(event) => setTotalRupees(event.target.value)}
@@ -471,7 +490,7 @@ export function FarePanel({
         <FormField
           id="fare-quote-type"
           label="Quote type"
-          hint="Use Final when ready to settle."
+          hint=""
         >
           <Select
             value={quoteType}
@@ -485,12 +504,15 @@ export function FarePanel({
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent portalled={!showReviseDialog}>
               <SelectItem value="ESTIMATE">Estimate</SelectItem>
               <SelectItem value="FINAL">Final</SelectItem>
             </SelectContent>
           </Select>
         </FormField>
+        <p className="field-help" id="fare-quote-type-help">
+          Use Final when ready to settle.
+        </p>
       </div>
 
       {farePreview ? (
@@ -498,34 +520,25 @@ export function FarePanel({
           className="fare-block fare-preview"
           aria-label="Fare split preview"
         >
-          <h4>Split preview</h4>
-          <div className="fare-summary">
-            <p className="fare-total">
-              <span>Total</span>
-              <strong>{formatInrFromPaise(farePreview.totalPaise)}</strong>
-            </p>
+          <div className="split-preview-heading">
+            <h4>Split preview</h4>
+            <span>₹{formatInrFromPaise(farePreview.totalPaise)} total</span>
           </div>
           <ul className="fare-allocations">
             {farePreview.rows.map((row) => {
-              const savePaise = farePreview.totalPaise - row.totalPaise
               const label = riderLabel(row.id, actorId, riders)
               return (
                 <li key={row.id}>
-                  <span>
-                    {label}
-                    {savePaise > 0 ? (
-                      <small>Saves {formatInrFromPaise(savePaise)}</small>
-                    ) : null}
-                  </span>
-                  <strong>{formatInrFromPaise(row.totalPaise)}</strong>
+                  <span>{label}</span>
+                  <strong>₹{formatInrFromPaise(row.totalPaise)}</strong>
                 </li>
               )
             })}
           </ul>
         </div>
-      ) : totalRupees.trim() ? (
+      ) : totalRupees.trim() && !totalError && !chargeErrors.some(Boolean) ? (
         <p className="field-help">
-          Enter a valid amount (up to 2 decimals) to preview the split.
+          Check that charges marked as included fit within the total fare.
         </p>
       ) : null}
 
@@ -563,7 +576,7 @@ export function FarePanel({
                     <SelectTrigger id={`fare-charge-kind-${index}`}>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent portalled={!showReviseDialog}>
                       <SelectItem value="TOLL">Toll</SelectItem>
                       <SelectItem value="PARKING">Parking</SelectItem>
                       <SelectItem value="WAITING">Waiting</SelectItem>
@@ -575,11 +588,14 @@ export function FarePanel({
                   id={`fare-charge-amount-${index}`}
                   label="Amount (₹)"
                   hint=""
+                  error={checkAmounts ? chargeErrors[index] ?? "" : ""}
                 >
                   <input
                     id={`fare-charge-amount-${index}`}
                     inputMode="decimal"
                     value={charge.amountRupees}
+                    aria-invalid={checkAmounts && !!chargeErrors[index]}
+                    aria-describedby={checkAmounts && chargeErrors[index] ? `fare-charge-amount-${index}-help` : undefined}
                     onChange={(event) =>
                       setCharges((rows) =>
                         rows.map((row, i) =>
@@ -650,6 +666,7 @@ export function FarePanel({
           >
             <input
               id="fare-receipt"
+              aria-describedby="fare-receipt-help"
               type="file"
               accept="image/jpeg,image/png,application/pdf"
               disabled={busy || state !== "ready"}
@@ -710,7 +727,7 @@ export function FarePanel({
             <div className="fare-total-row">
               <p className="fare-total">
                 <span>Total</span>
-                <strong>{formatInrFromPaise(latest.totalFarePaise)}</strong>
+                <strong>₹{formatInrFromPaise(latest.totalFarePaise)}</strong>
               </p>
               {canRevise ? (
                 <Button
@@ -731,7 +748,7 @@ export function FarePanel({
           {latest.materialIncrease && latest.priorTotalPaise !== null ? (
             <Status error>
               Higher than the prior agreed{" "}
-              {formatInrFromPaise(latest.priorTotalPaise)}.
+              ₹{formatInrFromPaise(latest.priorTotalPaise)}.
             </Status>
           ) : null}
 
@@ -748,7 +765,7 @@ export function FarePanel({
                         <small>Outside total</small>
                       ) : null}
                     </span>
-                    <strong>{formatInrFromPaise(charge.amountPaise)}</strong>
+                    <strong>₹{formatInrFromPaise(charge.amountPaise)}</strong>
                   </li>
                 ))}
               </ul>
@@ -759,7 +776,6 @@ export function FarePanel({
             <h4>Split</h4>
             <ul className="fare-allocations">
               {latest.allocations.map((row) => {
-                const savePaise = latest.totalFarePaise - row.totalSharePaise
                 const mine = row.riderId === actorId
                 return (
                   <li key={row.riderId}>
@@ -767,12 +783,9 @@ export function FarePanel({
                       {mine ? "You" : row.displayName}
                       <small>
                         {decisionLabel(row.decision, row.riderId === bookerId)}
-                        {savePaise > 0
-                          ? ` · Saves ${formatInrFromPaise(savePaise)}`
-                          : ""}
                       </small>
                     </span>
-                    <strong>{formatInrFromPaise(row.totalSharePaise)}</strong>
+                    <strong>₹{formatInrFromPaise(row.totalSharePaise)}</strong>
                   </li>
                 )
               })}
@@ -827,9 +840,9 @@ export function FarePanel({
         >
           <header className="overview-section-head">
             <div className="overview-section-copy">
-              <h3 id="fare-submit-heading">Enter fare</h3>
+              <h3 id="fare-submit-heading">Enter the total fare</h3>
               <p className="overview-section-meta">
-                All-in cab quote from the driver. Co-riders confirm next.
+                Co-riders will review their shares.
               </p>
             </div>
           </header>
@@ -883,7 +896,7 @@ export function FarePanel({
         >
           <h2 id={`${reviseDialogId}-title`}>Revise fare</h2>
           <p id={`${reviseDialogId}-description`}>
-            Update the all-in cab quote. Co-riders will confirm the new amount.
+            Enter the new total for review.
           </p>
           <div className="fare-revise-body">{fareEditorFields}</div>
           {message ? <Status error={messageError}>{message}</Status> : null}

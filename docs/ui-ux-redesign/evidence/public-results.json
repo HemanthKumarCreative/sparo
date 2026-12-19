@@ -1,0 +1,130 @@
+{
+  "chrome": {
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /welcome (3.2s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /welcome (3.8s)"
+      },
+      {
+        "index": 3,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /install (2.1s)"
+      },
+      {
+        "index": 4,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /install (2.3s)"
+      },
+      {
+        "index": 5,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /app (2.5s)"
+      },
+      {
+        "index": 6,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /app (2.4s)"
+      },
+      {
+        "index": 7,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (5.2s)"
+      },
+      {
+        "index": 8,
+        "status": "passed",
+        "title": "tests\\e2e\\visual.spec.ts:4:1 › public desktop hero (1.3s)"
+      },
+      {
+        "index": 9,
+        "status": "passed",
+        "title": "tests\\e2e\\visual.spec.ts:14:1 › mobile onboarding and installation guide (2.9s)"
+      },
+      {
+        "index": 10,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (1.4s)"
+      },
+      {
+        "index": 11,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (1.5s)"
+      }
+    ]
+  },
+  "edge": {
+    "counts": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 2
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /welcome (4.0s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /welcome (3.5s)"
+      },
+      {
+        "index": 3,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /install (2.3s)"
+      },
+      {
+        "index": 4,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /install (2.2s)"
+      },
+      {
+        "index": 5,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /app (2.5s)"
+      },
+      {
+        "index": 6,
+        "status": "passed",
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /app (2.8s)"
+      },
+      {
+        "index": 7,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (3.9s)"
+      },
+      {
+        "index": 8,
+        "status": "skipped",
+        "title": "tests\\e2e\\visual.spec.ts:4:1 › public desktop hero"
+      },
+      {
+        "index": 9,
+        "status": "skipped",
+        "title": "tests\\e2e\\visual.spec.ts:14:1 › mobile onboarding and installation guide"
+      },
+      {
+        "index": 10,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (1.1s)"
+      },
+      {
+        "index": 11,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (1.2s)"
+      }
+    ]
+  }
+}

@@ -2,10 +2,7 @@ import { buildUpiPayUri, formatInrFromPaise, type UpiPayParams } from "@costride
 
 export { buildUpiPayUri, formatInrFromPaise }
 
-export const copyText = async (value: string) => {
-  if (!navigator.clipboard?.writeText) throw new Error("Copy is unavailable")
-  await navigator.clipboard.writeText(value)
-}
+export { copyText } from "./clipboard"
 
 export const openUpiLink = (uri: string) => {
   window.location.assign(uri)

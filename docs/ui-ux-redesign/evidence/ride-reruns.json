@@ -1,0 +1,58 @@
+{
+  "firstEdgeFailures": [
+    {
+      "index": 28,
+      "status": "failed",
+      "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 844×390 with 100% text (33.3s)"
+    },
+    {
+      "index": 29,
+      "status": "failed",
+      "title": "tests\\e2e\\journey.spec.ts:104:1 › a rider can publish, manage and cancel a scheduled trip (1.0m)"
+    },
+    {
+      "index": 34,
+      "status": "failed",
+      "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (1.3m)"
+    },
+    {
+      "index": 37,
+      "status": "failed",
+      "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (32.2s)"
+    }
+  ],
+  "edgeReruns": [
+    {
+      "index": 1,
+      "status": "passed",
+      "title": "tests\\e2e\\journey.spec.ts:104:1 › a rider can publish, manage and cancel a scheduled trip (17.7s)"
+    },
+    {
+      "index": 2,
+      "status": "passed",
+      "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 844×390 with 100% text (3.0s)"
+    },
+    {
+      "index": 3,
+      "status": "passed",
+      "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (9.0s)"
+    },
+    {
+      "index": 4,
+      "status": "passed",
+      "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (1.6s)"
+    }
+  ],
+  "desktopChromeAfterStyling": [
+    {
+      "index": 1,
+      "status": "passed",
+      "title": "tests\\e2e\\journey.spec.ts:41:1 › a demo rider can create and reopen a ride (23.0s)"
+    },
+    {
+      "index": 2,
+      "status": "passed",
+      "title": "tests\\e2e\\responsive.spec.ts:184:1 › ride tabs and the cancellation dialog stay usable by keyboard after rotation (14.8s)"
+    }
+  ]
+}

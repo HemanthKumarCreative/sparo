@@ -2,111 +2,27 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react"
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  Car,
-  CarFront,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Compass,
-  Copy,
-  Globe,
-  Home,
-  LocateFixed,
-  MapPin,
-  Menu,
-  MessageCircle,
-  Minus,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Route,
-  Search,
-  SendHorizontal,
-  Share2,
-  Shield,
-  UserRound,
-  UsersRound,
-  Wallet,
-  X,
-  type LucideIcon,
-  type LucideProps,
-} from "lucide-react"
 import { cn } from "@/lib/utils"
-import { ICON_SIZE, ICON_STROKE, type IconName } from "../lib/icons"
+import { Icon, type IconName } from "./icon"
 
-export type { IconName }
+export { Icon, type IconName, type IconSize } from "./icon"
 
-const icons: Record<IconName, LucideIcon> = {
-  route: Route,
-  rides: Car,
-  person: UserRound,
-  users: UsersRound,
-  pin: MapPin,
-  calendar: Calendar,
-  chat: MessageCircle,
-  shield: Shield,
-  wallet: Wallet,
-  arrow: ArrowRight,
-  arrowLeft: ArrowLeft,
-  check: Check,
-  globe: Globe,
-  search: Search,
-  close: X,
-  plus: Plus,
-  minus: Minus,
-  chevronDown: ChevronDown,
-  chevronUp: ChevronUp,
-  locate: LocateFixed,
-  car: CarFront,
-  refresh: RefreshCw,
-  send: SendHorizontal,
-  pencil: Pencil,
-  copy: Copy,
-  home: Home,
-  menu: Menu,
-  share: Share2,
-  compass: Compass,
-}
-
-export type IconSize = keyof typeof ICON_SIZE;
-
-export function Icon({
-  name,
-  size = "md",
-  className,
-  ...props
-}: {
-  name: IconName;
-  size?: IconSize;
-  className?: string;
-} & Omit<LucideProps, "size" | "strokeWidth" | "ref">) {
-  const Mark = icons[name];
-  return (
-    <Mark
-      className={cn("icon", className)}
-      size={ICON_SIZE[size]}
-      strokeWidth={ICON_STROKE}
-      aria-hidden="true"
-      {...props}
-    />
-  );
-}
 export function EmptyState({
   icon = "route",
+  heading: Heading = "h3",
   title,
   children,
   action,
   className,
 }: {
   icon?: IconName;
+  heading?: "h2" | "h3";
   title: string;
   children: ReactNode;
   action?: ReactNode;
@@ -117,7 +33,7 @@ export function EmptyState({
       <span className="empty-symbol" aria-hidden="true">
         <Icon name={icon} size="lg" />
       </span>
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       <p>{children}</p>
       {action}
     </div>
@@ -142,7 +58,30 @@ export function Disclosure({
     <details
       className={cn("disclosure", className)}
       open={expanded}
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
+      onToggle={(event) => {
+        const details = event.currentTarget
+        setExpanded(details.open)
+        if (!details.open || details.closest("dialog")) return
+        const viewport = details.closest(".ride-workspace-panels, .rider-app-main")
+        const summary = details.querySelector("summary")
+        if (!viewport || !summary) return
+        // Show a short section in full, or reveal the first action in a long
+        // one. Keep the toggle in view so keyboard focus stays visible.
+        const bounds = viewport.getBoundingClientRect()
+        const label = summary.getBoundingClientRect()
+        if (label.top < bounds.top || label.top >= bounds.bottom) return
+        const firstControl = details.querySelector<HTMLElement>(
+          ".disclosure-body :is(button, input:not([type=hidden]), select, textarea, a[href])",
+        )
+        const body = details.getBoundingClientRect()
+        const firstBottom = firstControl?.getBoundingClientRect().bottom ?? 0
+        const needed = body.height <= bounds.height
+          ? body.bottom
+          : Math.min(body.bottom, Math.max(label.bottom + 152, firstBottom + 8))
+        if (needed > bounds.bottom) {
+          viewport.scrollBy({ top: Math.min(needed - bounds.bottom, label.top - bounds.top), behavior: "instant" })
+        }
+      }}
     >
       <summary>
         <span className="disclosure-title">{title}</span>
@@ -176,6 +115,7 @@ export function Workspace({
   )
   const id = useId()
   const tablistId = `${id}-tabs`
+  const panels = useRef<HTMLDivElement>(null)
   const itemIds = items.map((item) => item.id).join("|")
   useEffect(() => {
     if (selectedId && itemIds.split("|").includes(selectedId))
@@ -184,6 +124,12 @@ export function Workspace({
   const current = items.some((item) => item.id === selected)
     ? selected
     : (items[0]?.id ?? "")
+
+  useLayoutEffect(() => {
+    // All tabs share a scroller. A long form must not leave the next tab
+    // halfway down its content.
+    if (panels.current) panels.current.scrollTop = 0
+  }, [current])
 
   useEffect(() => {
     onSelect?.(current)
@@ -252,7 +198,7 @@ export function Workspace({
           })}
         </div>
       </footer>
-      <div className="ride-workspace-panels">
+      <div ref={panels} className="ride-workspace-panels">
         {items.map((item) => {
           const active = current === item.id
           return (

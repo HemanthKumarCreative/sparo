@@ -4,7 +4,8 @@ import { chromium, devices } from "@playwright/test"
 
 const baseURL = new URL(process.env.SPARO_ORIGIN ?? "http://127.0.0.1:3188").origin
 const dir = "docs/ui-ux-redesign"
-const browser = await chromium.launch({ channel: "chrome" })
+const channel = process.env.SPARO_BROWSER === "chromium" ? undefined : "chrome"
+const browser = await chromium.launch({ channel })
 const checks = []
 await mkdir(`${dir}/screenshots`, { recursive: true })
 await mkdir(`${dir}/evidence`, { recursive: true })
@@ -80,16 +81,33 @@ try {
     await capture("sign-in")
     await check("/welcome", welcome)
     await capture("public")
-    const firstPreview = page.locator(".preview-screen img")
-    await firstPreview.scrollIntoViewIfNeeded()
-    await firstPreview.evaluate(image => image.decode())
+    const scripts = await page.evaluate(() => ({
+      external: Array.from(document.scripts, script => script.src).filter(Boolean),
+      inlineBytes: Array.from(document.scripts).reduce(
+        (bytes, script) => bytes + new TextEncoder().encode(script.textContent).length, 0,
+      ),
+    }))
+    assert.deepEqual(scripts.external, [], "The standalone welcome page should not download a framework bundle")
+    assert.ok(scripts.inlineBytes > 0 && scripts.inlineBytes < 4096, "Keep the embedded controls under 4 KiB")
+    checks.push({ device, path: "/welcome", scripts })
+    const currentImage = page.locator(".preview-content:visible .preview-screen img")
+    await currentImage.scrollIntoViewIfNeeded()
+    await currentImage.evaluate(image => image.decode())
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.screenshot({ path: `${dir}/screenshots/after-${device}-marketing.png`, fullPage: true, animations: "disabled" })
+    const previewImages = new Set()
     for (const button of await page.locator(".preview-controls button").all()) {
       await button.click()
-      await page.locator(".preview-screen img").evaluate(image => image.decode())
+      await page.waitForFunction(() => {
+        const image = document.querySelector(".preview-content:not([hidden]) .preview-screen img")
+        return image?.complete && image.naturalWidth > 0
+      })
+      await currentImage.evaluate(image => image.decode())
+      previewImages.add(await currentImage.getAttribute("src"))
       assert.equal(await button.getAttribute("aria-pressed"), "true")
+      assert.equal(await page.locator('.preview-controls [aria-pressed="true"]').count(), 1)
     }
+    assert.equal(previewImages.size, 3)
     for (const item of await page.locator(".faq-list details").all()) {
       const summary = item.locator("summary")
       await summary.press("Enter")
@@ -102,11 +120,16 @@ try {
     await page.getByRole("progressbar").waitFor()
     await capture("install")
     const selector = page.getByLabel("Device and browser")
-    const guides = await selector.locator("option").evaluateAll(list => list.map(opt => opt.value).filter(value => value !== "auto"))
+    await selector.click()
+    const choices = page.getByRole("listbox").getByRole("option")
+    await choices.first().waitFor()
+    const guides = (await choices.allTextContents()).slice(1) // First choice is automatic detection.
+    assert.equal(guides.length, 12)
     let steps = 0
-    for (const id of guides) {
-      await selector.selectOption(id)
-      await page.waitForFunction(id => document.querySelector("#guide-device")?.value === id, id)
+    for (const label of guides) {
+      if (await selector.getAttribute("aria-expanded") !== "true") await selector.click()
+      await page.getByRole("option", { name: label, exact: true }).click()
+      assert.equal(await selector.innerText(), label)
       const progress = page.getByRole("progressbar")
       const count = Number(await progress.getAttribute("aria-valuemax"))
       assert.ok(count >= 3)

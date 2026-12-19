@@ -1,0 +1,668 @@
+[
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T09:08:36.883Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 903,
+    "runWarnings": [],
+    "categories": {
+      "performance": 0.74,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 1396.0707,
+        "display": "1.4 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 1500.0000000000002,
+        "display": "1,500 ms"
+      },
+      "first-contentful-paint": {
+        "value": 1396.0707,
+        "display": "1.4 s"
+      },
+      "speed-index": {
+        "value": 2807.8956959473353,
+        "display": "2.8 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.14,
+        "displayValue": "1,500 ms"
+      },
+      {
+        "id": "max-potential-fid",
+        "title": "Max Potential First Input Delay",
+        "score": 0,
+        "displayValue": "910 ms"
+      },
+      {
+        "id": "interactive",
+        "title": "Time to Interactive",
+        "score": 0.89,
+        "displayValue": "3.8 s"
+      },
+      {
+        "id": "mainthread-work-breakdown",
+        "title": "Minimize main-thread work",
+        "score": 0,
+        "displayValue": "4.8 s"
+      },
+      {
+        "id": "bootup-time",
+        "title": "Reduce JavaScript execution time",
+        "score": 0,
+        "displayValue": "1.6 s"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 54 KiB"
+      },
+      {
+        "id": "bf-cache",
+        "title": "Page prevented back/forward cache restoration",
+        "score": 0,
+        "displayValue": "2 failure reasons"
+      },
+      {
+        "id": "legacy-javascript-insight",
+        "title": "Legacy JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 14 KiB"
+      },
+      {
+        "id": "network-dependency-tree-insight",
+        "title": "Network dependency tree",
+        "score": 0
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0.5
+      }
+    ],
+    "audits": {
+      "mainthread-work-breakdown": [
+        {
+          "group": "scriptEvaluation",
+          "groupLabel": "Script Evaluation",
+          "duration": 1551.2239999999988
+        },
+        {
+          "group": "other",
+          "groupLabel": "Other",
+          "duration": 1546.8079999999964
+        },
+        {
+          "group": "styleLayout",
+          "groupLabel": "Style & Layout",
+          "duration": 1129.7559999999999
+        },
+        {
+          "group": "parseHTML",
+          "groupLabel": "Parse HTML & CSS",
+          "duration": 326.48799999999994
+        },
+        {
+          "group": "paintCompositeRender",
+          "groupLabel": "Rendering",
+          "duration": 159.008
+        },
+        {
+          "group": "scriptParseCompile",
+          "groupLabel": "Script Parsing & Compilation",
+          "duration": 110.916
+        }
+      ],
+      "bootup-time": [
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "total": 2043.6240000000003,
+          "scripting": 94.144,
+          "scriptParseCompile": 23.131999999999998
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "total": 1333.787999999999,
+          "scripting": 1270.691999999999,
+          "scriptParseCompile": 42.464000000000006
+        },
+        {
+          "url": "Unattributable",
+          "total": 1133.4919999999984,
+          "scripting": 15.804,
+          "scriptParseCompile": 0
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+          "total": 135.99999999999997,
+          "scripting": 132.748,
+          "scriptParseCompile": 2.564
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "total": 75.904,
+          "scripting": 0,
+          "scriptParseCompile": 0
+        }
+      ],
+      "long-tasks": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 912,
+          "startTime": 2932.1414000000004
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 621.0000000000002,
+          "startTime": 1694.0707
+        },
+        {
+          "url": "Unattributable",
+          "duration": 416,
+          "startTime": 939.0707
+        },
+        {
+          "url": "Unattributable",
+          "duration": 192,
+          "startTime": 747.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+          "duration": 136,
+          "startTime": 2355.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 84,
+          "startTime": 1369.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "duration": 76,
+          "startTime": 1618.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 71,
+          "startTime": 2534.0707
+        },
+        {
+          "url": "Unattributable",
+          "duration": 70,
+          "startTime": 677.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 69,
+          "startTime": 1549.0707
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 63,
+          "startTime": 3844.1414000000004
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 63,
+          "startTime": 3907.1414000000004
+        }
+      ],
+      "unused-javascript": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "totalBytes": 71807,
+          "wastedBytes": 30278,
+          "wastedPercent": 42.1662995834878
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/34y68xjb5tg-m.js",
+          "totalBytes": 48638,
+          "wastedBytes": 25097,
+          "wastedPercent": 51.59880364623996
+        }
+      ]
+    }
+  },
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T09:08:59.729Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 733.5,
+    "runWarnings": [],
+    "categories": {
+      "performance": 0.8,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 958.59575,
+        "display": "1.0 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 876,
+        "display": "880 ms"
+      },
+      "first-contentful-paint": {
+        "value": 958.59575,
+        "display": "1.0 s"
+      },
+      "speed-index": {
+        "value": 1497.5815997598781,
+        "display": "1.5 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.32,
+        "displayValue": "880 ms"
+      },
+      {
+        "id": "max-potential-fid",
+        "title": "Max Potential First Input Delay",
+        "score": 0.09,
+        "displayValue": "490 ms"
+      },
+      {
+        "id": "mainthread-work-breakdown",
+        "title": "Minimize main-thread work",
+        "score": 0,
+        "displayValue": "2.9 s"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 54 KiB"
+      },
+      {
+        "id": "bf-cache",
+        "title": "Page prevented back/forward cache restoration",
+        "score": 0,
+        "displayValue": "2 failure reasons"
+      },
+      {
+        "id": "legacy-javascript-insight",
+        "title": "Legacy JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 14 KiB"
+      },
+      {
+        "id": "network-dependency-tree-insight",
+        "title": "Network dependency tree",
+        "score": 0
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0.5
+      }
+    ],
+    "audits": {
+      "mainthread-work-breakdown": [
+        {
+          "group": "other",
+          "groupLabel": "Other",
+          "duration": 898.0759999999989
+        },
+        {
+          "group": "scriptEvaluation",
+          "groupLabel": "Script Evaluation",
+          "duration": 892.6319999999978
+        },
+        {
+          "group": "styleLayout",
+          "groupLabel": "Style & Layout",
+          "duration": 796.772
+        },
+        {
+          "group": "parseHTML",
+          "groupLabel": "Parse HTML & CSS",
+          "duration": 159.776
+        },
+        {
+          "group": "paintCompositeRender",
+          "groupLabel": "Rendering",
+          "duration": 108.184
+        },
+        {
+          "group": "scriptParseCompile",
+          "groupLabel": "Script Parsing & Compilation",
+          "duration": 92.912
+        }
+      ],
+      "bootup-time": [
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "total": 1377.288,
+          "scripting": 69.724,
+          "scriptParseCompile": 16.176000000000002
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "total": 806.6559999999976,
+          "scripting": 751.8919999999976,
+          "scriptParseCompile": 34.152
+        },
+        {
+          "url": "Unattributable",
+          "total": 605.8639999999992,
+          "scripting": 14.611999999999998,
+          "scriptParseCompile": 0
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "total": 50.572,
+          "scripting": 0,
+          "scriptParseCompile": 0
+        }
+      ],
+      "long-tasks": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 493,
+          "startTime": 2767.78725
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 390,
+          "startTime": 978.59575
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 287,
+          "startTime": 1419.59575
+        },
+        {
+          "url": "Unattributable",
+          "duration": 239,
+          "startTime": 622.59575
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 68,
+          "startTime": 910.59575
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 60,
+          "startTime": 3260.78725
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "duration": 51,
+          "startTime": 1368.59575
+        }
+      ],
+      "unused-javascript": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "totalBytes": 71807,
+          "wastedBytes": 30278,
+          "wastedPercent": 42.1662995834878
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/34y68xjb5tg-m.js",
+          "totalBytes": 48638,
+          "wastedBytes": 25097,
+          "wastedPercent": 51.59880364623996
+        }
+      ]
+    }
+  },
+  {
+    "lighthouseVersion": "13.8.0",
+    "url": "http://127.0.0.1:3188/welcome",
+    "fetchTime": "2026-12-18T09:09:15.724Z",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "throttling": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "benchmarkIndex": 911,
+    "runWarnings": [],
+    "categories": {
+      "performance": 0.76,
+      "accessibility": 1,
+      "best-practices": 1,
+      "seo": 1
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "value": 790.2337,
+        "display": "0.8 s"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-blocking-time": {
+        "value": 1201.38315,
+        "display": "1,200 ms"
+      },
+      "first-contentful-paint": {
+        "value": 790.2337,
+        "display": "0.8 s"
+      },
+      "speed-index": {
+        "value": 1559.9268225698206,
+        "display": "1.6 s"
+      }
+    },
+    "checksToReview": [
+      {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "score": 0.2,
+        "displayValue": "1,200 ms"
+      },
+      {
+        "id": "max-potential-fid",
+        "title": "Max Potential First Input Delay",
+        "score": 0.07,
+        "displayValue": "520 ms"
+      },
+      {
+        "id": "mainthread-work-breakdown",
+        "title": "Minimize main-thread work",
+        "score": 0,
+        "displayValue": "3.4 s"
+      },
+      {
+        "id": "unused-javascript",
+        "title": "Reduce unused JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 54 KiB"
+      },
+      {
+        "id": "bf-cache",
+        "title": "Page prevented back/forward cache restoration",
+        "score": 0,
+        "displayValue": "2 failure reasons"
+      },
+      {
+        "id": "legacy-javascript-insight",
+        "title": "Legacy JavaScript",
+        "score": 0.5,
+        "displayValue": "Est savings of 14 KiB"
+      },
+      {
+        "id": "network-dependency-tree-insight",
+        "title": "Network dependency tree",
+        "score": 0
+      },
+      {
+        "id": "render-blocking-insight",
+        "title": "Render-blocking requests",
+        "score": 0,
+        "displayValue": "Est savings of 90 ms"
+      }
+    ],
+    "audits": {
+      "mainthread-work-breakdown": [
+        {
+          "group": "other",
+          "groupLabel": "Other",
+          "duration": 969.391999999999
+        },
+        {
+          "group": "styleLayout",
+          "groupLabel": "Style & Layout",
+          "duration": 961.0439999999999
+        },
+        {
+          "group": "scriptEvaluation",
+          "groupLabel": "Script Evaluation",
+          "duration": 949.635999999998
+        },
+        {
+          "group": "parseHTML",
+          "groupLabel": "Parse HTML & CSS",
+          "duration": 300.62000000000006
+        },
+        {
+          "group": "paintCompositeRender",
+          "groupLabel": "Rendering",
+          "duration": 128.71200000000002
+        },
+        {
+          "group": "scriptParseCompile",
+          "groupLabel": "Script Parsing & Compilation",
+          "duration": 96.732
+        }
+      ],
+      "bootup-time": [
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "total": 1735.088,
+          "scripting": 69.816,
+          "scriptParseCompile": 18.144
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "total": 864.7319999999986,
+          "scripting": 808.9559999999987,
+          "scriptParseCompile": 33.876
+        },
+        {
+          "url": "Unattributable",
+          "total": 643.6280000000005,
+          "scripting": 15.056,
+          "scriptParseCompile": 0
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "total": 54.660000000000004,
+          "scripting": 0,
+          "scriptParseCompile": 0
+        }
+      ],
+      "long-tasks": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 517,
+          "startTime": 2760.3505499999997
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 434,
+          "startTime": 1256.1168499999999
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 350,
+          "startTime": 1734.1168499999999
+        },
+        {
+          "url": "Unattributable",
+          "duration": 223,
+          "startTime": 645.11685
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 195.9999999999999,
+          "startTime": 961.11685
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 74,
+          "startTime": 3277.3505499999997
+        },
+        {
+          "url": "http://127.0.0.1:3188/welcome",
+          "duration": 57,
+          "startTime": 2116.11685
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0um4-c8rufjyg.css",
+          "duration": 55,
+          "startTime": 1157.1168499999999
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "duration": 55,
+          "startTime": 3351.3505499999997
+        }
+      ],
+      "unused-javascript": [
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/0_wt3_3nkgztf.js",
+          "totalBytes": 71807,
+          "wastedBytes": 30278,
+          "wastedPercent": 42.1662995834878
+        },
+        {
+          "url": "http://127.0.0.1:3188/_next/static/chunks/34y68xjb5tg-m.js",
+          "totalBytes": 48638,
+          "wastedBytes": 25097,
+          "wastedPercent": 51.59880364623996
+        }
+      ]
+    }
+  }
+]

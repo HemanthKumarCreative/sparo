@@ -1,5 +1,5 @@
 {
-  "browser": "158.0.8127.108",
+  "browser": "160.0.8195.19",
   "manifest": {
     "id": "/",
     "startUrl": "/app",
@@ -48,6 +48,26 @@
   },
   "update": {
     "offeredInBothTabs": true,
+    "standaloneWelcomeDismissed": true,
+    "keyboardDismissedInOtherTab": true,
+    "viewport": {
+      "width": 320,
+      "height": 480
+    },
+    "targets": [
+      {
+        "width": 172,
+        "height": 48,
+        "top": 399,
+        "inView": true
+      },
+      {
+        "width": 70,
+        "height": 48,
+        "top": 399,
+        "inView": true
+      }
+    ],
     "onlyInitiatingTabReloaded": true,
     "preservedUrl": true
   },

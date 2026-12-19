@@ -1,4 +1,5 @@
 "use client"
+import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef, useState } from "react"
 import type { Map as LibreMap, Marker } from "maplibre-gl"
 import type { Point } from "@costride/shared"
@@ -33,6 +34,13 @@ const line = (pickup: Point, drop: Point, geometry?: LngLat[]) => ({
   },
 })
 
+// Leave room above the markers and below for attribution on short phone maps.
+const fitOptions = {
+  padding: { top: 56, right: 44, bottom: 44, left: 44 },
+  maxZoom: 15,
+  duration: 0,
+}
+
 const pin = (kind: "pickup" | "drop") => {
   const root = document.createElement("div")
   root.className = "route-pin"
@@ -46,20 +54,26 @@ const pin = (kind: "pickup" | "drop") => {
 }
 
 export function TripContextMap({
+  compact = false,
   pickup,
   drop,
   geometry,
   config,
   onEdit,
 }: {
+  compact?: boolean
   pickup: Stop
   drop: Stop
   geometry?: [number, number][]
   config: MapConfig | null
   onEdit: (kind: "pickup" | "drop") => void
 }) {
+  const [showMap, setShowMap] = useState(false)
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
+  useEffect(() => {
+    if (!compact || showMap) map.current?.resize()
+  }, [compact, showMap])
   const markers = useRef<Marker[]>([])
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
     "loading",
@@ -92,7 +106,7 @@ export function TripContextMap({
           container: element.current,
           style: mapStyle(config),
           bounds,
-          fitBoundsOptions: { padding: 72, maxZoom: 15, duration: 0 },
+          fitBoundsOptions: fitOptions,
           minZoom: 0,
           maxZoom: 19,
           attributionControl: false,
@@ -106,7 +120,7 @@ export function TripContextMap({
         instance.touchZoomRotate.disableRotation()
         instance.getCanvas().setAttribute(
           "aria-label",
-          `Route from ${pickup.label} to ${drop.label}. Drag to move the map. Pickup and drop stay listed below.`,
+          `Route from ${pickup.label} to ${drop.label}. Drag to move the map. Pickup and drop are listed above.`,
         )
         const pickupMarker = new Marker({
           element: pin("pickup"),
@@ -175,12 +189,12 @@ export function TripContextMap({
       continuousCoordinates(pickup.point, drop.point, geometry).forEach(
         (pair) => bounds.extend(pair),
       )
-      instance.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 })
+      if (element.current?.clientWidth) instance.fitBounds(bounds, fitOptions)
     })
     return () => { cancelled = true }
     // Structurally equal stops are recreated by the planner on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupKey, dropKey, geometryKey, status])
+  }, [pickupKey, dropKey, geometryKey, status, compact, showMap])
 
   useEffect(() => {
     if (status === "ready") map.current?.getCanvas().setAttribute("aria-label",
@@ -223,7 +237,12 @@ export function TripContextMap({
     )
 
   return (
-    <div className="trip-review-map">
+    <div className="trip-review-map" data-compact={compact || undefined} data-expanded={showMap || undefined}>
+      <Button type="button" className="route-map-toggle" emphasis="ghost"
+        aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+        <span className="map-caption">{showMap ? "Hide route map" : "Show route map"}</span>
+        <span className="short-screen-caption">{showMap ? "Hide stops and map" : "Show stops and map"}</span>
+      </Button>
       {chips}
       <div className="map-frame" aria-busy={status === "loading"}>
         <div ref={element} className="location-map" />

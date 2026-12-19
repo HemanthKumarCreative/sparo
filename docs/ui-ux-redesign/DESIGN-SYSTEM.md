@@ -30,6 +30,13 @@
 
 Keep private coordinates and credentials out of public surfaces. Display the source data and permissions provided by the API; a route fit is not a seat reservation or identity check.
 
+## Small screens
+
+- Group one question with its choices, its position in the sequence and its action. Use an explicit verb on the last action, such as “Find matching rides”.
+- Keep location sharing, consent and the effect of submitting visible at the point of decision. Put secondary explanations and unavailable options in a disclosure. Keep a way to clear a saved preference that is no longer available.
+- Give attribution enough height to wrap. Keep the selected place readable below the pin even when an input truncates it. Show pickup windows with their time zone and enough date information for midnight or a change of offset.
+- Use a scrollable form for fare revisions on portrait phones, with actions outside the scrolling region. Very short screens can scroll the complete dialog. The [mobile examples](MOBILE-REVIEW.md) show how these choices affect each step.
+
 ## Reuse
 
 - `/` and `/welcome` use the same marketing page and walkthrough.
@@ -38,3 +45,7 @@ Keep private coordinates and credentials out of public surfaces. Display the sou
 - The two map states share editable stop controls. Pin confirmation stays separate from search and GPS. A rider can add a short label for use in their ride.
 - `riderLabel` and `otherRiders` keep participant numbering consistent across overview, chat, fare, reporting and feedback. `ride-links` is the shared reader for invitation, pool and request parameters.
 - Radio selections show a check mark as well as color. The route line draws once and newly presented results enter with a short transition. Both effects require a preference for normal motion.
+- Public and rider components share the Lucide renderer in `src/components/icon.tsx`. The marketing layout, route artwork and walkthrough icons render on the server. The walkthrough handles step selection on the client. The brand mark imports only the Lucide CarFront glyph and uses the shared stroke and size tokens so the client error page can omit the rider icon registry.
+- The shared select wraps long values, shows a visible focus outline on options and keeps menus inside native dialogs when needed. A body portal is outside the browser's active modal layer.
+- `FieldErrorSummary` groups multiple issues above the relevant fields. Its links move directly to the input. A single error focuses the control and keeps the explanation in its accessible description.
+- Copying a guide or family URL uses the same clipboard helper. Failure leaves the text selected for manual copying. A family URL is available only after an explicit creation action.

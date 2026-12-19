@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TrustSummary } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, Status } from "./ui"
 import { isDemoMode } from "../lib/demo/mode"
@@ -15,7 +15,7 @@ export function TrustSummaryPanel({
   session,
   active,
 }: {
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
 }) {
   const { api, state } = session
@@ -54,12 +54,31 @@ export function TrustSummaryPanel({
 
   return (
     <section aria-label="Trust summary" className="trust-section">
-      <h3>Trust summary</h3>
-      {isDemoMode() && <p className="field-help">Demo data: these values do not describe a real rider.</p>}
+      <h3 className="sr-only">Trust summary</h3>
       <p className="field-help">
-        Aggregated from completed trips. This is not an identity or background
-        check.
+        {isDemoMode() && "Demo data only. "}
+        Based on completed trips. This does not verify identity or background.
       </p>
+      {summary && (
+        <dl className="trust-stats">
+          <div>
+            <dt>Rider status</dt>
+            <dd>{labelText[summary.label]}</dd>
+          </div>
+          <div>
+            <dt>Completed trips</dt>
+            <dd>{summary.completedTrips}</dd>
+          </div>
+          <div>
+            <dt>Trust score</dt>
+            <dd>{summary.trustScore}</dd>
+          </div>
+          <div>
+            <dt>History</dt>
+            <dd>{summary.historyStatus === "AVAILABLE" ? "Available" : "Temporarily unavailable"}</dd>
+          </div>
+        </dl>
+      )}
       <Button
         type="button"
         emphasis="outline"
@@ -69,23 +88,6 @@ export function TrustSummaryPanel({
       >
         Refresh trust
       </Button>
-      {summary && (
-        <ul className="request-list">
-          <li className="match-card">
-            <p>
-              Label: <strong>{labelText[summary.label]}</strong>
-            </p>
-            <p>Completed trips: {summary.completedTrips}</p>
-            <p>Trust score: {summary.trustScore}</p>
-            <p>
-              History:{" "}
-              {summary.historyStatus === "AVAILABLE"
-                ? "available"
-                : "temporarily unavailable"}
-            </p>
-          </li>
-        </ul>
-      )}
       {message && <Status error>{message}</Status>}
     </section>
   )

@@ -1,9 +1,5 @@
-"use client"
 import { io, type Socket } from "socket.io-client"
-import {
-  activityInvalidateSchema,
-  type ActivityInvalidate,
-} from "@costride/shared"
+import { activityInvalidateSchema, type ActivityInvalidate } from "../contracts/realtime"
 import { getPublicApiOrigin } from "./api-origin"
 import { isDemoMode } from "./demo/mode"
 

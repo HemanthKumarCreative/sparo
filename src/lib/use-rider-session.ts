@@ -1,15 +1,18 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MyProfile, Profile } from "@costride/shared";
-import { ApiError, errorText, RiderApi } from "./api";
+import type { RiderApi } from "./api/rider"
+import { sendRequest } from "./api/http"
+import { ApiError, errorText } from "./api/errors"
 import {
   clearAuthSession,
   readAuthSession,
   writeAuthSession,
 } from "./auth/persist";
-import { activityRealtime } from "./activity-realtime";
 import { isDemoMode } from "./demo/mode";
-import { demoStore } from "./demo/store";
+import { readDemoSession } from "./demo/persist"
+
+export const OTP_SENT_MESSAGE = "We sent a sign-in code to your phone."
 
 type State = "signed_out" | "otp_sent" | "ready" | "expired" | "error";
 
@@ -18,14 +21,7 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 const readBootstrap = () => {
   if (typeof window === "undefined") return null;
   if (isDemoMode()) {
-    const demo = demoStore.get();
-    if (!demo.signedIn || !demo.token || demo.expiresAt <= Date.now())
-      return null;
-    return {
-      token: demo.token,
-      expiresAt: demo.expiresAt,
-      profile: demo.profile as MyProfile | null,
-    };
+    return readDemoSession()
   }
   const saved = readAuthSession();
   if (!saved) return null;
@@ -34,10 +30,29 @@ const readBootstrap = () => {
 
 export function useRiderSession() {
   // Keep SSR and the first client paint identical — restore storage only after mount.
-  const [api] = useState(() => new RiderApi())
+  // Keep ride schemas, realtime and routing out of a signed-out page load.
+  // Every request in this hook shares one client and its session generation.
+  const [api, setApi] = useState<RiderApi | null>(null)
+  const client = useRef<Promise<RiderApi> | null>(null)
+  const demoSignOut = useRef<(() => void) | null>(null)
+  const loadClient = useCallback(() => {
+    client.current ??= Promise.all([
+      import("./api/rider"),
+      isDemoMode() ? import("./demo/store") : null,
+    ])
+      .then(([{ RiderApi }, demo]) => {
+        demoSignOut.current = demo?.demoStore.signOut ?? null
+        return new RiderApi()
+      })
+      .catch(error => {
+        client.current = null
+        throw error
+      })
+    return client.current
+  }, [])
   const [state, setState] = useState<State>("signed_out")
   const [profile, setProfile] = useState<MyProfile | null>(null)
-  const [booting, setBooting] = useState(true)
+  const [booting, setBooting] = useState<boolean | null>(null)
   const [message, setMessage] = useState("")
   const [otpPhone, setOtpPhone] = useState("")
   const mounted = useRef(true)
@@ -82,7 +97,7 @@ export function useRiderSession() {
         return;
       if (error instanceof ApiError && error.status === 401) {
         setMessage(errorText(error));
-        api.clear();
+        api?.clear();
         setProfile(null);
         setState("expired");
       } else if (
@@ -90,7 +105,7 @@ export function useRiderSession() {
         error.code !== "PREFERENCE_INELIGIBLE" && error.code !== "RIDER_INELIGIBLE"
       ) {
         setMessage(errorText(error));
-        api.clear();
+        api?.clear();
         setProfile(null);
         setState("error");
       }
@@ -107,11 +122,14 @@ export function useRiderSession() {
       inFlight.current = true;
       setMessage("");
       try {
-        await api.requestOtp(phone, current.signal);
+        const active = await loadClient()
+        if (!mounted.current || current.signal.aborted) return
+        setApi(active)
+        await active.requestOtp(phone, current.signal);
         if (!mounted.current || current.signal.aborted) return;
         setOtpPhone(phone);
         setState("otp_sent");
-        setMessage("We sent a sign-in code to your phone.");
+        setMessage(OTP_SENT_MESSAGE);
       } catch (error) {
         if (!mounted.current || current.signal.aborted) return;
         setState("signed_out");
@@ -120,12 +138,12 @@ export function useRiderSession() {
         inFlight.current = false;
       }
     },
-    [api],
+    [loadClient],
   );
 
   const verifyOtp = useCallback(
     async (phone: string, code: string) => {
-      if (inFlight.current) return;
+      if (!api || inFlight.current) return;
       controller.current?.abort();
       const current = new AbortController();
       controller.current = current;
@@ -149,24 +167,52 @@ export function useRiderSession() {
     [api, publish],
   );
 
-  const bootstrap = useCallback(() => {
+  const bootstrap = useCallback(async () => {
     if (bootstrapped.current) return
     bootstrapped.current = true
     const boot = readBootstrap()
-    if (!boot) return
-    api.restoreSession(boot.token, boot.expiresAt)
-    if (boot.profile) setProfile(boot.profile)
-    setState("ready")
-    setMessage("")
-  }, [api])
+    if (!boot) {
+      setState("signed_out")
+      setMessage("")
+      setBooting(false)
+      return
+    }
+    setBooting(true)
+    // Overlap the authenticated GET with the schema download. The normal me()
+    // path still validates the result and checks the session generation.
+    const profileRead = !isDemoMode() && navigator.onLine
+      ? sendRequest("me", boot.token)
+      : undefined
+    // Avoid an unhandled rejection if the client chunk fails to load first.
+    void profileRead?.catch(() => {})
+    try {
+      const active = await loadClient()
+      if (!mounted.current) return
+      active.restoreSession(boot.token, boot.expiresAt, profileRead)
+      setApi(active)
+      if (boot.profile) setProfile(boot.profile)
+      setState("ready")
+      setMessage("")
+    } catch {
+      // A failed chunk request must not erase a valid saved session.
+      if (mounted.current) {
+        bootstrapped.current = false
+        setState("ready")
+        setMessage("Check your connection and retry loading your profile.")
+      }
+    } finally {
+      if (mounted.current) setBooting(false)
+    }
+  }, [loadClient])
 
-  useEffect(() => {
-    bootstrap()
-    setBooting(false)
+  // Render the signed-out screen on the server. Only show recovery for a stored session.
+  useLayoutEffect(() => {
+    void bootstrap()
   }, [bootstrap])
 
   const refresh = useCallback(
     async (announceFailure = false) => {
+      if (!api) throw new ApiError("ABORTED", 0)
       const generation = api.generation;
       try {
         const next = await api.me();
@@ -200,10 +246,10 @@ export function useRiderSession() {
 
   useEffect(() => {
     if (state !== "ready") return;
-    if (!profile) {
+    if (api && !profile) {
       void refresh(true).catch(() => {});
     }
-  }, [state, profile, refresh]);
+  }, [api, state, profile, refresh]);
 
   useEffect(() => {
     mounted.current = true;
@@ -215,26 +261,33 @@ export function useRiderSession() {
   }, []);
 
   useEffect(() => {
-    if (state !== "ready") {
-      activityRealtime.disconnect()
-      return
-    }
+    if (state !== "ready" || !api) return
     const token = api.sessionToken()
-    if (token) activityRealtime.connect(token)
+    if (!token) return
+    let cancelled = false
+    let disconnect: (() => void) | undefined
+    void import("./activity-realtime").then(({ activityRealtime }) => {
+      if (cancelled || api.sessionToken() !== token) return
+      activityRealtime.connect(token)
+      disconnect = () => activityRealtime.disconnect()
+    }).catch(() => {
+      // A lost realtime connection should not block ordinary HTTP actions.
+    })
     return () => {
-      activityRealtime.disconnect()
+      cancelled = true
+      disconnect?.()
     }
   }, [api, state])
 
   useEffect(() => {
-    if (state !== "ready") return;
+    if (state !== "ready" || !api) return;
     const remaining = api.expiresAt - Date.now();
     const expires =
       remaining > 0 && remaining < MAX_TIMEOUT_MS
         ? setTimeout(() => {
-            api.clear();
-            if (isDemoMode()) demoStore.signOut();
-            else clearAuthSession();
+            api.clear()
+            if (isDemoMode()) demoSignOut.current?.()
+            else clearAuthSession()
             setProfile(null);
             setState("expired");
             setMessage(
@@ -256,9 +309,10 @@ export function useRiderSession() {
   const logout = useCallback(
     async (signal: AbortSignal) => {
       controller.current?.abort();
+      if (!api) return
       await api.logout(signal);
-      if (isDemoMode()) demoStore.signOut();
-      else clearAuthSession();
+      if (isDemoMode()) demoSignOut.current?.()
+      else clearAuthSession()
       setProfile(null);
       setOtpPhone("");
       setState("signed_out");
@@ -274,8 +328,7 @@ export function useRiderSession() {
     setState("signed_out");
   }, []);
 
-  return {
-    api,
+  const session = {
     state,
     profile,
     message,
@@ -289,5 +342,10 @@ export function useRiderSession() {
     fail,
     logout,
     resetSignIn,
+    prepareSignIn: () => { void loadClient().catch(() => { /* Submit retries a failed preload. */ }) },
   }
+  return api ? { ...session, api } : { ...session, api: null }
 }
+
+// Authenticated components are mounted only after the client is available.
+export type RiderSession = Extract<ReturnType<typeof useRiderSession>, { api: RiderApi }>

@@ -1,7 +1,7 @@
 {
   "lighthouseVersion": "13.8.0",
   "url": "http://127.0.0.1:3188/welcome",
-  "fetchTime": "2026-12-15T15:50:41.580Z",
+  "fetchTime": "2026-12-18T16:19:16.888Z",
   "formFactor": "mobile",
   "throttlingMethod": "simulate",
   "throttling": {
@@ -12,88 +12,47 @@
     "uploadThroughputKbps": 675,
     "cpuSlowdownMultiplier": 4
   },
-  "benchmarkIndex": 1684.5,
+  "benchmarkIndex": 1575,
   "runWarnings": [],
   "categories": {
-    "performance": 0.81,
+    "performance": 0.99,
     "accessibility": 1,
     "best-practices": 1,
     "seo": 1
   },
   "metrics": {
     "largest-contentful-paint": {
-      "value": 880.46075,
-      "display": "0.9 s"
+      "value": 615.658,
+      "display": "0.6 s"
     },
     "cumulative-layout-shift": {
       "value": 0,
       "display": "0"
     },
     "total-blocking-time": {
-      "value": 832.9999999999998,
-      "display": "830 ms"
+      "value": 130,
+      "display": "130 ms"
     },
     "first-contentful-paint": {
-      "value": 880.46075,
-      "display": "0.9 s"
+      "value": 615.658,
+      "display": "0.6 s"
     },
     "speed-index": {
-      "value": 1437.0925651399994,
-      "display": "1.4 s"
+      "value": 834.21599999997,
+      "display": "0.8 s"
     }
   },
   "checksToReview": [
     {
-      "id": "total-blocking-time",
-      "title": "Total Blocking Time",
-      "score": 0.35,
-      "displayValue": "830 ms"
-    },
-    {
-      "id": "max-potential-fid",
-      "title": "Max Potential First Input Delay",
-      "score": 0.17,
-      "displayValue": "400 ms"
-    },
-    {
-      "id": "mainthread-work-breakdown",
-      "title": "Minimize main-thread work",
-      "score": 0,
-      "displayValue": "2.5 s"
-    },
-    {
-      "id": "unused-javascript",
-      "title": "Reduce unused JavaScript",
-      "score": 0.5,
-      "displayValue": "Est savings of 54 KiB"
-    },
-    {
-      "id": "bf-cache",
-      "title": "Page prevented back/forward cache restoration",
-      "score": 0,
-      "displayValue": "2 failure reasons"
-    },
-    {
-      "id": "image-delivery-insight",
-      "title": "Improve image delivery",
-      "score": 0.5,
-      "displayValue": "Est savings of 5 KiB"
-    },
-    {
-      "id": "legacy-javascript-insight",
-      "title": "Legacy JavaScript",
-      "score": 0.5,
-      "displayValue": "Est savings of 14 KiB"
-    },
-    {
-      "id": "network-dependency-tree-insight",
-      "title": "Network dependency tree",
-      "score": 0
-    },
-    {
       "id": "render-blocking-insight",
       "title": "Render-blocking requests",
-      "score": 0.5
+      "score": 0,
+      "displayValue": "Est savings of 300 ms"
     }
-  ]
+  ],
+  "browser": {
+    "channel": "chromium",
+    "version": "160.0.8195.19",
+    "platform": "linux"
+  }
 }

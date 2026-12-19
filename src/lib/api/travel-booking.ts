@@ -1,16 +1,10 @@
 import { z } from "zod"
-import {
-  bookingViewSchema,
-  bookingMutationResultSchema,
-  travelViewSchema,
-  travelActionSchema,
-  travelMutationResultSchema,
-  type TravelAction,
-} from "@costride/shared"
+import type { TravelAction } from "../../contracts/travel"
 import { SchedulesApi } from "./schedules"
 
 export class TravelBookingApi extends SchedulesApi {
   async poolBooking(id: string, signal: AbortSignal) {
+    const { bookingViewSchema } = await this.contracts(import("../../contracts/booking"))
     return bookingViewSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/booking`, { signal }),
     )
@@ -21,6 +15,7 @@ export class TravelBookingApi extends SchedulesApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { bookingMutationResultSchema } = await this.contracts(import("../../contracts/booking"))
     return bookingMutationResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/booking`, {
         method: "POST",
@@ -36,6 +31,7 @@ export class TravelBookingApi extends SchedulesApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { bookingViewSchema, bookingMutationResultSchema } = await this.contracts(import("../../contracts/booking"))
     return bookingMutationResultSchema
       .extend({ cab: bookingViewSchema.shape.cab })
       .parse(
@@ -48,6 +44,7 @@ export class TravelBookingApi extends SchedulesApi {
       )
   }
   async poolTravel(id: string, signal: AbortSignal) {
+    const { travelViewSchema } = await this.contracts(import("../../contracts/travel"))
     return travelViewSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/travel`, { signal }),
     )
@@ -58,6 +55,7 @@ export class TravelBookingApi extends SchedulesApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { travelActionSchema, travelMutationResultSchema } = await this.contracts(import("../../contracts/travel"))
     return travelMutationResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/travel`, {
         method: "POST",

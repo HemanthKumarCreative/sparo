@@ -1,22 +1,20 @@
 "use client"
+import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ScheduledListing } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText, isUncertainMutation } from "../lib/api"
-import { localTimeCompact } from "../lib/time-zone"
+import { pickupWindow } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
-import { ScheduleManage } from "./schedule-manage"
+import dynamic from "next/dynamic"
+import { scheduleLabels } from "../lib/schedule-labels"
 import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
 
-const labels: Record<ScheduledListing["status"], string> = {
-  OPEN: "Scheduled",
-  RECONFIRMED: "Ready to activate",
-  ACTIVATED: "Activated",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-}
+const ScheduleManage = dynamic(() => import("./schedule-manage").then(m => m.ScheduleManage), {
+  loading: () => <p role="status">Loading schedule…</p>,
+})
 
 const listingTone = (
   status: ScheduledListing["status"],
@@ -32,7 +30,7 @@ export function ScheduledListings({
   active,
   timeZone,
 }: {
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   timeZone: string
 }) {
@@ -48,6 +46,15 @@ export function ScheduledListings({
     [dialogOpen, setDialogOpen] = useState(false),
     [cancelMessage, setCancelMessage] = useState(""),
     [manage, setManage] = useState<ScheduledListing | null>(null)
+  const now = useDeadlineClock(active, listings.map(listing => Date.parse(listing.departure_end)))
+  const returnTo = useRef<string | null>(null)
+  useEffect(() => {
+    if (!manage && returnTo.current && active && !busy) {
+      document.getElementById(returnTo.current)?.focus()
+      returnTo.current = null
+    }
+  }, [manage, active, busy])
+
   const read = useRef<AbortController | null>(null),
     write = useRef<AbortController | null>(null),
     mounted = useRef(true),
@@ -181,7 +188,10 @@ export function ScheduledListings({
         session={session}
         listing={manage}
         timeZone={timeZone}
-        onClose={() => setManage(null)}
+        onClose={() => {
+          returnTo.current = `manage-${manage.id}`
+          setManage(null)
+        }}
         onChanged={() => {
           void refresh()
         }}
@@ -192,7 +202,7 @@ export function ScheduledListings({
   if (loaded && !listings.length && !message) return null
 
   return (
-    <section aria-label="Scheduled trips" className="my-rides-section">
+    <section aria-label="Scheduled trips" className="my-rides-section scheduled-trips">
       <div className="my-rides-section-head">
         <h2 className="my-rides-section-title">
           Scheduled
@@ -230,7 +240,7 @@ export function ScheduledListings({
         {listings.map((listing) => {
           const expired =
             ["OPEN", "RECONFIRMED"].includes(listing.status) &&
-            Date.parse(listing.departure_end) <= Date.now()
+            Date.parse(listing.departure_end) <= now
           const canManage =
             !expired && ["OPEN", "RECONFIRMED"].includes(listing.status)
           return (
@@ -244,7 +254,7 @@ export function ScheduledListings({
             >
               <div className="ride-card-top">
                 <span className="ride-card-status">
-                  {expired ? "Pickup window ended" : labels[listing.status]}
+                  {expired ? "Pickup window ended" : scheduleLabels[listing.status]}
                 </span>
               </div>
               <div className="ride-card-route">
@@ -259,9 +269,7 @@ export function ScheduledListings({
               </div>
               <div className="ride-card-facts">
                 <span>
-                  {localTimeCompact(listing.departure_start, timeZone)}
-                  {" – "}
-                  {localTimeCompact(listing.departure_end, timeZone)}
+                  {pickupWindow(listing.departure_start, listing.departure_end, timeZone)}
                 </span>
                 <span>
                   {listing.trip.seatsNeeded}{" "}
@@ -277,6 +285,7 @@ export function ScheduledListings({
                     type="button"
                     emphasis="outline"
                     disabled={state !== "ready" || !!pending.current || busy}
+                    id={`manage-${listing.id}`}
                     onClick={() => setManage(listing)}
                   >
                     Manage

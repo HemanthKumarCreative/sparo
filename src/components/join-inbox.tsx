@@ -2,9 +2,9 @@
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JoinInboxData, JoinReview, MemberPool } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { errorText, isUncertainMutation } from "../lib/api";
-import { localTimeCompact, localTimestamp } from "../lib/time-zone"
+import { localTimeCompact } from "../lib/time-zone"
 import { activityRealtime } from "../lib/activity-realtime";
 import { Button, Status } from "./ui";
 import { Disclosure, EmptyState } from "./workspace-ui";
@@ -40,7 +40,7 @@ export function JoinProposal({
           <dt>Pickup</dt>
           <dd>
             {review.plan
-              ? localTimestamp(
+              ? localTimeCompact(
                   new Date(review.plan.departureMs).toISOString(),
                   timeZone,
                 )
@@ -49,7 +49,7 @@ export function JoinProposal({
         </div>
         <div>
           <dt>Expires</dt>
-          <dd>{localTimestamp(review.expiresAt, timeZone)}</dd>
+          <dd>{localTimeCompact(review.expiresAt, timeZone)}</dd>
         </div>
         {review.plan ? (
           <div>
@@ -61,6 +61,7 @@ export function JoinProposal({
           </div>
         ) : null}
       </dl>
+      <p className="field-help">Times shown in {timeZone}.</p>
       {(review.preferences.womenOnly || review.preferences.verifiedOnly) && (
         <p className="join-proposal-prefs">
           {[
@@ -96,10 +97,10 @@ export function JoinProposal({
                   </span>
                 </div>
                 <p>
-                  {r.proposedDurationS === null
+                  {r.proposedDurationS === null || r.proposedDistanceM === null
                     ? "Proposed drive unavailable"
-                    : `Proposed ${duration(r.proposedDurationS)} · ${(r.proposedDistanceM! / 1000).toFixed(1)} km`}
-                  {delta !== null ? ` (+${duration(delta)} vs solo)` : ""}
+                    : `${duration(r.proposedDurationS)} · ${(r.proposedDistanceM / 1000).toFixed(1)} km`}
+                  {delta !== null ? ` · +${duration(delta)} vs solo` : ""}
                 </p>
                 {r.needsConsent ? (
                   <p className="join-impact-consent">
@@ -146,12 +147,11 @@ export function JoinProposal({
           </ol>
           {segments && segments.length > 0 ? (
             <p className="field-help join-proposal-capacity">
-              Peak load{" "}
+              Maximum use{" "}
               {Math.max(...segments.map((s) => s.seats))}/
               {review.capacity.seats} seats ·{" "}
               {Math.max(...segments.map((s) => s.luggage))}/
-              {review.capacity.luggageUnits} bags. Road estimate only — no fare
-              change and no cab booking.
+              {review.capacity.luggageUnits} luggage units. This route estimate doesn’t change the fare or book a cab.
             </p>
           ) : (
             <p className="field-help join-proposal-capacity">
@@ -170,13 +170,15 @@ export function JoinInbox({
   active,
   timeZone,
   onChanged,
+  onDecisionPendingChange,
   hideEmpty = false,
 }: {
   pool: MemberPool
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   timeZone: string
   onChanged: () => Promise<void>
+  onDecisionPendingChange: (pending: boolean) => void
   /** When true, render nothing until a pending or accepted request exists. */
   hideEmpty?: boolean
 }) {
@@ -193,6 +195,8 @@ export function JoinInbox({
     write = useRef<AbortController | null>(null),
     mounted = useRef(true),
     title = useRef<HTMLHeadingElement>(null),
+    inboxPanel = useRef<HTMLElement>(null),
+    opener = useRef<string | null>(null),
     pending = useRef<{
       requestId: string;
       role: "HOST" | "MEMBER";
@@ -200,6 +204,14 @@ export function JoinInbox({
       decision: "ACCEPT" | "DECLINE";
       key: string;
     } | null>(null);
+  // A decision can change the ride version and the available booking actions.
+  // Release the guard on unmount too, e.g. when switching tabs mid-request.
+  useEffect(() => {
+    if (!sending) return
+    onDecisionPendingChange(true)
+    return () => onDecisionPendingChange(false)
+  }, [sending, onDecisionPendingChange])
+
   const refresh = useCallback(async () => {
     if (!active || state !== "ready" || request.current || pending.current)
       return;
@@ -267,11 +279,25 @@ export function JoinInbox({
       request.current = null;
     };
   }, [active, state, pool.id, pool.version, refresh]);
+  function returnToRequest() {
+    setReview(null)
+    setMessage("")
+    requestAnimationFrame(() => {
+      const requests = inboxPanel.current
+      if (!requests) return
+      const button = Array.from(requests.querySelectorAll<HTMLButtonElement>("[data-request]"))
+        .find(item => item.dataset.request === opener.current)
+      if (button && !button.disabled) button.focus()
+      else requests.focus()
+    })
+  }
+
   async function open(id: string) {
     if (!active || state !== "ready" || pending.current) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    opener.current = id
     setBusy(true);
     setReview(null);
     setMessage("");
@@ -359,6 +385,10 @@ export function JoinInbox({
       );
       await refresh();
       await onChanged();
+      // Collapsing a long review can leave the confirmation above the viewport.
+      const panel = inboxPanel.current
+      const viewport = panel?.closest(".ride-workspace-panels")
+      if (panel?.getClientRects().length && viewport) viewport.scrollTop = 0
     } catch (e) {
       if (controller.signal.aborted || !mounted.current) return;
       fail(e);
@@ -420,28 +450,21 @@ export function JoinInbox({
   )
 
   return (
-    <section className="join-inbox overview-section" aria-label="Join requests">
-      {!review ? (
+    <section
+      ref={inboxPanel}
+      tabIndex={-1}
+      className="join-inbox overview-section"
+      data-history-only={!review && !isEmpty && !pendingRequests.length || undefined}
+      aria-label="Join requests"
+    >
+      {!review && pendingRequests.length > 0 ? (
         <header className="overview-section-head">
           <div className="overview-section-copy">
             <h3 id="overview-requests-heading">Join requests</h3>
-            <p className="overview-section-meta">
-              {pendingRequests.length > 0
-                ? `${pendingRequests.length} waiting for review`
-                : acceptedRequests.length > 0
-                  ? "Accepted co-riders from join requests"
-                  : "Incoming and past requests for this ride"}
-            </p>
           </div>
-          {pendingRequests.length > 0 ? (
-            <span
-              className="overview-status-badge"
-              role="status"
-              aria-atomic="true"
-            >
-              {pendingRequests.length} pending
-            </span>
-          ) : null}
+          <span className="overview-status-badge" role="status" aria-atomic="true">
+            {pendingRequests.length} pending
+          </span>
         </header>
       ) : null}
       {message ? <Status error={error}>{message}</Status> : null}
@@ -488,6 +511,7 @@ export function JoinInbox({
                   <Button
                     type="button"
                     disabled={state !== "ready" || !!pending.current}
+                    data-request={item.requestId}
                     onClick={() => void open(item.requestId)}
                     aria-label={`Review request from ${item.requesterName}`}
                   >
@@ -502,10 +526,7 @@ export function JoinInbox({
         </ul>
       ) : null}
       {acceptedRequests.length > 0 && !review ? (
-        <div className="join-inbox-group">
-          <p className="join-inbox-count" role="status" aria-atomic="true">
-            {acceptedRequests.length} accepted
-          </p>
+        <Disclosure className="join-history" title={`Accepted requests (${acceptedRequests.length})`}>
           <ul className="join-request-list" aria-label="Accepted join requests">
             {acceptedRequests.map((item) => (
               <li
@@ -528,7 +549,7 @@ export function JoinInbox({
               </li>
             ))}
           </ul>
-        </div>
+        </Disclosure>
       ) : null}
       {historyCount > 0 && !review ? (
         <Disclosure
@@ -602,11 +623,8 @@ export function JoinInbox({
               <Button
                 type="button"
                 emphasis="ghost"
-                disabled={sending}
-                onClick={() => {
-                  setReview(null)
-                  setMessage("")
-                }}
+                disabled={sending || uncertain}
+                onClick={returnToRequest}
               >
                 Back to list
               </Button>

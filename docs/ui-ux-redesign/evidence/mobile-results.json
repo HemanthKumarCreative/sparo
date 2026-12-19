@@ -1,0 +1,50 @@
+{
+  "chrome": {
+    "counts": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\coordination.spec.ts:5:1 › a host coordinates a cab, chat, fare and safety in the demo ride (28.4s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 320×640 (11.0s)"
+      },
+      {
+        "index": 3,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (9.9s)"
+      }
+    ]
+  },
+  "edge": {
+    "counts": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\coordination.spec.ts:5:1 › a host coordinates a cab, chat, fare and safety in the demo ride (25.2s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 320×640 (10.2s)"
+      },
+      {
+        "index": 3,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (7.0s)"
+      }
+    ]
+  }
+}

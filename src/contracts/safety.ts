@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { publicAreaSchema } from "./matches"
 import { riderIdSchema } from "./schemas"
 
 export const reportCategorySchema = z.enum([
@@ -52,35 +51,6 @@ export const familyLinkResultSchema = z
     token: z.string().min(16).max(128),
     expiresAt: z.iso.datetime(),
     scope: familyLinkScopeSchema,
-  })
-  .strict()
-export const familyShareViewSchema = z
-  .object({
-    stale: z.boolean(),
-    reason: z
-      .enum(["ACTIVE", "EXPIRED", "REVOKED", "UNAVAILABLE"])
-      .optional(),
-    status: z
-      .enum([
-        "OPEN",
-        "LOCKED",
-        "BOOKING_IN_PROGRESS",
-        "CAB_CONFIRMED",
-        "IN_TRANSIT",
-        "COMPLETED",
-        "SETTLED",
-        "CANCELLED",
-        "EXPIRED",
-      ])
-      .optional(),
-    departureWindow: z
-      .object({ start: z.iso.datetime(), end: z.iso.datetime() })
-      .optional(),
-    participantCount: z.number().int().min(1).max(3).optional(),
-    issuerLabel: z.string().optional(),
-    pickupArea: publicAreaSchema.optional(),
-    dropArea: publicAreaSchema.optional(),
-    serverTime: z.iso.datetime(),
   })
   .strict()
 export const trustSummarySchema = z

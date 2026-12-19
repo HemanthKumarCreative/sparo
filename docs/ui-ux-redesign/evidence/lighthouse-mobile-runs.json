@@ -2,7 +2,7 @@
   {
     "lighthouseVersion": "13.8.0",
     "url": "http://127.0.0.1:3188/welcome",
-    "fetchTime": "2026-12-15T15:51:08.188Z",
+    "fetchTime": "2026-12-18T16:19:40.789Z",
     "formFactor": "mobile",
     "throttlingMethod": "devtools",
     "throttling": {
@@ -13,125 +13,60 @@
       "uploadThroughputKbps": 675,
       "cpuSlowdownMultiplier": 4
     },
-    "benchmarkIndex": 1860,
+    "benchmarkIndex": 1633.5,
     "runWarnings": [],
     "categories": {
-      "performance": 0.35,
+      "performance": 0.99,
       "accessibility": 1,
       "best-practices": 1,
       "seo": 1
     },
     "metrics": {
       "largest-contentful-paint": {
-        "value": 21111.895,
-        "display": "21.1 s"
+        "value": 1633.457,
+        "display": "1.6 s"
       },
       "cumulative-layout-shift": {
         "value": 0,
         "display": "0"
       },
       "total-blocking-time": {
-        "value": 886.2159999999967,
-        "display": "890 ms"
+        "value": 22.36500000000001,
+        "display": "20 ms"
       },
       "first-contentful-paint": {
-        "value": 21111.895,
-        "display": "21.1 s"
+        "value": 1633.457,
+        "display": "1.6 s"
       },
       "speed-index": {
-        "value": 21138,
-        "display": "21.1 s"
+        "value": 1650,
+        "display": "1.7 s"
       }
     },
     "checksToReview": [
       {
-        "id": "first-contentful-paint",
-        "title": "First Contentful Paint",
-        "score": 0,
-        "displayValue": "21.1 s"
-      },
-      {
-        "id": "largest-contentful-paint",
-        "title": "Largest Contentful Paint",
-        "score": 0,
-        "displayValue": "21.1 s"
-      },
-      {
-        "id": "speed-index",
-        "title": "Speed Index",
-        "score": 0,
-        "displayValue": "21.1 s"
-      },
-      {
-        "id": "total-blocking-time",
-        "title": "Total Blocking Time",
-        "score": 0.32,
-        "displayValue": "890 ms"
-      },
-      {
         "id": "max-potential-fid",
         "title": "Max Potential First Input Delay",
-        "score": 0.04,
-        "displayValue": "580 ms"
-      },
-      {
-        "id": "interactive",
-        "title": "Time to Interactive",
-        "score": 0.01,
-        "displayValue": "23.3 s"
-      },
-      {
-        "id": "mainthread-work-breakdown",
-        "title": "Minimize main-thread work",
-        "score": 0,
-        "displayValue": "21.8 s"
-      },
-      {
-        "id": "unused-javascript",
-        "title": "Reduce unused JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 56 KiB"
-      },
-      {
-        "id": "bf-cache",
-        "title": "Page prevented back/forward cache restoration",
-        "score": 0,
-        "displayValue": "2 failure reasons"
-      },
-      {
-        "id": "image-delivery-insight",
-        "title": "Improve image delivery",
-        "score": 0.5,
-        "displayValue": "Est savings of 5 KiB"
-      },
-      {
-        "id": "lcp-breakdown-insight",
-        "title": "LCP breakdown",
-        "score": 0
-      },
-      {
-        "id": "legacy-javascript-insight",
-        "title": "Legacy JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 14 KiB"
-      },
-      {
-        "id": "network-dependency-tree-insight",
-        "title": "Network dependency tree",
-        "score": 0
+        "score": 0.26,
+        "displayValue": "340 ms"
       },
       {
         "id": "render-blocking-insight",
         "title": "Render-blocking requests",
         "score": 0,
-        "displayValue": "Est savings of 710 ms"
+        "displayValue": "Est savings of 840 ms"
       }
-    ]
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
   },
   {
     "lighthouseVersion": "13.8.0",
     "url": "http://127.0.0.1:3188/welcome",
-    "fetchTime": "2026-12-15T15:52:25.372Z",
+    "fetchTime": "2026-12-18T16:20:01.607Z",
     "formFactor": "mobile",
     "throttlingMethod": "devtools",
     "throttling": {
@@ -142,102 +77,54 @@
       "uploadThroughputKbps": 675,
       "cpuSlowdownMultiplier": 4
     },
-    "benchmarkIndex": 876,
+    "benchmarkIndex": 1442.5,
     "runWarnings": [],
     "categories": {
-      "performance": 0.79,
+      "performance": 0.99,
       "accessibility": 1,
       "best-practices": 1,
       "seo": 1
     },
     "metrics": {
       "largest-contentful-paint": {
-        "value": 2442.374,
-        "display": "2.4 s"
+        "value": 1687.881,
+        "display": "1.7 s"
       },
       "cumulative-layout-shift": {
         "value": 0,
         "display": "0"
       },
       "total-blocking-time": {
-        "value": 611.1279999999997,
-        "display": "610 ms"
+        "value": 2.9179999999701067,
+        "display": "0 ms"
       },
       "first-contentful-paint": {
-        "value": 2442.374,
-        "display": "2.4 s"
+        "value": 1687.881,
+        "display": "1.7 s"
       },
       "speed-index": {
-        "value": 2452,
-        "display": "2.5 s"
+        "value": 1704,
+        "display": "1.7 s"
       }
     },
     "checksToReview": [
       {
-        "id": "first-contentful-paint",
-        "title": "First Contentful Paint",
-        "score": 0.69,
-        "displayValue": "2.4 s"
-      },
-      {
-        "id": "total-blocking-time",
-        "title": "Total Blocking Time",
-        "score": 0.49,
-        "displayValue": "610 ms"
-      },
-      {
-        "id": "max-potential-fid",
-        "title": "Max Potential First Input Delay",
-        "score": 0.19,
-        "displayValue": "390 ms"
-      },
-      {
-        "id": "mainthread-work-breakdown",
-        "title": "Minimize main-thread work",
-        "score": 0,
-        "displayValue": "2.7 s"
-      },
-      {
-        "id": "unused-javascript",
-        "title": "Reduce unused JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 54 KiB"
-      },
-      {
-        "id": "bf-cache",
-        "title": "Page prevented back/forward cache restoration",
-        "score": 0,
-        "displayValue": "2 failure reasons"
-      },
-      {
-        "id": "image-delivery-insight",
-        "title": "Improve image delivery",
-        "score": 0.5,
-        "displayValue": "Est savings of 5 KiB"
-      },
-      {
-        "id": "legacy-javascript-insight",
-        "title": "Legacy JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 14 KiB"
-      },
-      {
-        "id": "network-dependency-tree-insight",
-        "title": "Network dependency tree",
-        "score": 0
-      },
-      {
         "id": "render-blocking-insight",
         "title": "Render-blocking requests",
         "score": 0,
-        "displayValue": "Est savings of 700 ms"
+        "displayValue": "Est savings of 830 ms"
       }
-    ]
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
   },
   {
     "lighthouseVersion": "13.8.0",
     "url": "http://127.0.0.1:3188/welcome",
-    "fetchTime": "2026-12-15T15:53:24.971Z",
+    "fetchTime": "2026-12-18T16:20:15.891Z",
     "formFactor": "mobile",
     "throttlingMethod": "devtools",
     "throttling": {
@@ -248,107 +135,48 @@
       "uploadThroughputKbps": 675,
       "cpuSlowdownMultiplier": 4
     },
-    "benchmarkIndex": 1355.5,
+    "benchmarkIndex": 1797.5,
     "runWarnings": [],
     "categories": {
-      "performance": 0.76,
+      "performance": 0.99,
       "accessibility": 1,
       "best-practices": 1,
       "seo": 1
     },
     "metrics": {
       "largest-contentful-paint": {
-        "value": 2635.602,
-        "display": "2.6 s"
+        "value": 1546.154,
+        "display": "1.5 s"
       },
       "cumulative-layout-shift": {
         "value": 0,
         "display": "0"
       },
       "total-blocking-time": {
-        "value": 654.6999999847417,
-        "display": "650 ms"
+        "value": 0,
+        "display": "0 ms"
       },
       "first-contentful-paint": {
-        "value": 2635.602,
-        "display": "2.6 s"
+        "value": 1546.154,
+        "display": "1.5 s"
       },
       "speed-index": {
-        "value": 2653,
-        "display": "2.7 s"
+        "value": 1565,
+        "display": "1.6 s"
       }
     },
     "checksToReview": [
       {
-        "id": "first-contentful-paint",
-        "title": "First Contentful Paint",
-        "score": 0.62,
-        "displayValue": "2.6 s"
-      },
-      {
-        "id": "largest-contentful-paint",
-        "title": "Largest Contentful Paint",
-        "score": 0.87,
-        "displayValue": "2.6 s"
-      },
-      {
-        "id": "total-blocking-time",
-        "title": "Total Blocking Time",
-        "score": 0.45,
-        "displayValue": "650 ms"
-      },
-      {
-        "id": "max-potential-fid",
-        "title": "Max Potential First Input Delay",
-        "score": 0.21,
-        "displayValue": "380 ms"
-      },
-      {
-        "id": "mainthread-work-breakdown",
-        "title": "Minimize main-thread work",
-        "score": 0,
-        "displayValue": "2.9 s"
-      },
-      {
-        "id": "unused-javascript",
-        "title": "Reduce unused JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 54 KiB"
-      },
-      {
-        "id": "bf-cache",
-        "title": "Page prevented back/forward cache restoration",
-        "score": 0,
-        "displayValue": "2 failure reasons"
-      },
-      {
-        "id": "image-delivery-insight",
-        "title": "Improve image delivery",
-        "score": 0.5,
-        "displayValue": "Est savings of 5 KiB"
-      },
-      {
-        "id": "lcp-breakdown-insight",
-        "title": "LCP breakdown",
-        "score": 0
-      },
-      {
-        "id": "legacy-javascript-insight",
-        "title": "Legacy JavaScript",
-        "score": 0.5,
-        "displayValue": "Est savings of 14 KiB"
-      },
-      {
-        "id": "network-dependency-tree-insight",
-        "title": "Network dependency tree",
-        "score": 0
-      },
-      {
         "id": "render-blocking-insight",
         "title": "Render-blocking requests",
         "score": 0,
-        "displayValue": "Est savings of 710 ms"
+        "displayValue": "Est savings of 850 ms"
       }
-    ]
+    ],
+    "browser": {
+      "channel": "chromium",
+      "version": "160.0.8195.19",
+      "platform": "linux"
+    }
   }
 ]

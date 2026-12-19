@@ -1,21 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { z } from "zod";
+import { defaultPolicy } from "./config";
+import { tripTimeZone, type TripSettings } from "./journeys";
+import { timeZoneSchema, legacyTripTimeZone, isNamedTimeZone } from "./time-zones";
 
-// Drafts written before timezone selection existed must keep their original meaning.
-export const legacyTripTimeZone = "Asia/Kolkata";
-export function isNamedTimeZone(value: string): boolean {
-  if (!/^[A-Za-z][A-Za-z0-9_+./-]{0,99}$/.test(value)) return false;
-  try {
-    Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-export const timeZoneSchema = z
-  .string()
-  .max(100)
-  .refine(isNamedTimeZone, "Choose a valid IANA timezone");
 export type DepartureOccurrence = "earlier" | "later";
 export type DepartureChoice = {
   instant: string;
@@ -100,4 +87,65 @@ export function departureOccurrence(
       timeZone,
     ).offset;
   return result.choices.find((choice) => choice.offset === offset)?.occurrence;
+}
+
+export function tripSettingsErrors(settings: TripSettings, now = Date.now()) {
+  const errors: Partial<Record<keyof TripSettings, string>> = {};
+  const zone = tripTimeZone(settings);
+  if (!timeZoneSchema.safeParse(zone).success)
+    errors.timeZone = "Choose a valid pickup timezone.";
+  const start = departureInstant(
+      settings.departureStart,
+      zone,
+      settings.departureStartOccurrence,
+    ),
+    end = departureInstant(
+      settings.departureEnd,
+      zone,
+      settings.departureEndOccurrence,
+    );
+  const dateError = (value: string, title: string) => {
+    const result = resolveDeparture(value, zone);
+    if (result.kind === "NONEXISTENT")
+      return `This time does not occur in ${zone} because clocks change. Choose another time.`;
+    if (result.kind === "VALID" && result.choices.length === 2)
+      return "This time occurs twice. Choose the first or second occurrence.";
+    return `Choose ${title} pickup date and time in ${zone}.`;
+  };
+  if (!start)
+    errors.departureStart = dateError(settings.departureStart, "an earliest");
+  else if (
+    settings.kind === "SCHEDULED" &&
+    (Date.parse(start) < now + defaultPolicy.scheduledMinSeconds * 1000 ||
+      Date.parse(start) > now + defaultPolicy.scheduledMaxSeconds * 1000)
+  )
+    errors.departureStart =
+      "Choose a scheduled pickup between 30 minutes and 12 hours from now.";
+  else if (
+    settings.kind !== "SCHEDULED" &&
+    (Date.parse(start) < now - 60000 || Date.parse(start) > now + 1800000)
+  )
+    errors.departureStart =
+      "Choose a pickup within the next 30 minutes, or refresh the departure window.";
+  if (!end) errors.departureEnd = dateError(settings.departureEnd, "a latest");
+  else if (Date.parse(end) <= now)
+    errors.departureEnd = "This pickup window has passed. Choose a new time.";
+  else if (
+    start &&
+    (Date.parse(end) < Date.parse(start) ||
+      Date.parse(end) - Date.parse(start) > 1800000)
+  )
+    errors.departureEnd =
+      "Latest pickup must follow earliest pickup, within a 30-minute window.";
+  if (
+    settings.luggageUnits === "" ||
+    Number(settings.luggageUnits) > defaultPolicy.maxLuggageUnits
+  )
+    errors.luggageUnits = `Enter 0 to ${defaultPolicy.maxLuggageUnits} luggage units.`;
+  if (
+    settings.kind === "SCHEDULED" &&
+    !/^[A-Za-z0-9 -]{0,16}$/.test(settings.flightNumber ?? "")
+  )
+    errors.flightNumber = "Use up to 16 letters, digits, spaces or hyphens.";
+  return errors;
 }

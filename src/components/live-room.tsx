@@ -1,4 +1,5 @@
 "use client"
+import { copyText } from "../lib/clipboard"
 import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import {
@@ -11,7 +12,7 @@ import {
   type KeyboardEvent,
 } from "react"
 import type { ChatMessage, LocationPeer, MemberPool } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { PoolRealtime } from "../lib/realtime"
 import { ApiError, errorText } from "../lib/api"
 import type { MapConfig } from "../../map-config.mjs"
@@ -47,7 +48,7 @@ export function LiveRoom({
   config,
 }: {
   pool: MemberPool
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   config: MapConfig | null
 }) {
@@ -63,6 +64,8 @@ export function LiveRoom({
   const [attachOpen, setAttachOpen] = useState(false)
   const [familyOpen, setFamilyOpen] = useState(false)
   const [familyLink, setFamilyLink] = useState("")
+  const [copyFeedback, setCopyFeedback] = useState("")
+  const linkInput = useRef<HTMLInputElement>(null)
   const [familyLinkId, setFamilyLinkId] = useState("")
   const [familyScope, setFamilyScope] = useState<"PROGRESS" | "STATUS_ONLY">(
     "PROGRESS",
@@ -75,8 +78,9 @@ export function LiveRoom({
   const tokenRef = useRef<string | undefined>(undefined)
   const streamRef = useRef<HTMLDivElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
-  const composerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const roomRef = useRef<HTMLElement>(null)
+  const attachmentToggle = useRef<HTMLButtonElement>(null)
+  const familyPanel = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
   const bump = useCallback(() => setTick((value) => value + 1), [])
 
@@ -324,11 +328,33 @@ export function LiveRoom({
     }
   }
 
-  const handleComposerFocus = () => {
-    // Composer is shell chrome under the stream — avoid nested scrollIntoView jumps.
-    window.setTimeout(() => {
-      inputRef.current?.focus({ preventScroll: true })
-    }, 50)
+  // Keep the active action visible when rotation or the keyboard shortens the room.
+  useEffect(() => {
+    const room = roomRef.current
+    if (!room) return
+    const observer = new ResizeObserver(() => {
+      const control = document.activeElement
+      if (control instanceof HTMLElement && room.contains(control)) {
+        control.scrollIntoView({ block: "nearest", behavior: "instant" })
+      }
+    })
+    observer.observe(room)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (attachOpen) {
+      roomRef.current?.querySelector<HTMLButtonElement>(".live-room-attach button:enabled")?.focus()
+    } else if (familyOpen) {
+      familyPanel.current?.querySelector<HTMLElement>(".family-link, #family-detail")?.focus()
+    }
+  }, [attachOpen, familyOpen, familyLink])
+
+  const closeTools = () => {
+    setAttachOpen(false)
+    setFamilyOpen(false)
+    setCopyFeedback("")
+    attachmentToggle.current?.focus()
   }
 
   const handleStreamScroll = () => {
@@ -357,7 +383,14 @@ export function LiveRoom({
   }
 
   return (
-    <section aria-label="Ride group chat" className="live-room">
+    <section
+      ref={roomRef}
+      aria-label="Ride group chat"
+      className="live-room"
+      onKeyDown={event => {
+        if (event.key === "Escape" && !event.defaultPrevented && (attachOpen || familyOpen)) closeTools()
+      }}
+    >
       <header className="live-room-bar">
         <p className="live-room-bar-copy">
           <span
@@ -486,7 +519,7 @@ export function LiveRoom({
       {attachOpen ? (
         <div
           className="live-room-attach"
-          role="toolbar"
+          role="group"
           aria-label="Chat attachments"
         >
           <Button
@@ -497,7 +530,7 @@ export function LiveRoom({
             disabled={!canType}
             onClick={() => {
               handleShareLocation()
-              setAttachOpen(false)
+              closeTools()
             }}
           >
             <span className="live-room-attach-icon" aria-hidden="true">
@@ -530,10 +563,10 @@ export function LiveRoom({
               emphasis="ghost"
               className="live-room-attach-item"
               aria-expanded={showMap}
-              aria-controls="live-room-map"
+              aria-controls={showMap ? "live-room-map" : undefined}
               onClick={() => {
                 setShowMap((value) => !value)
-                setAttachOpen(false)
+                closeTools()
               }}
             >
               <span className="live-room-attach-icon" aria-hidden="true">
@@ -548,10 +581,13 @@ export function LiveRoom({
               emphasis="ghost"
               className="live-room-attach-item"
               aria-expanded={familyOpen}
-              aria-controls="live-room-family"
+              aria-controls={familyOpen ? "live-room-family" : undefined}
               onClick={() => {
-                setFamilyOpen((value) => !value)
-                setAttachOpen(false)
+                if (familyOpen) closeTools()
+                else {
+                  setFamilyOpen(true)
+                  setAttachOpen(false)
+                }
               }}
             >
               <span className="live-room-attach-icon" aria-hidden="true">
@@ -578,17 +614,40 @@ export function LiveRoom({
       ) : null}
 
       {showFamily && familyOpen ? (
-        <div id="live-room-family" className="live-room-family">
+        <div id="live-room-family" className="live-room-family" ref={familyPanel}>
           <p className="field-help">
             Optional read-only trip link for family. No chat or payments.
           </p>
           {familyLink ? (
             <div className="live-room-family-row">
-              <code>
-                {typeof window !== "undefined"
-                  ? `${window.location.origin}/share/${familyLink}`
-                  : `/share/${familyLink}`}
-              </code>
+              <input
+                ref={linkInput}
+                className="family-link"
+                aria-label="Family trip link"
+                readOnly
+                value={`${window.location.origin}/share/${familyLink}`}
+                onFocus={event => event.currentTarget.select()}
+              />
+              <Button
+                type="button"
+                emphasis="outline"
+                disabled={familyBusy}
+                onClick={async () => {
+                  const field = linkInput.current
+                  if (!field) return
+                  try {
+                    await copyText(field.value)
+                    if (field.isConnected) setCopyFeedback("Family link copied.")
+                  } catch {
+                    if (!field.isConnected) return
+                    field.focus()
+                    field.select()
+                    setCopyFeedback("Copy the selected link manually.")
+                  }
+                }}
+              >
+                Copy link
+              </Button>
               <Button
                 type="button"
                 intent="danger"
@@ -603,6 +662,7 @@ export function LiveRoom({
                     if (mounted.current) {
                       setFamilyLink("")
                       setFamilyLinkId("")
+                      setCopyFeedback("")
                     }
                   } catch (error) {
                     if (mounted.current) setMessage(errorText(error))
@@ -613,11 +673,12 @@ export function LiveRoom({
               >
                 Revoke
               </Button>
+              {copyFeedback && <p role="status" className="field-help">{copyFeedback}</p>}
             </div>
           ) : (
             <div className="live-room-family-row">
-              <label className="live-room-family-scope">
-                <span className="sr-only">Family link detail</span>
+              <div className="live-room-family-scope">
+                <label htmlFor="family-detail">Family link detail</label>
                 <Select
                   value={familyScope}
                   disabled={familyBusy}
@@ -625,7 +686,7 @@ export function LiveRoom({
                     setFamilyScope(value as "PROGRESS" | "STATUS_ONLY")
                   }
                 >
-                  <SelectTrigger aria-label="Family link detail">
+                  <SelectTrigger id="family-detail">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -635,7 +696,7 @@ export function LiveRoom({
                     <SelectItem value="STATUS_ONLY">Status only</SelectItem>
                   </SelectContent>
                 </Select>
-              </label>
+              </div>
               <Button
                 type="button"
                 emphasis="outline"
@@ -667,25 +728,25 @@ export function LiveRoom({
         </div>
       ) : null}
 
-      <div className="live-room-composer" ref={composerRef}>
+      <div className="live-room-composer">
         <form className="live-room-form" onSubmit={handleSubmit}>
           <Button
             type="button"
             emphasis="ghost"
+            ref={attachmentToggle}
             className="live-room-attach-toggle"
-            aria-expanded={attachOpen}
-            aria-label={attachOpen ? "Close attachments" : "Open attachments"}
+            aria-expanded={attachOpen || familyOpen}
+            aria-label={attachOpen || familyOpen ? "Close attachments" : "Open attachments"}
             disabled={!canType && !showFamily}
-            onClick={() => setAttachOpen((value) => !value)}
+            onClick={attachOpen || familyOpen ? closeTools : () => setAttachOpen(true)}
           >
-            <Icon name={attachOpen ? "close" : "plus"} />
+            <Icon name={attachOpen || familyOpen ? "close" : "plus"} />
           </Button>
           <div className="live-room-field">
             <label className="sr-only" htmlFor="live-room-input">
               Message
             </label>
             <textarea
-              ref={inputRef}
               id="live-room-input"
               rows={1}
               maxLength={500}
@@ -698,7 +759,6 @@ export function LiveRoom({
               autoCapitalize="sentences"
               aria-describedby="live-room-hint"
               disabled={!canType}
-              onFocus={handleComposerFocus}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleComposerKeyDown}
             />

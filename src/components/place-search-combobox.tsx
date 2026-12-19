@@ -1,23 +1,14 @@
 "use client"
 import {
-  useContext,
+  useId,
+  useState,
   useEffect,
   useRef,
   type RefObject,
   type Dispatch,
   type SetStateAction,
 } from "react"
-import {
-  ComboBox,
-  Group,
-  Input,
-  Label,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  ComboBoxStateContext,
-  Text,
-} from "react-aria-components"
+import dynamic from "next/dynamic"
 import { Icon } from "./workspace-ui"
 import { PlaceCredits } from "./place-credits"
 import type { PlaceSearchResult } from "../hooks/use-place-search"
@@ -58,72 +49,10 @@ const emptyCopy = ({
   }
 }
 
-function PlaceSearchActions({
-  input,
-  label,
-  disabled,
-  hasQuery,
-  clear,
-}: {
-  input: RefObject<HTMLInputElement | null>
-  label: string
-  disabled: boolean
-  hasQuery: boolean
-  clear: () => void
-}) {
-  const combo = useContext(ComboBoxStateContext),
-    opening = useRef<number | null>(null),
-    isOpen = combo?.isOpen ?? false
-  function cancelOpening() {
-    if (opening.current !== null) cancelAnimationFrame(opening.current)
-    opening.current = null
-  }
-  useEffect(() => {
-    if (disabled) cancelOpening()
-    return cancelOpening
-  }, [disabled])
-  return (
-    <>
-      {hasQuery ? (
-        <button
-          type="button"
-          className="place-action"
-          disabled={disabled}
-          aria-label={`Clear ${label} search`}
-          onClick={() => {
-            cancelOpening()
-            clear()
-            input.current?.focus({ preventScroll: true })
-            combo?.close()
-          }}
-        >
-          <Icon name="close" size="md" />
-        </button>
-      ) : null}
-      <button
-        type="button"
-        className="place-action place-action-toggle"
-        disabled={disabled}
-        aria-label={`Show ${label} suggestions`}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        data-open={isOpen || undefined}
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          cancelOpening()
-          input.current?.focus({ preventScroll: true })
-          opening.current = requestAnimationFrame(() => {
-            opening.current = null
-            combo?.open(null, "manual")
-          })
-        }}
-      >
-        <span className="sr-only">Suggestions</span>
-        <Icon name="chevronDown" size="md" className="place-chevron" />
-      </button>
-    </>
-  )
-}
+// Keep the focused input mounted, including through IME composition. The
+// positioning library is needed only when suggestions are actually requested.
+const loadPopover = () => import("react-aria-components/Popover").then(m => m.Popover)
+const Popover = dynamic(loadPopover, { ssr: false })
 
 export function PlaceSearchCombobox({
   label,
@@ -168,32 +97,39 @@ export function PlaceSearchCombobox({
 }) {
   const kind = label === "pickup" ? "pickup" : "drop"
   const empty = emptyCopy({ searching, searchError, query, kind })
+  const list = useId()
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const composing = useRef(false)
+  const activeId = open && results[active] ? list + "-" + active : undefined
+
+  function show(next: boolean) {
+    if (!next) setActive(-1)
+    if (open === next) return
+    setOpen(next)
+    onOpenChange(next)
+  }
+  function choose(item: PlaceSearchResult) {
+    if (locked) return
+    show(false)
+    setSelectedPlace(item)
+    if (item.placeId !== selectedPlace?.placeId) onSelectPlace(item.placeId)
+  }
+  useEffect(() => {
+    if (locked && open) {
+      setOpen(false)
+      setActive(-1)
+      onOpenChange(false)
+    }
+  }, [locked, open, onOpenChange])
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" })
+  }, [activeId])
+
   return (
     <>
-      <ComboBox
-        className="place-combobox field"
-        data-kind={kind}
-        inputValue={selectedPlace?.label ?? query}
-        value={selectedPlace?.placeId ?? null}
-        onChange={(id) => {
-          const next = results.find((result) => result.placeId === id) ?? null
-          setSelectedPlace(next)
-          if (next && next.placeId !== selectedPlace?.placeId)
-            void onSelectPlace(next.placeId)
-        }}
-        onInputChange={(nextQuery) => {
-          if (nextQuery === selectedPlace?.label) return
-          onInputChange(nextQuery)
-        }}
-        items={results}
-        allowsCustomValue
-        allowsEmptyCollection
-        isDisabled={locked}
-        menuTrigger="input"
-        onOpenChange={onOpenChange}
-      >
-        <Label className="sr-only">Search {label}</Label>
-        <Group
+      <div className="place-combobox field" data-kind={kind}>
+        <div
           className="place-input-group"
           ref={searchGroup}
           data-kind={kind}
@@ -209,52 +145,144 @@ export function PlaceSearchCombobox({
               <Icon name="search" size="md" />
             )}
           </span>
-          <Input
+          <input
             ref={searchInput}
+            role="combobox"
+            aria-label={`Search ${label}`}
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={open ? list : undefined}
+            aria-activedescendant={activeId}
+            aria-describedby={list + "-help"}
             maxLength={200}
             autoComplete="off"
             enterKeyHint="search"
-            placeholder={
-              kind === "pickup" ? "Search pickup" : "Where do you want to go?"
-            }
+            placeholder={`Search ${label}`}
+            value={selectedPlace?.label ?? query}
+            disabled={locked}
+            onFocus={() => { void loadPopover().catch(() => {}) }}
+            onChange={event => {
+              setActive(-1)
+              onInputChange(event.target.value)
+              if (!composing.current) show(true)
+            }}
             onCompositionStart={() => {
+              composing.current = true
               onCompositionStart?.()
               setComposing(true)
             }}
-            onCompositionEnd={() => setComposing(false)}
-            onKeyDownCapture={(event) => {
-              if (event.nativeEvent.isComposing && event.key === "Enter")
+            onCompositionEnd={() => {
+              composing.current = false
+              setComposing(false)
+              show(true)
+            }}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing || composing.current) {
+                if (event.key === "Enter") event.stopPropagation()
+                return
+              }
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault()
+                show(true)
+                const count = results.length
+                if (count) setActive(event.key === "ArrowDown"
+                  ? (active + 1) % count : active <= 0 ? count - 1 : active - 1)
+              } else if (event.key === "Enter" && open && results[active]) {
+                event.preventDefault()
+                choose(results[active])
+              } else if (event.key === "Escape" && open) {
+                event.preventDefault()
                 event.stopPropagation()
+                show(false)
+              } else if (event.key === "Tab") show(false)
             }}
           />
-          <PlaceSearchActions
-            input={searchInput}
-            label={label}
+          {query && (
+            <button type="button" className="place-action" disabled={locked}
+              aria-label={`Clear ${label} search`}
+              onClick={() => {
+                show(false)
+                onClear()
+                searchInput.current?.focus({ preventScroll: true })
+              }}
+            >
+              <Icon name="close" size="md" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="place-action place-action-toggle"
             disabled={locked}
-            hasQuery={!!query}
-            clear={onClear}
-          />
-        </Group>
-        <Text slot="description" className="sr-only">
+            aria-label={`Show ${label} suggestions`}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            data-open={open || undefined}
+            onPointerDown={event => event.preventDefault()}
+            onClick={() => {
+              searchInput.current?.focus({ preventScroll: true })
+              show(!open)
+            }}
+          >
+            <span className="sr-only">Suggestions</span>
+            <Icon name="chevronDown" size="md" className="place-chevron" />
+          </button>
+        </div>
+        <span id={list + "-help"} className="sr-only">
           Type at least 2 characters, then choose a suggestion.
-        </Text>
-        <Popover
-          className="place-popover"
-          style={{
-            width: popupWidth ? Math.max(popupWidth, 280) : undefined,
-          }}
-          placement="bottom"
-          offset={8}
-          containerPadding={12}
-          shouldFlip
-          shouldCloseOnInteractOutside={(target) =>
-            !searchGroup.current?.contains(target)
-          }
-        >
-          <ListBox<PlaceSearchResult>
-            className="place-options"
-            aria-busy={searching}
-            renderEmptyState={() => (
+        </span>
+        {open && (
+          <Popover
+            isOpen
+            isNonModal
+            triggerRef={searchGroup}
+            onOpenChange={show}
+            className="place-popover"
+            style={{ width: popupWidth ? Math.max(popupWidth, 280) : undefined }}
+            placement="bottom"
+            offset={8}
+            containerPadding={12}
+            shouldFlip
+            shouldCloseOnInteractOutside={target => !searchGroup.current?.contains(target)}
+          >
+            <div id={list} role="listbox" aria-label={`${label} suggestions`}
+              className="place-options" aria-busy={searching} data-empty={!results.length || undefined}>
+              {results.map((item, index) => {
+                const lines = placeLines(item.label)
+                return (
+                  <div
+                    id={list + "-" + index}
+                    key={item.placeId}
+                    role="option"
+                    aria-label={item.label}
+                    aria-selected={item.placeId === selectedPlace?.placeId}
+                    className="place-option"
+                    data-kind={kind}
+                    data-selected={item.placeId === selectedPlace?.placeId || undefined}
+                    data-focus-visible={active === index || undefined}
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => choose(item)}
+                  >
+                    <div className="place-option-row" title={item.label}>
+                      <span className="place-option-mark" aria-hidden="true">
+                        <Icon name="pin" size="sm" />
+                      </span>
+                      <span className="place-option-copy">
+                        <span className="place-option-title">{lines.primary}</span>
+                        {lines.secondary ? (
+                          <span className="place-option-meta">
+                            {lines.secondary}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="place-option-check" aria-hidden="true">
+                        <Icon name="check" size="sm" />
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {!results.length && (
               <div className="place-empty" role="status" aria-live="polite">
                 <span
                   className="place-empty-mark"
@@ -273,39 +301,10 @@ export function PlaceSearchCombobox({
                 </div>
               </div>
             )}
-          >
-            {(item) => {
-              const lines = placeLines(item.label)
-              return (
-                <ListBoxItem
-                  id={item.placeId}
-                  textValue={item.label}
-                  className="place-option"
-                  data-kind={kind}
-                >
-                  <div className="place-option-row" title={item.label}>
-                    <span className="place-option-mark" aria-hidden="true">
-                      <Icon name="pin" size="sm" />
-                    </span>
-                    <span className="place-option-copy">
-                      <span className="place-option-title">{lines.primary}</span>
-                      {lines.secondary ? (
-                        <span className="place-option-meta">
-                          {lines.secondary}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="place-option-check" aria-hidden="true">
-                      <Icon name="check" size="sm" />
-                    </span>
-                  </div>
-                </ListBoxItem>
-              )
-            }}
-          </ListBox>
-          <PlaceCredits html={searchCredits} />
-        </Popover>
-      </ComboBox>
+            <PlaceCredits html={searchCredits} />
+          </Popover>
+        )}
+      </div>
       <div className="max-md:hidden">
         <PlaceCredits html={selectedCredits} />
       </div>

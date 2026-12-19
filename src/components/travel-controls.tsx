@@ -2,7 +2,7 @@
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TravelAction, TravelView } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { ApiError, errorText, isUncertainMutation } from "../lib/api"
 import { BottomSheetQuestion, Button, FormField, Status } from "./ui"
 
@@ -170,7 +170,7 @@ export function TravelControls({
 }: {
   poolId: string
   version: number
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   onChanged: () => Promise<void>
 }) {

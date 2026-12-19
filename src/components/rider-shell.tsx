@@ -1,5 +1,4 @@
 import type { ReactNode } from "react"
-import "maplibre-gl/dist/maplibre-gl.css"
 import "../app/workspace-styles.css"
 import { PwaInstallProvider } from "./pwa-install-provider"
 

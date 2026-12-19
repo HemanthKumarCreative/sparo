@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { OwnJoinRequest } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { errorText } from "../lib/api";
 import { Button, Status } from "./ui";
 
@@ -11,7 +11,7 @@ export function InviteRecovery({
   session,
   onOpenRides,
 }: {
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   onOpenRides: () => void;
 }) {
   const { api, state, fail } = session;

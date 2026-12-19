@@ -1,14 +1,15 @@
 "use client";
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  PublicScheduledMatchCard,
-  ScheduledListing,
+import {
+  scheduleDetailsSchema,
+  type PublicScheduledMatchCard,
+  type ScheduledListing,
 } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { ApiError, errorText } from "../lib/api";
-import { localTimestamp } from "../lib/time-zone";
-import { Button, FormField, Status } from "./ui";
+import { localTimestamp, pickupWindow } from "../lib/time-zone";
+import { Button, FieldErrorSummary, focusFormErrors, FormField, Status } from "./ui";
 import {
   Select,
   SelectContent,
@@ -16,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { EmptyState } from "./workspace-ui";
+import { scheduleLabels } from "../lib/schedule-labels"
 
 export function ScheduleManage({
   session,
@@ -25,13 +26,18 @@ export function ScheduleManage({
   onClose,
   onChanged,
 }: {
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   listing: ScheduledListing;
   timeZone: string;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const { api, state, fail } = session;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, []);
   const [version, setVersion] = useState(listing.version);
   const [status, setStatus] = useState(listing.status);
   const [matches, setMatches] = useState<PublicScheduledMatchCard[]>([]);
@@ -51,7 +57,9 @@ export function ScheduleManage({
   const [seatsNeeded, setSeatsNeeded] = useState<1 | 2>(
     listing.trip.seatsNeeded,
   );
-  const [luggageUnits, setLuggageUnits] = useState(listing.trip.luggageUnits);
+  const [luggageUnits, setLuggageUnits] = useState(String(listing.trip.luggageUnits));
+  const editPanel = useRef<HTMLDivElement>(null);
+  const [checkFields, setCheckFields] = useState(false);
   const [womenOnly, setWomenOnly] = useState(listing.trip.womenOnly);
   const [verifiedOnly, setVerifiedOnly] = useState(listing.trip.verifiedOnly);
   const [flightNumber, setFlightNumber] = useState(
@@ -102,8 +110,17 @@ export function ScheduleManage({
     };
   }, [refresh]);
 
+  const luggageError = luggageUnits.trim() && scheduleDetailsSchema.shape.trip.shape.luggageUnits.safeParse(Number(luggageUnits)).success
+    ? "" : "Enter a whole number from 0 to 20.";
+  const flightError = scheduleDetailsSchema.shape.flightNumber.safeParse(flightNumber.trim() || null).success
+    ? "" : "Use up to 16 letters, digits, spaces or hyphens.";
   const saveEdit = async () => {
     if (state !== "ready" || write.current || status !== "OPEN") return;
+    if (luggageError || flightError) {
+      setCheckFields(true);
+      focusFormErrors(editPanel.current);
+      return;
+    }
     const controller = new AbortController();
     write.current = controller;
     setBusy(true);
@@ -118,7 +135,7 @@ export function ScheduleManage({
             trip: {
               ...listing.trip,
               seatsNeeded,
-              luggageUnits,
+              luggageUnits: Number(luggageUnits),
               womenOnly,
               verifiedOnly,
             },
@@ -257,18 +274,16 @@ export function ScheduleManage({
   return (
     <section className="schedule-manage" aria-label="Manage scheduled trip">
       <div className="panel-header-row">
-        <h3>Manage scheduled trip</h3>
+        <h2 ref={heading} tabIndex={-1}>Manage scheduled trip</h2>
         <Button type="button" emphasis="outline" onClick={onClose}>
           Close
         </Button>
       </div>
-      <p>
-        {listing.trip.pickup.label} → {listing.trip.drop.label}
-      </p>
-      <p>
-        {localTimestamp(listing.departure_start, timeZone)} to{" "}
-        {localTimestamp(listing.departure_end, timeZone)}. Status: {status}.
-      </p>
+      <div className="schedule-overview">
+        <span className="ride-card-status">{scheduleLabels[status]}</span>
+        <strong>{listing.trip.pickup.label} → {listing.trip.drop.label}</strong>
+        <span>{pickupWindow(listing.departure_start, listing.departure_end, timeZone)}</span>
+      </div>
       {listing.flight_number && (
         <p>Flight note: {listing.flight_number}. Delays are not tracked automatically.</p>
       )}
@@ -278,7 +293,11 @@ export function ScheduleManage({
         </Status>
       )}
       {status === "OPEN" && editing && (
-        <div className="trip-details-fields" aria-label="Edit schedule">
+        <div ref={editPanel} className="trip-details-fields" aria-label="Edit schedule">
+          {checkFields && <FieldErrorSummary fields={[
+            { id: "schedule-luggage", label: "Luggage units", error: luggageError },
+            { id: "schedule-flight", label: "Flight note", error: flightError },
+          ]} />}
           <FormField id="schedule-seats" label="Seats needed" hint="">
             <Select
               value={String(seatsNeeded)}
@@ -295,25 +314,31 @@ export function ScheduleManage({
               </SelectContent>
             </Select>
           </FormField>
-          <FormField id="schedule-luggage" label="Luggage units" hint="">
+          <FormField id="schedule-luggage" label="Luggage units" hint="Enter 0 if you have no luggage." error={checkFields ? luggageError : ""}>
             <input
               id="schedule-luggage"
               type="number"
               min={0}
               max={20}
+              inputMode="numeric"
+              aria-invalid={checkFields && !!luggageError}
+              aria-describedby="schedule-luggage-help"
               value={luggageUnits}
               onChange={(event) =>
-                setLuggageUnits(Number(event.target.value) || 0)
+                setLuggageUnits(event.target.value)
               }
             />
           </FormField>
           <FormField
             id="schedule-flight"
             label="Flight note"
-            hint="Optional"
+            hint="Optional. Flight times and delays are not tracked."
+            error={checkFields ? flightError : ""}
           >
             <input
               id="schedule-flight"
+              aria-invalid={checkFields && !!flightError}
+              aria-describedby="schedule-flight-help"
               value={flightNumber}
               maxLength={16}
               onChange={(event) => setFlightNumber(event.target.value)}
@@ -352,162 +377,166 @@ export function ScheduleManage({
               type="button"
               emphasis="outline"
               disabled={busy}
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setSeatsNeeded(listing.trip.seatsNeeded);
+                setLuggageUnits(String(listing.trip.luggageUnits));
+                setWomenOnly(listing.trip.womenOnly);
+                setVerifiedOnly(listing.trip.verifiedOnly);
+                setFlightNumber(listing.flight_number ?? "");
+                setCheckFields(false);
+                setEditing(false);
+              }}
             >
               Cancel edit
             </Button>
           </div>
         </div>
       )}
-      <div className="action-row">
-        {status === "OPEN" && !editing && (
-          <Button
-            type="button"
-            emphasis="outline"
-            busy={busy}
-            disabled={state !== "ready"}
-            onClick={() => setEditing(true)}
-          >
-            Edit schedule
-          </Button>
-        )}
-        {status === "OPEN" && (
-          <Button
-            type="button"
-            busy={busy}
-            disabled={state !== "ready" || editing}
-            onClick={() => void runCommand("RECONFIRM")}
-          >
-            Reconfirm readiness
-          </Button>
-        )}
-        {status === "RECONFIRMED" && (
-          <Button
-            type="button"
-            busy={busy}
-            disabled={state !== "ready"}
-            onClick={() => void runCommand("ACTIVATE")}
-          >
-            Activate as solo live pool
-          </Button>
-        )}
-        <Button
-          type="button"
-          emphasis="outline"
-          busy={busy}
-          disabled={state !== "ready"}
-          onClick={() => void refresh()}
-        >
-          Refresh matches
-        </Button>
-      </div>
-      {["OPEN", "RECONFIRMED"].includes(status) && (
-        <>
-          <h4>Compatible scheduled matches</h4>
-          {!matches.length && !busy && (
-            <p>
-              No compatible future listings right now. Keep this schedule open or
-              activate alone when ready.
-            </p>
-          )}
-          {truncated && <p>Results were truncated; refine timing if needed.</p>}
-          <ul className="request-list">
-            {matches.map((match) => (
-              <li className="match-card" key={match.listingId}>
-                <p>
-                  Pickup area cell {match.pickupArea.cell} → destination{" "}
-                  {match.destinationArea.cell}
-                </p>
-                <p>
-                  Added detour about {Math.round(match.addedSeconds / 60)} minutes ·{" "}
-                  {match.capacity.remainingAccountSlots} account slot left
-                </p>
-                <Button
-                  type="button"
-                  busy={busy}
-                  disabled={state !== "ready" || status !== "RECONFIRMED"}
-                  onClick={() => void propose(match)}
-                >
-                  {status === "RECONFIRMED"
-                    ? "Propose shared activation"
-                    : "Reconfirm before proposing"}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <h4>Activation proposals</h4>
-      {!proposals.length ? (
-        <EmptyState icon="calendar" title="No activation proposals">
-          Shared activation proposals will appear here when someone starts one.
-        </EmptyState>
-      ) : null}
-      <ul className="request-list">
-        {proposals.map((proposal) => (
-          <li className="match-card" key={proposal.proposalId}>
-            <p>
-              {proposal.status} · expires{" "}
-              {localTimestamp(proposal.expiresAt, timeZone)}
-            </p>
-            {proposal.poolId && <p>Linked live pool is ready in My rides.</p>}
+      <div hidden={editing} className="schedule-options">
+        <div className="action-row">
+          {status === "OPEN" && (
             <Button
               type="button"
               emphasis="outline"
-              onClick={() => void openReview(proposal.proposalId)}
+              busy={busy}
+              disabled={state !== "ready"}
+              onClick={() => setEditing(true)}
             >
-              Review proposal
+              Edit schedule
             </Button>
-          </li>
-        ))}
-      </ul>
-      {review && (
-        <div className="activation-review" role="region" aria-label="Activation review">
-          <h4>Shared activation review</h4>
-          <p>
-            Your pins: {review.pickup.label} → {review.drop.label}
-          </p>
-          <p>
-            Stops:{" "}
-            {review.stops
-              .map((s) => `${s.kind} (${s.rider === "YOU" ? "you" : "co-rider"})`)
-              .join(" → ")}
-          </p>
-          <p>
-            Added about {Math.round(review.addedSeconds / 60)} minutes. Quote: unavailable.
-          </p>
-          <p>
-            Acceptances {review.acceptedCount}/2
-            {review.hostIsYou ? " · you are the proposed host" : ""}.
-          </p>
-          {review.status === "PENDING" && !review.acceptedByYou && (
-            <div className="action-row">
-              <Button type="button" busy={busy} onClick={() => void respond("ACCEPT")}>
-                Accept activation
-              </Button>
-              <Button
-                type="button"
-                emphasis="outline"
-                intent="danger"
-                busy={busy}
-                onClick={() => void respond("DECLINE")}
-              >
-                Decline
-              </Button>
-            </div>
+          )}
+          {status === "OPEN" && (
+            <Button
+              type="button"
+              busy={busy}
+              disabled={state !== "ready" || editing}
+              onClick={() => void runCommand("RECONFIRM")}
+            >
+              Reconfirm readiness
+            </Button>
+          )}
+          {status === "RECONFIRMED" && (
+            <Button
+              type="button"
+              busy={busy}
+              disabled={state !== "ready"}
+              onClick={() => void runCommand("ACTIVATE")}
+            >
+              Activate as solo live pool
+            </Button>
           )}
           <Button
             type="button"
             emphasis="outline"
-            onClick={() => {
-              setReview(null);
-              setReviewId(null);
-            }}
+            busy={busy}
+            disabled={state !== "ready"}
+            onClick={() => void refresh()}
           >
-            Close review
+            Refresh matches
           </Button>
         </div>
-      )}
+        {["OPEN", "RECONFIRMED"].includes(status) && (
+          <>
+            <h3>Compatible scheduled matches</h3>
+            {!matches.length && !busy && !message && (
+              <p>
+                No compatible future listings right now. Keep this schedule open or
+                activate alone when ready.
+              </p>
+            )}
+            {truncated && <p>Results were truncated; refine timing if needed.</p>}
+            <ul className="request-list">
+              {matches.map((match) => (
+                <li className="match-card" key={match.listingId}>
+                  <strong>{match.fitPercent}% fit · {Math.ceil(match.addedSeconds / 60)} min extra</strong>
+                  <p>Pickup {localTimestamp(match.estimatedPickupAt, timeZone)}</p>
+                  <details className="schedule-match-details">
+                    <summary>Route and availability</summary>
+                    <p>Seats available on your leg: {match.capacity.seatsAvailableOnYourLeg}. Remaining rider accounts: {match.capacity.remainingAccountSlots}.</p>
+                    <p>Approximate area codes: {match.pickupArea.cell} → {match.destinationArea.cell}</p>
+                  </details>
+                  <Button
+                    type="button"
+                    busy={busy}
+                    disabled={state !== "ready" || status !== "RECONFIRMED"}
+                    onClick={() => void propose(match)}
+                  >
+                    {status === "RECONFIRMED"
+                      ? "Propose shared activation"
+                      : "Reconfirm before proposing"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {proposals.length > 0 && <h3>Activation proposals</h3>}
+        <ul className="request-list">
+          {proposals.map((proposal) => (
+            <li className="match-card" key={proposal.proposalId}>
+              <p>
+                {proposal.status} · expires{" "}
+                {localTimestamp(proposal.expiresAt, timeZone)}
+              </p>
+              {proposal.poolId && <p>Linked live pool is ready in My rides.</p>}
+              <Button
+                type="button"
+                emphasis="outline"
+                onClick={() => void openReview(proposal.proposalId)}
+              >
+                Review proposal
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {review && (
+          <div className="activation-review" role="region" aria-label="Activation review">
+            <h4>Shared activation review</h4>
+            <p>
+              Your pins: {review.pickup.label} → {review.drop.label}
+            </p>
+            <p>
+              Stops:{" "}
+              {review.stops
+                .map((s) => `${s.kind} (${s.rider === "YOU" ? "you" : "co-rider"})`)
+                .join(" → ")}
+            </p>
+            <p>
+              Added about {Math.round(review.addedSeconds / 60)} minutes. Quote: unavailable.
+            </p>
+            <p>
+              Acceptances {review.acceptedCount}/2
+              {review.hostIsYou ? " · you are the proposed host" : ""}.
+            </p>
+            {review.status === "PENDING" && !review.acceptedByYou && (
+              <div className="action-row">
+                <Button type="button" busy={busy} onClick={() => void respond("ACCEPT")}>
+                  Accept activation
+                </Button>
+                <Button
+                  type="button"
+                  emphasis="outline"
+                  intent="danger"
+                  busy={busy}
+                  onClick={() => void respond("DECLINE")}
+                >
+                  Decline
+                </Button>
+              </div>
+            )}
+            <Button
+              type="button"
+              emphasis="outline"
+              onClick={() => {
+                setReview(null);
+                setReviewId(null);
+              }}
+            >
+              Close review
+            </Button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,6 +1,13 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
 import { resolve } from "node:path"
+
+export async function chooseOption(trigger: Locator, label: string) {
+  await trigger.click()
+  const option = trigger.page().getByRole("option", { name: label, exact: true })
+  await option.click()
+  await expect(option).toBeHidden()
+}
 
 export async function captureViewport(page: Page, name: string) {
   if (process.env.SPARO_CAPTURE !== "after") return
@@ -44,7 +51,8 @@ export async function confirmDemoLocations(page: Page, nameStops = false) {
 
 export async function findDemoMatches(page: Page, nameStops = false) {
   await confirmDemoLocations(page, nameStops)
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await page.getByRole("button", { name: "Find matching rides" }).click()
   await expect(page.getByRole("heading", { name: "Matching rides" })).toBeVisible()
   await expect(page.getByRole("button", { name: "View details" })).toBeVisible()
 }

@@ -1,8 +1,4 @@
-import {
-  profileSchema,
-  profileUpdateSchema,
-  type ProfileUpdate,
-} from "@costride/shared"
+import { profileSchema, profileUpdateSchema, type ProfileUpdate } from "../../contracts/profiles"
 import { RiderApiClient } from "./client"
 
 export class ProfileApi extends RiderApiClient {

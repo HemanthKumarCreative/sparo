@@ -1,5 +1,4 @@
 "use client";
-import { useMemo } from "react";
 import {
   departureInput,
   departureOccurrence,
@@ -8,15 +7,8 @@ import {
   type TripSettings,
   type MyProfile,
 } from "@costride/shared";
-import { Button, FormField } from "./ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select";
-import { availableTimeZones } from "../lib/time-zone";
+import { Button, FieldErrorSummary, FormField } from "./ui";
+import { TimeZonePicker } from "./time-zone-picker";
 
 export function TripDetails({
   value,
@@ -33,8 +25,7 @@ export function TripDetails({
   profile: MyProfile;
   timingOnly?: boolean;
 }) {
-  const zone = tripTimeZone(value),
-    zones = useMemo(() => availableTimeZones(zone), [zone]);
+  const zone = tripTimeZone(value);
   function preset(minutes: number) {
     const start = Date.now() + minutes * 60000;
     const next = {
@@ -52,53 +43,40 @@ export function TripDetails({
   }
   return (
     <fieldset disabled={disabled} className="trip-details">
-      <legend>{timingOnly ? "Scheduled pickup" : "Departure and party"}</legend>
+      <legend className={timingOnly ? "sr-only" : undefined}>{timingOnly ? "Scheduled pickup" : "Departure and party"}</legend>
+      <FieldErrorSummary fields={[
+        { id: "trip-timeZone", label: "Pickup timezone", error: errors.timeZone },
+        { id: "trip-departureStart", label: "Earliest pickup", error: errors.departureStart },
+        { id: "trip-departureEnd", label: "Latest pickup", error: errors.departureEnd },
+        { id: "trip-flightNumber", label: "Flight number", error: errors.flightNumber },
+      ]} />
       <p className="field-help">
         {value.kind === "SCHEDULED"
           ? "Scheduled trips start 30 minutes to 12 hours ahead."
-          : "Live rides start within 30 minutes."}{" "}
-        Choose the timezone at your pickup, then enter local pickup times.
+          : "Live rides start within 30 minutes."}
       </p>
       <FormField
         id="trip-timeZone"
         label="Pickup timezone"
         hint={
           value.timeZone
-            ? "The initial choice comes from your device, not the pin. Check it if your pickup is elsewhere."
+            ? "Check the pickup zone. Changing it keeps the times you enter."
             : "This older draft uses Asia/Kolkata. Its times have kept their original meaning."
         }
         {...(errors.timeZone ? { error: errors.timeZone } : {})}
       >
-        <Select
-          value={zone}
+        <TimeZonePicker
+          zone={zone}
           disabled={disabled}
-          onValueChange={(timeZone) => {
+          invalid={!!errors.timeZone}
+          onChange={(timeZone) => {
             const next = { ...value, timeZone };
             delete next.departureStartOccurrence;
             delete next.departureEndOccurrence;
             onChange(next);
           }}
-        >
-          <SelectTrigger
-            id="trip-timeZone"
-            aria-describedby="trip-timeZone-help"
-            aria-invalid={!!errors.timeZone}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {zones.map((timeZone) => (
-              <SelectItem key={timeZone} value={timeZone}>
-                {timeZone.replaceAll("_", " ")}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </FormField>
-      <p className="field-help">
-        All pickup times below use {zone}. Changing timezone keeps the clock
-        times you entered; review them before checking the route.
-      </p>
       <div className="actions departure-presets">
         <Button
           type="button"
@@ -130,8 +108,8 @@ export function TripDetails({
                 label={`${title} pickup`}
                 hint={
                   key === "departureStart"
-                    ? `Local time in ${zone}. Choose when you can be ready at your pin.`
-                    : `Local time in ${zone}. Allow up to 30 minutes after earliest pickup.`
+                    ? "When can you be at the pickup point?"
+                    : "Up to 30 minutes after your earliest pickup."
                 }
                 {...(errors[key] ? { error: errors[key] } : {})}
               >
@@ -184,7 +162,7 @@ export function TripDetails({
         <FormField
           id="trip-flightNumber"
           label="Flight number (optional)"
-          hint="A note for your trip only. Flight times and delays are not tracked automatically."
+          hint="For reference only. Sparo doesn’t track delays."
           {...(errors.flightNumber ? { error: errors.flightNumber } : {})}
         >
           <input

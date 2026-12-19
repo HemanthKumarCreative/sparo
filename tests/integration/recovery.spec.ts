@@ -1,8 +1,9 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { handleDemoRequest } from "../../src/lib/demo/handlers"
-import { demoStore } from "../../src/lib/demo/store"
+import { DEMO_IDS, demoStore } from "../../src/lib/demo/store"
 import { emptyTripDraft, type RoutePreview, type TripDraftWrite } from "@costride/shared"
-import { findDemoMatches } from "../e2e/helpers"
+import { auditScreen } from "../e2e/screen-checks"
+import { chooseOption, findDemoMatches } from "../e2e/helpers"
 
 const error = (route: Route, status: number, code: string) =>
   route.fulfill({ status, json: { error: { code } } })
@@ -162,7 +163,13 @@ test("unconfirmed join survives a screen change and sends only the original comm
   await page.getByRole("navigation").getByRole("button", { name: "My rides" }).click()
   await page.getByRole("navigation").getByRole("button", { name: "Plan a ride" }).click()
   await expect(retry).toBeVisible()
-  await expect(page.getByRole("button", { name: "Back", exact: true })).toBeDisabled()
+  // Review replaces the setup footer. Even the hidden Back action must stay
+  // disabled while the result of this specific join request is unknown.
+  const back = page.locator(".ride-ask-footer button").filter({ hasText: /^Back$/ })
+  await expect(back).toBeDisabled()
+  await expect(back).toBeHidden()
+  await expect(page.getByRole("button", { name: "Keep reviewing" })).toBeHidden()
+  await expect(page.getByRole("button", { name: "Search again" })).toBeHidden()
   await expect(page.getByRole("button", { name: "Clear trip draft" })).toBeDisabled()
   expect(attempts).toHaveLength(1)
   await retry.click()
@@ -196,10 +203,24 @@ test("manual pins require valid coordinates and a service check, with editable s
   await manual.click()
   await page.getByLabel("Latitude", { exact: true }).fill("91")
   await apply.click()
-  await expect(page.getByText(/Enter latitude from/)).toBeVisible()
+  const errors = page.getByRole("region", { name: "Check these 2 fields" })
+  await expect(errors).toBeFocused()
+  const lat = page.getByLabel("Latitude", { exact: true })
+  const lng = page.getByLabel("Longitude", { exact: true })
+  await expect(lat).toHaveAccessibleDescription(/Enter latitude from/)
+  await expect(lng).toHaveAccessibleDescription(/Enter longitude from/)
+  await expect(lng).toHaveAttribute("aria-invalid", "true")
+  await errors.getByRole("link", { name: "Latitude" }).press("Enter")
+  await expect(lat).toBeFocused()
+  await expect(lat).toHaveValue("91")
   await expect(confirm).toHaveCount(0)
-  await page.getByLabel("Latitude", { exact: true }).fill(String(demoStore.drop.point.lat))
-  await page.getByLabel("Longitude", { exact: true }).fill(String(demoStore.drop.point.lng))
+  await lat.fill(String(demoStore.drop.point.lat))
+  await expect(errors).toBeHidden()
+  await apply.click()
+  await expect(lng).toBeFocused()
+  await expect(lat).toHaveValue(String(demoStore.drop.point.lat))
+  await lng.fill(String(demoStore.drop.point.lng))
+  await expect(lng).toHaveAttribute("aria-invalid", "false")
   await page.route("**/api/locations/check", route => error(route, 503, "SERVICE_UNAVAILABLE"), { times: 1 })
   await apply.click()
   await expect(confirm).toBeDisabled()
@@ -267,4 +288,112 @@ test("a failed draft read protects saved edits through recovery, reload and conf
   await expect(search).toHaveValue("")
   await expect.poll(() => demoStore.get().tripDraft?.data.drop.query).toBe("")
   expect(writes).toHaveLength(2)
+})
+
+test("completed ride settlement and privacy dialogs can be reviewed without submitting", async ({ page }) => {
+  const pool = demoStore.makePoolFromTrip({
+    pickup: { ...demoStore.pickup.point, label: "Terminal" },
+    drop: { ...demoStore.drop.point, label: "Metro" },
+    departureWindow: { start: demoStore.iso(Date.now() - 3600000), end: demoStore.iso(Date.now() - 3300000) },
+    seatsNeeded: 1, luggageUnits: 0,
+  })
+  pool.riders.push({ ...pool.riders[0]!, riderId: DEMO_IDS.peer })
+  demoStore.set({ pool })
+  demoStore.bumpPool({ status: "COMPLETED", booker_id: DEMO_IDS.me })
+  await handleDemoRequest(`pools/${pool.id}/payments`, { method: "POST", body: { action: "CREATE_OBLIGATIONS" } })
+  const payments = demoStore.ensureSettlement()
+  const writes: string[] = []
+  const keys: string[] = []
+  let paymentsUnavailable = true
+  await page.route("**/api/**", async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() !== "GET") writes.push(path)
+    if (path.endsWith("/payments") && paymentsUnavailable) return error(route, 503, "SERVICE_UNAVAILABLE")
+    if (path.endsWith("/blocks") && request.method() === "POST") {
+      keys.push(request.headers()["idempotency-key"]!)
+      if (keys.length === 1) return error(route, 503, "SERVICE_UNAVAILABLE")
+    }
+    await route.fallback()
+  })
+  await openPlanner(page)
+  await page.getByRole("button", { name: "My rides" }).click()
+  await page.getByRole("button", { name: /Open ride: Completed/ }).click()
+  await page.getByRole("tab", { name: "Fare" }).click()
+  const settlement = page.getByRole("region", { name: "UPI settlement" })
+  const retry = settlement.getByRole("button", { name: "Retry settlement" })
+  await expect(retry).toBeVisible()
+  paymentsUnavailable = false
+  await retry.click()
+  const dispute = settlement.getByRole("button", { name: "Dispute", exact: true })
+  await expect(dispute).toBeVisible()
+  await auditScreen(page, "settlement review")
+  await dispute.click()
+  const dialog = page.getByRole("dialog", { name: "Report a payment issue" })
+  await expect(dialog.getByRole("button", { name: "Keep reviewing" })).toBeFocused()
+  await dialog.getByLabel("Payment issue").fill("Check the amount")
+  await page.keyboard.press("Escape")
+  await expect(dispute).toBeFocused()
+  expect(demoStore.ensureSettlement()).toEqual(payments)
+  await page.getByRole("tab", { name: "Overview" }).click()
+  await page.getByText("Safety and reporting", { exact: true }).click()
+  const safety = page.getByRole("region", { name: "Safety and reporting" })
+  await chooseOption(safety.getByLabel("Co-rider"), "Co-rider 2")
+  await safety.getByLabel("What happened?").fill("Demo issue")
+  await safety.getByRole("button", { name: "Report and block" }).click()
+  await expect(safety.getByText(/Report received for operator review/)).toBeVisible()
+  await safety.getByRole("button", { name: "Retry blocking Co-rider 2" }).click()
+  await expect(safety.getByText("Rider blocked from future matches.")).toBeVisible()
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  expect(writes.filter(path => path.endsWith("/reports"))).toHaveLength(1)
+  await page.getByRole("button", { name: "Back to rides" }).click()
+  await page.getByRole("button", { name: "Your profile" }).click()
+  for (const name of ["Trust summary", "Blocked riders", "Privacy & account deletion"]) {
+    await page.locator("summary").filter({ hasText: name }).press("Enter")
+  }
+  await page.getByRole("button", { name: "Unblock", exact: true }).click()
+  await expect(page.getByText("You have not blocked any riders.")).toBeVisible()
+  await auditScreen(page, "expanded profile")
+  const deletion = page.getByRole("button", { name: "Request account deletion" })
+  await deletion.click()
+  const keep = page.getByRole("button", { name: "Keep my account" })
+  await expect(keep).toBeFocused()
+  await keep.press("Enter")
+  await expect(deletion).toBeFocused()
+  expect(writes.filter(path => /payments|deletion/.test(path))).toEqual([])
+})
+
+test("a host can review a replacement route and consent before leaving becomes available", async ({ page }) => {
+  const pool = demoStore.makePoolFromTrip({
+    pickup: { ...demoStore.pickup.point, label: "Terminal" },
+    drop: { ...demoStore.drop.point, label: "Metro" },
+    departureWindow: { start: demoStore.iso(Date.now() + 600000), end: demoStore.iso(Date.now() + 1500000) },
+    seatsNeeded: 1, luggageUnits: 0,
+  })
+  pool.riders.push({ ...pool.riders[0]!, riderId: DEMO_IDS.peer })
+  demoStore.set({ pool })
+  demoStore.bumpPool({ status: "LOCKED", plan_state: "NEEDS_REPLAN" })
+  await page.goto("/app")
+  await expect(page.getByRole("heading", { name: "My rides" })).toBeVisible()
+  await page.getByRole("button", { name: /Open ride:.*Terminal/ }).click()
+  const leave = page.getByRole("button", { name: "Leave pool", exact: true })
+  await expect(leave).toBeHidden()
+  await page.getByRole("button", { name: "Propose replacement route" }).click()
+  const decline = page.getByRole("button", { name: "Decline proposed route" })
+  const accept = page.getByRole("button", { name: "Accept proposed route" })
+  await expect(decline).toBeEnabled()
+  await expect(leave).toBeHidden()
+  await auditScreen(page, "proposed replacement route")
+  demoStore.bumpPool({ route: null })
+  const refresh = page.getByRole("button", { name: "Refresh ride", exact: true })
+  await refresh.click()
+  await expect(page.getByText(/Refresh the ride to load the proposed route/)).toBeVisible()
+  await expect(accept).toBeDisabled()
+  await expect(decline).toBeDisabled()
+  demoStore.bumpPool({ route: pool.route })
+  await refresh.click()
+  await accept.click()
+  await expect(leave).toBeEnabled()
+  expect(demoStore.get().pool?.plan_state).toBe("CURRENT")
 })

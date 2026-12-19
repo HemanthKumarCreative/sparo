@@ -1,6 +1,4 @@
-"use client"
-
-import { Icon } from "./workspace-ui"
+import { Icon } from "./icon"
 
 /** Original schematic artwork. It does not represent a live map or route. */
 export function RouteIllustration() {

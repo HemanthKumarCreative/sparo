@@ -1,12 +1,6 @@
-import {
-  tripDraftEnvelopeSchema,
-  tripDraftWriteSchema,
-  type TripDraftWrite,
-  routePreviewSchema,
-  tripRequestSchema,
-  type TripRequestData,
-  liveSearchResultSchema,
-} from "@costride/shared"
+import { tripDraftEnvelopeSchema, tripDraftWriteSchema, type TripDraftWrite } from "../../contracts/locations"
+import { routePreviewSchema, type TripRequestData } from "../../contracts/journeys"
+import { tripRequestSchema } from "../../contracts/schemas"
 import { ProfileApi } from "./profile"
 
 export class DraftsApi extends ProfileApi {
@@ -34,6 +28,7 @@ export class DraftsApi extends ProfileApi {
     )
   }
   async searchRides(trip: TripRequestData, signal: AbortSignal) {
+    const { liveSearchResultSchema } = await this.contracts(import("../../contracts/match-results"))
     return liveSearchResultSchema.parse(
       await this.request("routes/search", {
         method: "POST",

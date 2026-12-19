@@ -1,7 +1,7 @@
 "use client"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, FormField, Status } from "./ui"
 import {
@@ -14,18 +14,59 @@ import {
 
 type BlockRow = { id: string; display_name: string; created_at: string }
 
+// A report or rating may succeed even when its optional block fails.
+// Only retry the block, using the same rider and idempotency key.
+export function useBlockFollowUp(session: RiderSession, active: boolean) {
+  const [retry, setRetry] = useState<{ id: string; label: string; key: string } | null>(null)
+  const [blocked, setBlocked] = useState("")
+  const [blocking, setBlocking] = useState(false)
+
+  function clear() {
+    setRetry(null)
+    setBlocked("")
+  }
+
+  async function block(id: string, label: string, key = createId()) {
+    setBlocking(true)
+    try {
+      const result = await session.api.block(id, key)
+      setRetry(null)
+      setBlocked(result.currentPoolRequiresReview
+        ? "Rider blocked. Review your shared ride if it is still active."
+        : "Rider blocked from future matches.")
+    } catch {
+      setRetry({ id, label, key })
+    } finally {
+      setBlocking(false)
+    }
+  }
+
+  const notice = retry ? (
+    <div>
+      <Status error>We couldn’t confirm the block for {retry.label}.</Status>
+      <Button type="button" emphasis="outline" busy={blocking}
+        disabled={!active || session.state !== "ready"}
+        onClick={() => void block(retry.id, retry.label, retry.key)}>
+        Retry blocking {retry.label}
+      </Button>
+    </div>
+  ) : blocked ? <Status>{blocked}</Status> : null
+  return { block, blocking, notice, clear }
+}
+
 export function BlocksPanel({
   session,
   active,
   candidates = [],
 }: {
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   /** Related riders (shared pool / join relationship) available to block. */
   candidates?: { id: string; label: string }[]
 }) {
   const { api, state } = session
   const [items, setItems] = useState<BlockRow[]>([])
+  const [readError, setReadError] = useState("")
   const [subjectId, setSubjectId] = useState("")
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
@@ -37,6 +78,7 @@ export function BlocksPanel({
     inFlight.current = true
     setBusy(true)
     setMessage("")
+    setReadError("")
     try {
       const data = await api.listBlocks()
       if (!mounted.current) return
@@ -51,7 +93,7 @@ export function BlocksPanel({
       )
     } catch (error) {
       if (!mounted.current) return
-      setMessage(errorText(error))
+      setReadError(errorText(error))
     } finally {
       inFlight.current = false
       if (mounted.current) setBusy(false)
@@ -119,11 +161,11 @@ export function BlocksPanel({
 
   return (
     <section aria-label="Blocked riders" className="blocks-section">
-      <h3>Blocked riders</h3>
+      <h3 className="sr-only">Blocked riders</h3>
       <p className="field-help">
-        Only you can see this list. You can block riders you have shared a pool
-        or join request with. Blocking affects future discovery and join
-        requests; it does not cancel an active shared ride automatically.
+        Only you can see this list. To block a co-rider, open Safety and
+        feedback in your ride. Blocking affects future matches. An active
+        ride continues until you leave or cancel it.
       </p>
       {available.length > 0 && (
         <div className="trip-details-fields">
@@ -133,11 +175,11 @@ export function BlocksPanel({
             hint="Only riders from a shared pool or join relationship appear here."
           >
             <Select
-              value={subjectId || undefined}
+              value={subjectId}
               disabled={!active || busy || state !== "ready"}
               onValueChange={setSubjectId}
             >
-              <SelectTrigger id="block-subject">
+              <SelectTrigger id="block-subject" aria-describedby="block-subject-help">
                 <SelectValue placeholder="Select a rider" />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +212,8 @@ export function BlocksPanel({
       >
         Refresh list
       </Button>
-      {!items.length && !busy && <p>You have not blocked any riders.</p>}
+      {readError && <Status error>{readError}</Status>}
+      {!items.length && !readError && !busy && <p>You have not blocked any riders.</p>}
       <ul className="request-list">
         {items.map((item) => (
           <li className="match-card" key={item.id}>

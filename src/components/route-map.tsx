@@ -1,4 +1,5 @@
 "use client";
+import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { RoutePreview } from "@costride/shared";

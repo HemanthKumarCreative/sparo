@@ -2,7 +2,8 @@
 
 | Tool | Use | Result or limitation |
 | --- | --- | --- |
-| Repository search, PowerShell and Git | Inspect rules, routes, contracts and working trees | Web and API were clean before this work. |
+| Repository search, PowerShell and Git | Inspect rules, routes, contracts and working trees | The Dec 17 pass started with a clean frontend and seven existing API changes. Those API changes were preserved. |
+| UI/UX Pro Max | Read the local skill, Quick Reference, Pro Rules, Sparo master and marketing guidance. Queried the UX index with its Python search tool. | Applied web target sizes, compact labels, keyboard focus, modal behavior, progress, confirmation feedback and linked form errors. Used the Quick Reference for safe areas. The mobile follow-up also searched the UX, HTML/Tailwind and Next.js indexes. Where the results lacked specific guidance on progressive disclosure and action priority, the review used the skill’s Quick Reference and Pro Rules. |
 | Frontend design, UI audit and UI consistency skills | Review design guidance, accessibility, planning and implementation | Followed the existing Sparo token pipeline and UI contract. |
 | Impeccable context | Inspect design context | Found DESIGN.md and a missing product brief; added PRODUCT.md. The installed launcher rejected the audit subcommand, so the audit used rendered screens and source review. |
 | Codex browser | Inspect actual local demo journeys | Reviewed desktop, phone, tablet and family share. Emulation does not verify device installation. |

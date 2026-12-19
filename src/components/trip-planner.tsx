@@ -2,13 +2,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { MapConfig } from "../../map-config.mjs";
 import { cn } from "@/lib/utils";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { useTripDraft } from "../lib/use-trip-draft";
 import { Button, ConfirmDialog, Status } from "./ui";
 import { LocationEditor, type PlaceCaption } from "./location-editor";
-import { TripRouteStep } from "./trip-route-step";
+import dynamic from "next/dynamic"
 import { Icon } from "./workspace-ui";
 import type { TripDraftData } from "@costride/shared"
+
+const TripRouteStep = dynamic(() => import("./trip-route-step").then(m => m.TripRouteStep), {
+  loading: () => <p role="status">Loading ride details…</p>,
+})
 
 function DraftSummary({ data }: { data?: TripDraftData }) {
   if (!data) return <p>The saved draft was cleared or expired.</p>
@@ -37,7 +41,7 @@ export function TripPlanner({
   focusToken,
   onOpenRides,
 }: {
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   config: MapConfig | null;
   active: boolean;
   focusToken: number;
@@ -101,7 +105,7 @@ export function TripPlanner({
     >
       <header className="trip-planner-heading">
         <div className="min-w-0">
-          <span className="eyebrow">
+          <span className={cn("eyebrow", step === "review" && "sr-only")}>
             Step {step === "drop" ? 1 : step === "pickup" ? 2 : 3} of 3
           </span>
           <h1
@@ -230,7 +234,7 @@ export function TripPlanner({
               <p className="field-help">
                 <span role="status">{draft.busy ? "Saving your draft…" : draft.conflict || draft.error || draft.dirty ? "Unsaved changes." : "Only you can see this draft."}</span>{" "}
                 {config &&
-                  "Map providers receive requests for the area you view."}
+                  "Map providers see the area you view."}
               </p>
               <Button
                 emphasis="ghost"

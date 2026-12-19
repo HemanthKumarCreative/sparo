@@ -1,23 +1,11 @@
 import { z } from "zod"
-import {
-  routePreviewSchema,
-  scheduleDetailsSchema,
-  scheduleResultSchema,
-  scheduledListingsSchema,
-  scheduledMatchesSchema,
-  activationListSchema,
-  activationViewSchema,
-  activationSummarySchema,
-  activationProposeSchema,
-  activationDecisionSchema,
-  scheduleUpdateSchema,
-  type ScheduleDetails,
-  type ScheduleUpdate,
-} from "@costride/shared"
+import { routePreviewSchema } from "../../contracts/journeys"
+import type { ScheduleDetails, ScheduleUpdate, activationProposeSchema } from "../../contracts/scheduled"
 import { PoolsApi } from "./pools"
 
 export class SchedulesApi extends PoolsApi {
   async previewSchedule(details: ScheduleDetails, signal: AbortSignal) {
+    const { scheduleDetailsSchema } = await this.contracts(import("../../contracts/scheduled"))
     return routePreviewSchema.parse(
       await this.request("scheduled-pools/preview", {
         method: "POST",
@@ -31,6 +19,7 @@ export class SchedulesApi extends PoolsApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { scheduleDetailsSchema, scheduleResultSchema } = await this.contracts(import("../../contracts/scheduled"))
     return scheduleResultSchema.parse(
       await this.request("scheduled-pools", {
         method: "POST",
@@ -41,6 +30,7 @@ export class SchedulesApi extends PoolsApi {
     )
   }
   async schedules(signal: AbortSignal) {
+    const { scheduledListingsSchema } = await this.contracts(import("../../contracts/scheduled"))
     return scheduledListingsSchema.parse(
       await this.request("scheduled-pools", { signal }),
     )
@@ -64,6 +54,7 @@ export class SchedulesApi extends PoolsApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { scheduleResultSchema, scheduleUpdateSchema } = await this.contracts(import("../../contracts/scheduled"))
     return scheduleResultSchema.parse(
       await this.request(`scheduled-pools/${z.uuid().parse(id)}`, {
         method: "PATCH",
@@ -74,6 +65,7 @@ export class SchedulesApi extends PoolsApi {
     )
   }
   async scheduleMatches(id: string, signal: AbortSignal) {
+    const { scheduledMatchesSchema } = await this.contracts(import("../../contracts/match-results"))
     return scheduledMatchesSchema.parse(
       await this.request(`scheduled-pools/${z.uuid().parse(id)}/matches`, {
         signal,
@@ -81,6 +73,7 @@ export class SchedulesApi extends PoolsApi {
     )
   }
   async activationProposals(listingId: string, signal: AbortSignal) {
+    const { activationListSchema } = await this.contracts(import("../../contracts/scheduled"))
     return activationListSchema.parse(
       await this.request(
         `scheduled-pools/${z.uuid().parse(listingId)}/activation-proposals`,
@@ -94,6 +87,7 @@ export class SchedulesApi extends PoolsApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { activationSummarySchema, activationProposeSchema } = await this.contracts(import("../../contracts/scheduled"))
     return activationSummarySchema.parse(
       await this.request(
         `scheduled-pools/${z.uuid().parse(listingId)}/activation-proposals`,
@@ -107,6 +101,7 @@ export class SchedulesApi extends PoolsApi {
     )
   }
   async viewActivation(proposalId: string, signal: AbortSignal) {
+    const { activationViewSchema } = await this.contracts(import("../../contracts/scheduled"))
     return activationViewSchema.parse(
       await this.request(
         `activation-proposals/${z.uuid().parse(proposalId)}`,
@@ -120,6 +115,7 @@ export class SchedulesApi extends PoolsApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { activationSummarySchema, activationDecisionSchema } = await this.contracts(import("../../contracts/scheduled"))
     return activationSummarySchema.parse(
       await this.request(
         `activation-proposals/${z.uuid().parse(proposalId)}/respond`,

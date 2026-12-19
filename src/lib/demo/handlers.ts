@@ -1,5 +1,6 @@
 import { createId } from "../id"
-import { publicArea, type ScheduledListing } from "@costride/shared"
+import { riderLabel } from "../rider-label"
+import { fareRevisionCreateSchema, publicArea, splitFare, type ScheduledListing } from "@costride/shared"
 import { ApiError } from "../api/client"
 import { activityRealtime } from "../activity-realtime"
 import { DEMO_OTP_CODE, DEMO_TOKEN } from "./mode"
@@ -782,40 +783,50 @@ export const handleDemoRequest = async (
     if (method === "GET") return demoStore.ensureFares()
     if (method === "POST") {
       const fares = demoStore.ensureFares()
-      const total = Number(body.totalFarePaise ?? 45000)
+      const input = fareRevisionCreateSchema.parse(body)
+      const { pool, archivedPools, profile } = demoStore.get()
+      const ride = [pool, ...archivedPools].find(item => item?.id === fares.poolId)
+      if (!ride) throw new ApiError("NOT_FOUND", 404)
+      const charges = input.charges.map(charge => ({
+        ...charge, id: createId(), reason: charge.reason ?? null,
+      }))
+      // Use the same distance, passenger and included-charge rules as the preview.
+      const shares = splitFare({
+        totalPaise: input.totalFarePaise,
+        parties: ride.riders.map(rider => ({
+          id: rider.riderId,
+          passengers: rider.seatsNeeded,
+          soloDistanceM: rider.soloDistanceM,
+        })),
+        charges: charges.filter(charge => charge.includedInTotal).map(charge => ({
+          id: charge.id, amountPaise: charge.amountPaise, eligible: charge.eligibleParticipants,
+        })),
+      })
+      const priorTotalPaise = fares.revisions[0]?.totalFarePaise ?? null
       const revision = {
-        id: DEMO_IDS.revision,
+        id: fares.revisions.length ? createId() : DEMO_IDS.revision,
         revision: fares.revisions.length + 1,
-        routeVersion: Number(body.routeVersion ?? 1),
+        routeVersion: input.routeVersion,
         submittedBy: DEMO_IDS.me,
-        quoteType: (body.quoteType as "ESTIMATE" | "FINAL") ?? "FINAL",
+        quoteType: input.quoteType,
         status: "PENDING" as const,
-        totalFarePaise: total,
+        totalFarePaise: input.totalFarePaise,
         currency: "INR" as const,
-        receiptId: (body.receiptId as string | undefined) ?? null,
+        receiptId: input.receiptId ?? null,
         createdAt: demoStore.iso(Date.now()),
-        charges: [],
-        allocations: [
-          {
-            riderId: DEMO_IDS.me,
-            displayName: demoStore.get().profile.display_name,
-            baseSharePaise: Math.floor(total / 2),
-            fixedSharePaise: 0,
-            totalSharePaise: Math.floor(total / 2),
-            // Booker auto-acks on submit.
-            decision: "ACKNOWLEDGED" as const,
-          },
-          {
-            riderId: DEMO_IDS.peer,
-            displayName: "Co-rider Priya",
-            baseSharePaise: Math.ceil(total / 2),
-            fixedSharePaise: 0,
-            totalSharePaise: Math.ceil(total / 2),
-            decision: null,
-          },
-        ],
-        materialIncrease: false,
-        priorTotalPaise: null,
+        charges,
+        allocations: shares.map(share => ({
+          riderId: share.id,
+          displayName: share.id === DEMO_IDS.me
+            ? profile.display_name
+            : riderLabel(share.id, DEMO_IDS.me, ride.riders),
+          baseSharePaise: share.basePaise,
+          fixedSharePaise: share.fixedPaise,
+          totalSharePaise: share.totalPaise,
+          decision: share.id === DEMO_IDS.me ? "ACKNOWLEDGED" as const : null,
+        })),
+        materialIncrease: priorTotalPaise !== null && input.totalFarePaise > priorTotalPaise,
+        priorTotalPaise,
       }
       const next = {
         ...fares,
@@ -1286,14 +1297,16 @@ export const handleDemoRequest = async (
     const id = segments[1]!
     const listing = demoStore.get().schedules.find((l) => l.id === id)
     if (segments[2] === "matches") {
-      const now = Date.now()
-      const card = demoStore.buildMatchCard(now)
+      // A scheduled match uses a listing ID. A live pool ID fails the strict response schema.
+      const { poolId: _poolId, ...card } = demoStore.buildMatchCard(Date.now())
       return {
         listingId: id,
         version: listing?.version ?? 1,
         matches: [
           {
             ...card,
+            departureWindow: listing?.trip.departureWindow ?? card.departureWindow,
+            estimatedPickupAt: listing?.departure_start ?? card.estimatedPickupAt,
             listingId: DEMO_IDS.peerListing,
             version: 1,
           },

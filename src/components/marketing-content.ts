@@ -1,6 +1,7 @@
 import type { IconName } from "../lib/icons"
 
 export const steps: readonly {
+  shortLabel: string
   title: string
   detail: string
   icon: IconName
@@ -8,25 +9,28 @@ export const steps: readonly {
   alt: string
 }[] = [
   {
+    shortLabel: "Route",
     title: "Set your route",
     detail:
-      "Choose a pickup, destination and departure window. Confirm each location before reviewing your route.",
+      "Confirm your pickup and destination, then choose when to leave.",
     icon: "pin",
     image: "/previews/plan.webp",
     alt: "Sparo demo showing the route planner and destination map",
   },
   {
+    shortLabel: "Matches",
     title: "Review matches",
     detail:
-      "Compare compatible ride requests and their details. Review the available seats before requesting to join.",
+      "Check pickup times, extra travel and available seats before asking to join.",
     icon: "users",
     image: "/previews/matches.webp",
     alt: "Sparo demo showing a compatible ride and its available seats",
   },
   {
+    shortLabel: "Ride",
     title: "Coordinate together",
     detail:
-      "Request to join or create a ride when available. Once confirmed, use the ride workspace to coordinate.",
+      "Once confirmed, use chat to arrange the cab and check your fare share.",
     icon: "chat",
     image: "/previews/ride.webp",
     alt: "Sparo demo showing the created ride and its coordination tabs",

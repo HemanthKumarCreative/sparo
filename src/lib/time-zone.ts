@@ -1,4 +1,4 @@
-import { isNamedTimeZone, legacyTripTimeZone } from "@costride/shared";
+import { isNamedTimeZone, legacyTripTimeZone } from "../contracts/time-zones";
 import fallbackZones from "./time-zones.json" with { type: "json" };
 
 export function deviceTimeZone(): string {
@@ -29,6 +29,22 @@ export function availableTimeZones(selected: string): string[] {
 }
 export function localTimestamp(value: string, timeZone: string): string {
   return `${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value))} · ${timeZone}`;
+}
+
+/** Keep the date and pickup zone clear even across midnight or a clock change. */
+export function pickupWindow(start: string, end: string, timeZone: string): string {
+  const first = new Date(start)
+  const last = new Date(end)
+  const format = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone,
+  })
+  const offset = new Intl.DateTimeFormat("en-IN", { timeZone, timeZoneName: "shortOffset" })
+  const offsetAt = (at: Date) => offset.formatToParts(at).find(part => part.type === "timeZoneName")?.value
+  if (offsetAt(first) !== offsetAt(last)) {
+    return `${format.format(first)} ${offsetAt(first)} – ${format.format(last)} ${offsetAt(last)} · ${timeZone}`
+  }
+  const range = format.formatRange?.(first, last) ?? `${format.format(first)} – ${format.format(last)}`
+  return `${range} · ${timeZone}`
 }
 
 /** Compact ride-card time without repeating the zone name. */

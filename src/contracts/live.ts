@@ -1,27 +1,10 @@
 import { z } from "zod";
-import { publicMatchCardSchema } from "./matches";
-import { soloRouteSchema } from "./journeys";
 import {
   poolStatusSchema,
   riderLegSchema,
   routeStopSchema,
   riderIdSchema,
 } from "./schemas";
-
-export const liveSearchResultSchema = z
-  .object({
-    solo: soloRouteSchema,
-    matches: z.array(publicMatchCardSchema).max(5),
-    indexedAt: z.iso.datetime(),
-    checkedAt: z.iso.datetime(),
-    validUntil: z.iso.datetime(),
-    truncated: z.boolean(),
-    trafficModel: z.literal("STATIC_ROAD_ESTIMATE"),
-    accessVerified: z.literal(false),
-  })
-  .strict()
-  .refine((v) => Date.parse(v.validUntil) <= Date.parse(v.checkedAt) + 30000);
-export type LiveSearchResult = z.infer<typeof liveSearchResultSchema>;
 
 export const poolCommandResultSchema = z
   .object({

@@ -1,0 +1,738 @@
+{
+  "page": "/welcome",
+  "htmlSha256": "c5302f5e63dcdb700638bed4b9fc74143e631d88d25f055d15ec10aabfe57c22",
+  "browser": "Chrome on Windows",
+  "reducedMotion": true,
+  "deviceScaleFactor": 1,
+  "method": "Compared raw screenshot pixels and element bounds on both production builds at each width. At 375 and 768 the first run differed only within the SVG illustration. Two additional captures of the same build are included at those widths. Used keyboard activation to switch previews. The full page uses Route as the initial step.",
+  "previous": {
+    "modernScriptBytes": 467074,
+    "stylesheetBytesBeforeScoping": 51019,
+    "source": "Initial production build, before moving welcome to static HTML"
+  },
+  "current": {
+    "inlineScriptBytes": 2538,
+    "stylesheetBytes": 27390,
+    "externalScripts": 0
+  },
+  "checks": [
+    {
+      "width": 320,
+      "priorScriptRequests": 7,
+      "currentScriptRequests": 0,
+      "images": [
+        {
+          "view": "Full page",
+          "width": 320,
+          "height": 3380,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "f9d4d1032214a72964cd7d7fd3b07e5da4d34000af345cfa9f6addb1e47103f0"
+        },
+        {
+          "view": "Matches",
+          "width": 288,
+          "height": 351,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "99416993ed658ace6828217de2072940c84874dd6415a64634cb29e0de112fd5"
+        },
+        {
+          "view": "Ride",
+          "width": 288,
+          "height": 351,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "a06c8ba2acc8f7c9e57c20d6aeff329be9f7a1002928e1f93994656021d920a6"
+        }
+      ]
+    },
+    {
+      "width": 375,
+      "priorScriptRequests": 7,
+      "currentScriptRequests": 0,
+      "images": [
+        {
+          "view": "Full page",
+          "width": 375,
+          "height": 3271,
+          "samples": [
+            {
+              "differentPixels": 46,
+              "maxChannelDelta": 11
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 46,
+              "maxChannelDelta": 11
+            }
+          ],
+          "matchingPixelsSha256": "8296348da6fb6b5db5ea6730943dd48df00fdf940e5fbfbe33b5ac5bc384f463"
+        },
+        {
+          "view": "Matches",
+          "width": 343,
+          "height": 404,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "70196f88d7aca09c0828c6042df08ec4db074143705b5a974f457cb1ae4a3579"
+        },
+        {
+          "view": "Ride",
+          "width": 343,
+          "height": 404,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "0341b934449e0498f3e4a9cfaccecb59f4c7d8a9c9eec276a2c2b080dbc9754b"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "priorScriptRequests": 7,
+      "currentScriptRequests": 0,
+      "images": [
+        {
+          "view": "Full page",
+          "width": 390,
+          "height": 3212,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "60bb293a9e5fa5d51296bb0cec5859ff3c920b1b4241549c4acd00857032fbd7"
+        },
+        {
+          "view": "Matches",
+          "width": 358,
+          "height": 418,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "0be73713d7fbe1915daac0e3089acaef87d0348e88b6ece62ad189731ee62708"
+        },
+        {
+          "view": "Ride",
+          "width": 358,
+          "height": 418,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "e369b48f6ea8aa4bd3db8fa93c963d250955a534c43d1fc67be07e4b80c17550"
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "priorScriptRequests": 7,
+      "currentScriptRequests": 0,
+      "images": [
+        {
+          "view": "Full page",
+          "width": 768,
+          "height": 2675,
+          "samples": [
+            {
+              "differentPixels": 9,
+              "maxChannelDelta": 1
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "3e8cd58c1f5ec5b4112880ee20ccf2fb1518e59a2512a657db0cfc8d9885b3c3"
+        },
+        {
+          "view": "Matches",
+          "width": 608,
+          "height": 546,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "6a2a3e0019790e92abe5da426099b2b49b694551d39f8ba31e399e00cf4ac7fe"
+        },
+        {
+          "view": "Ride",
+          "width": 608,
+          "height": 546,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            },
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "0022b90f4e541747fc7599d1fcba7692f8ab37aea2218192f18baab9fe7beb4f"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "priorScriptRequests": 7,
+      "currentScriptRequests": 0,
+      "images": [
+        {
+          "view": "Full page",
+          "width": 1440,
+          "height": 2890,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "152cb47458e678104caeb072085e038314b72da67e9940a624f7782bbf3a4180"
+        },
+        {
+          "view": "Matches",
+          "width": 650,
+          "height": 580,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "ea5a41b59a8a1a18a78c719d3c3d92147c2950d0ddaa71dc7f847fbddaa43611"
+        },
+        {
+          "view": "Ride",
+          "width": 650,
+          "height": 580,
+          "samples": [
+            {
+              "differentPixels": 0,
+              "maxChannelDelta": 0
+            }
+          ],
+          "matchingPixelsSha256": "00a45d23dea2cbbd5fbe8730f5ae135b1aa0ebe331763bfb30c43552b7a07f46"
+        }
+      ]
+    }
+  ],
+  "windowsPerformanceSamples": [
+    {
+      "sample": "base-simulate",
+      "lighthouseVersion": "13.8.0",
+      "url": "http://127.0.0.1:3188/welcome",
+      "fetchTime": "2026-12-18T15:39:25.244Z",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "benchmarkIndex": 992.5,
+      "runWarnings": [],
+      "categories": {
+        "performance": 0.71,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "value": 1017.72132,
+          "display": "1.0 s"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "display": "0"
+        },
+        "total-blocking-time": {
+          "value": 2126.8606600000003,
+          "display": "2,130 ms"
+        },
+        "first-contentful-paint": {
+          "value": 1017.72132,
+          "display": "1.0 s"
+        },
+        "speed-index": {
+          "value": 3027.7621769191765,
+          "display": "3.0 s"
+        }
+      },
+      "checksToReview": [
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.06,
+          "displayValue": "2,130 ms"
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0,
+          "displayValue": "1,000 ms"
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.87,
+          "displayValue": "4.0 s"
+        },
+        {
+          "id": "mainthread-work-breakdown",
+          "title": "Minimize main-thread work",
+          "score": 0,
+          "displayValue": "5.4 s"
+        },
+        {
+          "id": "bootup-time",
+          "title": "Reduce JavaScript execution time",
+          "score": 0,
+          "displayValue": "1.8 s"
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0.5,
+          "displayValue": "Est savings of 54 KiB"
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "displayValue": "2 failure reasons"
+        },
+        {
+          "id": "legacy-javascript-insight",
+          "title": "Legacy JavaScript",
+          "score": 0.5,
+          "displayValue": "Est savings of 14 KiB"
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "sample": "base-devtools",
+      "lighthouseVersion": "13.8.0",
+      "url": "http://127.0.0.1:3188/welcome",
+      "fetchTime": "2026-12-18T15:40:03.785Z",
+      "formFactor": "mobile",
+      "throttlingMethod": "devtools",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "benchmarkIndex": 822,
+      "runWarnings": [
+        "Clearing the browser cache timed out. Try auditing this page again and file a bug if the issue persists."
+      ],
+      "categories": {
+        "performance": null,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "value": 3840.155,
+          "display": "3.8 s"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "display": "0"
+        },
+        "total-blocking-time": {},
+        "first-contentful-paint": {
+          "value": 3840.155,
+          "display": "3.8 s"
+        },
+        "speed-index": {
+          "value": 3849,
+          "display": "3.8 s"
+        }
+      },
+      "checksToReview": [
+        {
+          "id": "first-contentful-paint",
+          "title": "First Contentful Paint",
+          "score": 0.26,
+          "displayValue": "3.8 s"
+        },
+        {
+          "id": "largest-contentful-paint",
+          "title": "Largest Contentful Paint",
+          "score": 0.54,
+          "displayValue": "3.8 s"
+        },
+        {
+          "id": "speed-index",
+          "title": "Speed Index",
+          "score": 0.83,
+          "displayValue": "3.8 s"
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0.1,
+          "displayValue": "480 ms"
+        },
+        {
+          "id": "mainthread-work-breakdown",
+          "title": "Minimize main-thread work",
+          "score": 0.5,
+          "displayValue": "5.5 s"
+        },
+        {
+          "id": "bootup-time",
+          "title": "Reduce JavaScript execution time",
+          "score": 0.5,
+          "displayValue": "1.4 s"
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0.5,
+          "displayValue": "Est savings of 54 KiB"
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "displayValue": "2 failure reasons"
+        },
+        {
+          "id": "lcp-breakdown-insight",
+          "title": "LCP breakdown",
+          "score": 0
+        },
+        {
+          "id": "legacy-javascript-insight",
+          "title": "Legacy JavaScript",
+          "score": 0.5,
+          "displayValue": "Est savings of 14 KiB"
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0,
+          "displayValue": "Est savings of 550 ms"
+        }
+      ]
+    },
+    {
+      "sample": "pilot-simulate",
+      "lighthouseVersion": "13.8.0",
+      "url": "http://127.0.0.1:3188/welcome",
+      "fetchTime": "2026-12-18T15:44:52.144Z",
+      "formFactor": "mobile",
+      "throttlingMethod": "simulate",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "benchmarkIndex": 970.5,
+      "runWarnings": [
+        "Clearing the browser cache timed out. Try auditing this page again and file a bug if the issue persists."
+      ],
+      "categories": {
+        "performance": 0.62,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "value": 1993.12136,
+          "display": "2.0 s"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "display": "0"
+        },
+        "total-blocking-time": {
+          "value": 4228.5,
+          "display": "4,230 ms"
+        },
+        "first-contentful-paint": {
+          "value": 1993.12136,
+          "display": "2.0 s"
+        },
+        "speed-index": {
+          "value": 6619.846571061085,
+          "display": "6.6 s"
+        }
+      },
+      "checksToReview": [
+        {
+          "id": "first-contentful-paint",
+          "title": "First Contentful Paint",
+          "score": 0.84,
+          "displayValue": "2.0 s"
+        },
+        {
+          "id": "speed-index",
+          "title": "Speed Index",
+          "score": 0.37,
+          "displayValue": "6.6 s"
+        },
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.01,
+          "displayValue": "4,230 ms"
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0,
+          "displayValue": "2,000 ms"
+        },
+        {
+          "id": "server-response-time",
+          "title": "Reduce initial server response time",
+          "score": 0,
+          "displayValue": "Root document took 660 ms"
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.5,
+          "displayValue": "7.2 s"
+        },
+        {
+          "id": "mainthread-work-breakdown",
+          "title": "Minimize main-thread work",
+          "score": 0,
+          "displayValue": "10.4 s"
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "displayValue": "2 failure reasons"
+        },
+        {
+          "id": "document-latency-insight",
+          "title": "Document request latency",
+          "score": 0,
+          "displayValue": "Est savings of 560 ms"
+        },
+        {
+          "id": "lcp-breakdown-insight",
+          "title": "LCP breakdown",
+          "score": 0
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "sample": "pilot-devtools",
+      "lighthouseVersion": "13.8.0",
+      "url": "http://127.0.0.1:3188/welcome",
+      "fetchTime": "2026-12-18T15:45:52.032Z",
+      "formFactor": "mobile",
+      "throttlingMethod": "devtools",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "benchmarkIndex": 753,
+      "runWarnings": [
+        "Clearing the browser cache timed out. Try auditing this page again and file a bug if the issue persists."
+      ],
+      "categories": {
+        "performance": null,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "value": 3849.547,
+          "display": "3.8 s"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "display": "0"
+        },
+        "total-blocking-time": {},
+        "first-contentful-paint": {
+          "value": 2949.531,
+          "display": "2.9 s"
+        },
+        "speed-index": {
+          "value": 3810,
+          "display": "3.8 s"
+        }
+      },
+      "checksToReview": [
+        {
+          "id": "first-contentful-paint",
+          "title": "First Contentful Paint",
+          "score": 0.51,
+          "displayValue": "2.9 s"
+        },
+        {
+          "id": "largest-contentful-paint",
+          "title": "Largest Contentful Paint",
+          "score": 0.54,
+          "displayValue": "3.8 s"
+        },
+        {
+          "id": "speed-index",
+          "title": "Speed Index",
+          "score": 0.84,
+          "displayValue": "3.8 s"
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0.39,
+          "displayValue": "280 ms"
+        },
+        {
+          "id": "server-response-time",
+          "title": "Reduce initial server response time",
+          "score": 0,
+          "displayValue": "Root document took 620 ms"
+        },
+        {
+          "id": "mainthread-work-breakdown",
+          "title": "Minimize main-thread work",
+          "score": 0.5,
+          "displayValue": "4.9 s"
+        },
+        {
+          "id": "bf-cache",
+          "title": "Page prevented back/forward cache restoration",
+          "score": 0,
+          "displayValue": "2 failure reasons"
+        },
+        {
+          "id": "document-latency-insight",
+          "title": "Document request latency",
+          "score": 0,
+          "displayValue": "Est savings of 520 ms"
+        },
+        {
+          "id": "lcp-breakdown-insight",
+          "title": "LCP breakdown",
+          "score": 0
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0.5
+        }
+      ]
+    }
+  ],
+  "notes": "Base is the earlier production page. Pilot is the intermediate external-module version. Windows experienced high paging and incomplete runs. These samples precede the final inline module."
+}

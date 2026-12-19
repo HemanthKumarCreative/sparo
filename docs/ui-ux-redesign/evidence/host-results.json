@@ -1,0 +1,40 @@
+{
+  "chrome": {
+    "counts": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\journey.spec.ts:60:1 › a host can accept a request, stay in the pool or confirm leaving (14.1s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\coordination.spec.ts:133:1 › a host can decline a request and cancel an unmatched live pool (12.2s)"
+      }
+    ]
+  },
+  "edge": {
+    "counts": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "index": 1,
+        "status": "passed",
+        "title": "tests\\e2e\\coordination.spec.ts:133:1 › a host can decline a request and cancel an unmatched live pool (13.5s)"
+      },
+      {
+        "index": 2,
+        "status": "passed",
+        "title": "tests\\e2e\\journey.spec.ts:60:1 › a host can accept a request, stay in the pool or confirm leaving (14.2s)"
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 import { createId } from "@/lib/id"
 import { useState } from "react"
 import type { MemberPool } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, Status } from "./ui"
 
@@ -13,42 +13,20 @@ export function LeaveReplan({
   onChanged,
 }: {
   pool: MemberPool
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   onChanged: () => Promise<void>
 }) {
   const { api, fail, state, profile } = session
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
-  const [reason, setReason] = useState("")
   const booked = !!pool.booker_id
-  const canLeave =
-    !booked && ["OPEN", "LOCKED"].includes(pool.status) && pool.plan_state === "CURRENT"
+  const disabled = !active || busy || state !== "ready"
   const needsReplan = pool.plan_state === "NEEDS_REPLAN"
   const awaitingConsent = pool.plan_state === "AWAITING_CONSENT"
   const isHost = pool.host_id === profile?.id
-  const runLeave = async () => {
-    if (!canLeave || busy || state !== "ready") return
-    setBusy(true)
-    setMessage("")
-    try {
-      await api.leavePool(
-        pool.id,
-        pool.version,
-        reason.trim(),
-        createId(),
-        AbortSignal.timeout(12000),
-      )
-      await onChanged()
-    } catch (error) {
-      fail(error)
-      setMessage(errorText(error))
-    } finally {
-      setBusy(false)
-    }
-  }
   const runReplan = async (rematch: boolean) => {
-    if (!isHost || !needsReplan || busy || state !== "ready") return
+    if (disabled || !isHost || !needsReplan) return
     setBusy(true)
     setMessage("")
     try {
@@ -68,7 +46,7 @@ export function LeaveReplan({
     }
   }
   const runConsent = async (decision: "ACCEPT" | "DECLINE") => {
-    if (!awaitingConsent || busy || state !== "ready" || !pool.route) return
+    if (disabled || !awaitingConsent || !pool.route) return
     setBusy(true)
     setMessage("")
     try {
@@ -96,26 +74,9 @@ export function LeaveReplan({
       </Status>
     )
   return (
-    <section aria-label="Leave or replan" className="leave-replan">
+    <section aria-label="Membership changes" className="leave-replan">
       <h3>Membership changes</h3>
       {message && <Status error>{message}</Status>}
-      {canLeave && (
-        <>
-          <label>
-            Optional reason
-            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-          </label>
-          <Button
-            type="button"
-            intent="danger"
-            emphasis="outline"
-            disabled={!active || busy}
-            onClick={() => void runLeave()}
-          >
-            Leave this pool
-          </Button>
-        </>
-      )}
       {needsReplan && isHost && (
         <>
           <p className="field-help">
@@ -123,7 +84,7 @@ export function LeaveReplan({
           </p>
           <Button
             type="button"
-            disabled={!active || busy}
+            disabled={disabled}
             onClick={() => void runReplan(pool.riders.length === 1)}
           >
             {pool.riders.length === 1 ? "Rematch as solo listing" : "Propose replacement route"}
@@ -135,10 +96,14 @@ export function LeaveReplan({
       )}
       {awaitingConsent && (
         <>
-          <p className="field-help">Review the proposed route before the pool can continue.</p>
+          {pool.route ? (
+            <p className="field-help">Review the proposed route before the pool can continue.</p>
+          ) : (
+            <Status>Refresh the ride to load the proposed route before responding.</Status>
+          )}
           <Button
             type="button"
-            disabled={!active || busy}
+            disabled={disabled || !pool.route}
             onClick={() => void runConsent("ACCEPT")}
           >
             Accept proposed route
@@ -146,7 +111,7 @@ export function LeaveReplan({
           <Button
             type="button"
             emphasis="outline"
-            disabled={!active || busy}
+            disabled={disabled || !pool.route}
             onClick={() => void runConsent("DECLINE")}
           >
             Decline proposed route

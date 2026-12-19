@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils"
 import { useRef, useState } from "react"
 import type { MemberPool } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
-import { localTimeCompact } from "../lib/time-zone"
+import { localTimeCompact, pickupWindow } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { Disclosure, Icon, Workspace, type WorkspaceItem } from "./workspace-ui"
 import { JoinInbox } from "./join-inbox"
@@ -27,43 +27,9 @@ const ownLeg = (pool: MemberPool, riderId: string | undefined) =>
 
 const shortRideId = (id: string) => id.slice(0, 8).toUpperCase()
 
-const poolStatusLabels: Record<MemberPool["status"], string> = {
-  OPEN: "Waiting for co-riders",
-  LOCKED: "Co-riders confirmed",
-  BOOKING_IN_PROGRESS: "Cab booking in progress",
-  CAB_CONFIRMED: "Cab confirmed",
-  IN_TRANSIT: "On the way",
-  COMPLETED: "Completed",
-  SETTLED: "Settled",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-}
-
-const poolStatusChips: Record<MemberPool["status"], string> = {
-  OPEN: "Open",
-  LOCKED: "Locked",
-  BOOKING_IN_PROGRESS: "Booking",
-  CAB_CONFIRMED: "Confirmed",
-  IN_TRANSIT: "In transit",
-  COMPLETED: "Done",
-  SETTLED: "Settled",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-}
-
 const formatKm = (meters: number) => `${(meters / 1000).toFixed(1)} km`
 
 const formatMins = (seconds: number) => `${Math.max(1, Math.ceil(seconds / 60))} min`
-
-const formatPickupWindow = (start: string, end: string, timeZone: string) => {
-  const startLabel = localTimeCompact(start, timeZone)
-  const endLabel = new Intl.DateTimeFormat("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone,
-  }).format(new Date(end))
-  return `${startLabel} – ${endLabel}`
-}
 
 const seatWord = (count: number) => (count === 1 ? "seat" : "seats")
 
@@ -85,7 +51,7 @@ export function RideDashboard({
   config,
 }: {
   pool: MemberPool
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   fresh: boolean
   busy: boolean
@@ -102,6 +68,7 @@ export function RideDashboard({
   const title = useRef<HTMLHeadingElement>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [leaveBusy, setLeaveBusy] = useState(false)
+  const [updatingRiders, setUpdatingRiders] = useState(false)
   const [leaveMessage, setLeaveMessage] = useState("")
   const [leaveReason, setLeaveReason] = useState("")
   const [section, setSection] = useState("overview")
@@ -179,14 +146,6 @@ export function RideDashboard({
   const travelDistanceM = pool.route?.distanceM ?? myRide.soloDistanceM
   const travelDurationS = pool.route?.durationS ?? myRide.soloDurationS
   const travelIsShared = Boolean(pool.route)
-  const planMeta =
-    pool.plan_state === "NEEDS_REPLAN"
-      ? "Membership needs a replan"
-      : pool.plan_state === "AWAITING_CONSENT"
-        ? "Waiting for rider consent"
-        : pool.status === "OPEN"
-          ? "Open for co-riders"
-          : "Locked plan for this ride"
 
   const handleLeave = async () => {
     if (!canLeave || leaveBusy || state !== "ready") return
@@ -217,12 +176,82 @@ export function RideDashboard({
       poolId={pool.id}
       version={pool.version}
       session={session}
-      active={ready}
+      active={ready && !updatingRiders}
       timeZone={zone}
       departureEnd={pool.departure_end}
       onChanged={onChanged}
     />
   ) : null
+
+  const tripSummary = (
+    <section className="overview-section overview-section--status" aria-label="Your trip">
+      <div className="ride-pin-route ride-pin-route--compact">
+        <div className="ride-pin-row">
+          <span className="ride-pin ride-pin--pickup" aria-hidden="true" />
+          <p className="ride-pin-text">
+            <span className="ride-pin-label">From</span>
+            <span className="ride-pin-value">{myRide.pickup.label}</span>
+          </p>
+        </div>
+        <div className="ride-pin-row">
+          <span className="ride-pin ride-pin--drop" aria-hidden="true" />
+          <p className="ride-pin-text">
+            <span className="ride-pin-label">To</span>
+            <span className="ride-pin-value">{myRide.drop.label}</span>
+          </p>
+        </div>
+      </div>
+      {pool.status === "OPEN" && !listingClosed && (
+        <p className="overview-section-meta">
+          Listing closes {localTimeCompact(new Date(listingClosesAt).toISOString(), zone)}
+        </p>
+      )}
+      <Disclosure
+        title={`Trip details · ${pool.riders.length} ${pool.riders.length === 1 ? "rider" : "riders"}`}
+        className="ride-breakdown"
+      >
+        <dl className="overview-facts overview-facts--plan">
+          <div>
+            <dt>Pickup window</dt>
+            <dd>{pickupWindow(pool.departure_start, pool.departure_end, zone)}</dd>
+          </div>
+          <div>
+            <dt>{travelIsShared ? "Shared route" : "Your solo route"}</dt>
+            <dd>{formatKm(travelDistanceM)} · {formatMins(travelDurationS)}</dd>
+          </div>
+          <div>
+            <dt>Ride ID</dt>
+            <dd title={pool.id}>{shortRideId(pool.id)}</dd>
+          </div>
+          <div>
+            <dt>Seats used</dt>
+            <dd>{seatsTaken} of {pool.max_seats}</dd>
+          </div>
+          <div>
+            <dt>Luggage units</dt>
+            <dd>{luggageTaken} of {pool.max_luggage_units}</dd>
+          </div>
+        </dl>
+        <ul className="overview-rider-list" aria-label="Riders">
+          {pool.riders.map(rider => (
+            <li key={rider.riderId} className="overview-rider-card">
+              <div className="overview-rider-copy">
+                <strong>{riderName(rider.riderId)}</strong>
+                <span>
+                  {rider.seatsNeeded} {seatWord(rider.seatsNeeded)} ·{" "}
+                  {rider.luggageUnits} luggage {luggageWord(rider.luggageUnits)}
+                </span>
+              </div>
+              <div className="overview-rider-tags">
+                {rider.riderId === pool.host_id && <span className="overview-chip overview-chip--accent">Host</span>}
+                {rider.riderId === pool.booker_id && <span className="overview-chip">Booking lead</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
+    </section>
+  )
 
   const items: WorkspaceItem[] = [
     {
@@ -231,158 +260,6 @@ export function RideDashboard({
       icon: "rides",
       content: (
         <div className="ride-overview-view">
-          {showRequests ? (
-            <JoinInbox
-              key={pool.id}
-              pool={pool}
-              session={session}
-              active={ready}
-              timeZone={zone}
-              onChanged={onChanged}
-            />
-          ) : null}
-
-          <section
-            className="overview-section overview-section--status"
-            aria-labelledby="overview-trip-heading"
-          >
-            <header className="overview-section-head">
-              <div className="overview-section-copy">
-                <h3 id="overview-trip-heading">Your trip</h3>
-                <p className="overview-section-meta">{planMeta}</p>
-              </div>
-              <span
-                className="overview-status-badge"
-                aria-label={poolStatusLabels[pool.status]}
-              >
-                {poolStatusChips[pool.status]}
-              </span>
-            </header>
-
-            <div
-              className="ride-pin-route ride-pin-route--compact"
-              aria-label="Pickup and drop-off"
-            >
-              <div className="ride-pin-row">
-                <span
-                  className="ride-pin ride-pin--pickup"
-                  aria-hidden="true"
-                />
-                <p className="ride-pin-text">
-                  <span className="ride-pin-label">From</span>
-                  <span className="ride-pin-value">{myRide.pickup.label}</span>
-                </p>
-              </div>
-              <div className="ride-pin-row">
-                <span className="ride-pin ride-pin--drop" aria-hidden="true" />
-                <p className="ride-pin-text">
-                  <span className="ride-pin-label">To</span>
-                  <span className="ride-pin-value">{myRide.drop.label}</span>
-                </p>
-              </div>
-            </div>
-
-            <dl className="overview-facts overview-facts--plan">
-              <div>
-                <dt>Pickup window</dt>
-                <dd>
-                  {formatPickupWindow(
-                    pool.departure_start,
-                    pool.departure_end,
-                    zone,
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Your seats</dt>
-                <dd>
-                  {myRide.seatsNeeded} {seatWord(myRide.seatsNeeded)}
-                </dd>
-              </div>
-              <div>
-                <dt>Your luggage</dt>
-                <dd>
-                  {myRide.luggageUnits} {luggageWord(myRide.luggageUnits)}
-                </dd>
-              </div>
-              <div>
-                <dt>Pool capacity</dt>
-                <dd>
-                  {seatsTaken}/{pool.max_seats} seats · {luggageTaken}/
-                  {pool.max_luggage_units} luggage
-                </dd>
-              </div>
-              <div>
-                <dt>{travelIsShared ? "Shared route" : "Your solo route"}</dt>
-                <dd>
-                  {formatKm(travelDistanceM)} · {formatMins(travelDurationS)}
-                </dd>
-              </div>
-              {pool.status === "OPEN" ? (
-                <div>
-                  <dt>Listing closes</dt>
-                  <dd>{localTimeCompact(pool.discovery_expires_at, zone)}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-
-          <section
-            className="overview-section"
-            aria-labelledby="overview-riders-heading"
-          >
-            <header className="overview-section-head">
-              <div className="overview-section-copy">
-                <h3 id="overview-riders-heading">Riders</h3>
-                <p className="overview-section-meta">
-                  {pool.riders.length}{" "}
-                  {pool.riders.length === 1 ? "rider" : "riders"} on this ride
-                </p>
-              </div>
-            </header>
-            <ul className="overview-rider-list">
-              {pool.riders.map((rider) => {
-                const isYou = rider.riderId === profile?.id
-                const isHost = rider.riderId === pool.host_id
-                const isBooker = rider.riderId === pool.booker_id
-                return (
-                  <li key={rider.riderId} className="overview-rider-card">
-                    <div className="overview-rider-copy">
-                      <strong>{isYou ? "You" : riderName(rider.riderId)}</strong>
-                      <span>
-                        {rider.seatsNeeded} {seatWord(rider.seatsNeeded)} ·{" "}
-                        {rider.luggageUnits}{" "}
-                        {luggageWord(rider.luggageUnits)} luggage
-                      </span>
-                    </div>
-                    <div className="overview-rider-tags">
-                      {isHost ? (
-                        <span className="overview-chip overview-chip--accent">
-                          Host
-                        </span>
-                      ) : null}
-                      {isBooker ? (
-                        <span className="overview-chip">Lead</span>
-                      ) : null}
-                      {isYou && !isHost ? (
-                        <span className="overview-chip">You</span>
-                      ) : null}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-
-          {bookingPanel}
-
-          {pool.riders.length > 1 ? (
-            <Disclosure title="Safety and feedback">
-              <ReportHelp pool={pool} session={session} active={ready} />
-              <FeedbackPanel pool={pool} session={session} active={ready} />
-            </Disclosure>
-          ) : null}
-
           {needsMembershipHelp ? (
             <LeaveReplan
               pool={pool}
@@ -392,6 +269,33 @@ export function RideDashboard({
             />
           ) : null}
 
+          {showRequests ? (
+            <JoinInbox
+              key={pool.id}
+              pool={pool}
+              session={session}
+              active={ready}
+              timeZone={zone}
+              onChanged={onChanged}
+              onDecisionPendingChange={setUpdatingRiders}
+            />
+          ) : null}
+
+          {soloHostOpen && tripSummary}
+          {bookingPanel}
+          {!soloHostOpen && tripSummary}
+
+          {hasConfirmedCoRider && inStatus("COMPLETED", "SETTLED", "CANCELLED", "EXPIRED") && (
+            <Disclosure title="Give trip feedback" className="ride-help">
+              <FeedbackPanel pool={pool} session={session} active={ready} />
+            </Disclosure>
+          )}
+          {hasConfirmedCoRider && (
+            <Disclosure title="Safety and reporting" className="ride-help">
+              <ReportHelp pool={pool} session={session} active={ready} />
+            </Disclosure>
+          )}
+
           {canCancelPool ? (
             <div className="overview-leave">
               <Button
@@ -399,7 +303,7 @@ export function RideDashboard({
                 intent="danger"
                 emphasis="ghost"
                 className="overview-leave-btn"
-                disabled={!fresh || busy || state !== "ready"}
+                disabled={!fresh || busy || updatingRiders || state !== "ready"}
                 onClick={onCancel}
               >
                 Cancel live pool
@@ -414,7 +318,7 @@ export function RideDashboard({
                 intent="danger"
                 emphasis="ghost"
                 className="overview-leave-btn"
-                disabled={!fresh || busy || state !== "ready"}
+                disabled={!fresh || busy || updatingRiders || state !== "ready"}
                 onClick={() => {
                   setLeaveMessage("")
                   setLeaveOpen(true)
@@ -591,14 +495,8 @@ export function RideDashboard({
                 {label}
               </h2>
               <p className="ride-detail-meta">
-                <span className="ride-detail-id" title={pool.id}>
-                  {shortRideId(pool.id)}
-                </span>
-                <span aria-hidden="true" className="ride-detail-meta-sep">
-                  ·
-                </span>
                 <time dateTime={pool.departure_start}>
-                  {localTimeCompact(pool.departure_start, zone)}
+                  Pickup {localTimeCompact(pool.departure_start, zone)}
                 </time>
               </p>
             </div>
@@ -619,8 +517,7 @@ export function RideDashboard({
             <>
               {listingClosed ? (
                 <Status>
-                  Listing closed to new riders. Pull refresh for the latest
-                  status.
+                  Listing closed to new riders. Refresh for the latest status.
                 </Status>
               ) : null}
 

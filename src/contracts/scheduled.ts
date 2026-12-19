@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { tripRequestSchema, geoPointSchema } from "./schemas";
-import { publicScheduledMatchCardSchema } from "./matches";
 
 export const scheduleDetailsSchema = z
   .object({
@@ -74,17 +73,6 @@ export const scheduleUpdateSchema = z.discriminatedUnion("action", [
     .strict(),
 ]);
 export type ScheduleUpdate = z.infer<typeof scheduleUpdateSchema>;
-
-export const scheduledMatchesSchema = z
-  .object({
-    listingId: z.uuid(),
-    version: z.number().int().positive(),
-    matches: z.array(publicScheduledMatchCardSchema).max(50),
-    truncated: z.boolean(),
-    requiresReconfirmation: z.boolean().optional(),
-    evaluated: z.number().int().nonnegative().optional(),
-  })
-  .strict();
 
 export const activationStatusSchema = z.enum([
   "PENDING",

@@ -1,16 +1,18 @@
 "use client"
+import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   publicAreaCenter,
   liveDepartureValid,
+  liveDepartureDeadlines,
   type LiveSearchResult,
   type PublicMatchCard,
   type TripRequestData,
 } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { ApiError, errorText, isUncertainMutation } from "../lib/api"
-import { localTimestamp } from "../lib/time-zone"
+import { localTimestamp, localTimeCompact, pickupWindow } from "../lib/time-zone"
 import { Button, Status } from "./ui"
 import { Disclosure } from "./workspace-ui"
 import { cn } from "@/lib/utils"
@@ -37,69 +39,57 @@ export function MatchDetails({
   match,
   timeZone,
   trip,
+  expanded,
 }: {
   match: PublicMatchCard
   timeZone: string
   trip?: TripRequestData
+  expanded: boolean
 }) {
   const skew = trip ? leaveSkewMinutes(match, trip) : null
   return (
     <div className="match-details-body">
-      <p>
-        {match.participantCount} rider{" "}
-        {match.participantCount === 1 ? "account" : "accounts"} ·{" "}
-        {match.capacity.requestedSeats}{" "}
-        {match.capacity.requestedSeats === 1 ? "seat" : "seats"} for your party
-      </p>
-      <dl className="match-details-grid">
-        <div>
-          <dt>Route fit</dt>
-          <dd>{match.fitPercent}%</dd>
-        </div>
-        <div>
-          <dt>Your estimated pickup</dt>
-          <dd>{localTimestamp(match.estimatedPickupAt, timeZone)}</dd>
-        </div>
-        <div>
-          <dt>Ride leave window</dt>
-          <dd>
-            {localTimestamp(match.departureWindow.start, timeZone)} to{" "}
-            {localTimestamp(match.departureWindow.end, timeZone)}
-            {skew === null
-              ? ""
-              : skew === 0
-                ? " · aligned with yours"
-                : ` · ${skew} min from yours`}
-          </dd>
-        </div>
-        <div>
-          <dt>Your added drive time</dt>
-          <dd>
-            {minutes(match.addedSeconds)} min ·{" "}
-            {(match.inVehicleDistanceM / 1000).toFixed(1)} km in the cab
-          </dd>
-        </div>
-        <div>
-          <dt>Room on your part of the route</dt>
-          <dd>
-            {match.capacity.seatsAvailableOnYourLeg} seats and{" "}
-            {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units
-            available; your party needs {match.capacity.requestedSeats} and{" "}
-            {match.capacity.requestedLuggageUnits}.
-          </dd>
-        </div>
-        <div>
-          <dt>Approximate route areas</dt>
-          <dd>
-            {areaLabel(match.pickupArea)} → {areaLabel(match.destinationArea)}
-          </dd>
-        </div>
-      </dl>
-      <p className="field-help">
-        Area centres only, not meeting points. Exact co-rider pins stay private
-        until you become a member.
-      </p>
-      <p className="field-help">Route fit does not verify a rider’s identity or phone number.</p>
+      <p><strong>Estimated pickup</strong> · {localTimeCompact(match.estimatedPickupAt, timeZone)}</p>
+      <p>{match.fitPercent}% fit · {minutes(match.addedSeconds)} min extra · {match.participantCount} {match.participantCount === 1 ? "rider account" : "rider accounts"}</p>
+      <Disclosure title="Route, seats and luggage" open={expanded} className="match-breakdown">
+        <dl className="match-details-grid">
+          <div>
+            <dt>Ride leave window</dt>
+            <dd>
+              {pickupWindow(match.departureWindow.start, match.departureWindow.end, timeZone)}
+              {skew === null
+                ? ""
+                : skew === 0
+                  ? " · aligned with yours"
+                  : ` · ${skew} min from yours`}
+            </dd>
+          </div>
+          <div>
+            <dt>Time and distance</dt>
+            <dd>
+              {minutes(match.addedSeconds)} min extra ·{" "}
+              {(match.inVehicleDistanceM / 1000).toFixed(1)} km in the cab
+            </dd>
+          </div>
+          <div>
+            <dt>Room on your part of the route</dt>
+            <dd>
+              {match.capacity.seatsAvailableOnYourLeg} seats · {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units available
+            </dd>
+          </div>
+          <div>
+            <dt>Approximate route areas</dt>
+            <dd>
+              {areaLabel(match.pickupArea)} → {areaLabel(match.destinationArea)}
+            </dd>
+          </div>
+        </dl>
+        <p className="field-help">
+          Area centres only, not meeting points. Exact co-rider pins stay private
+          until you become a member.
+        </p>
+        <p className="field-help">Route fit does not verify a rider’s identity or phone number.</p>
+      </Disclosure>
       {(match.preferences.womenOnly ||
         match.preferences.verifiedContactOnly) && (
         <p>
@@ -112,7 +102,7 @@ export function MatchDetails({
       <p>
         {match.requiresMemberConsent
           ? "The host and existing co-rider must agree before you can join."
-          : "The host must accept your request before you join."}
+          : "The host must approve your request."}
       </p>
     </div>
   )
@@ -133,7 +123,7 @@ export function LiveMatches({
 }: {
   trip: TripRequestData
   timeZone: string
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   onOpenRides: (poolId?: string) => void
   onCreated?: () => Promise<void>
@@ -151,7 +141,10 @@ export function LiveMatches({
   const [busy, setBusy] = useState<"search" | "create" | "join" | null>(null)
   const [message, setMessage] = useState("")
   const [failed, setFailed] = useState(false)
-  const [now, setNow] = useState(Date.now)
+  const now = useDeadlineClock(active, [
+    ...liveDepartureDeadlines(trip.departureWindow),
+    result ? Date.parse(result.validUntil) : Infinity,
+  ])
   const [review, setReview] = useState<"create" | PublicMatchCard | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -166,6 +159,9 @@ export function LiveMatches({
     onPendingChange?.(busy === "create" || busy === "join" || uncertain)
   }, [busy, uncertain, onPendingChange])
   const summary = useRef<HTMLDivElement>(null)
+  const planner = variant === "planner"
+  const [showBreakdown, setShowBreakdown] = useState(false)
+  const opener = useRef<HTMLButtonElement | null>(null)
   const reviewTitle = useRef<HTMLHeadingElement>(null)
   const tripKey = [
     trip.pickup.lat,
@@ -181,9 +177,16 @@ export function LiveMatches({
   ].join(":")
 
   useEffect(() => {
-    if (review && active)
-      requestAnimationFrame(() => reviewTitle.current?.focus())
-  }, [review, active])
+    if (!review || !active) return
+    const frame = requestAnimationFrame(() => {
+      const title = reviewTitle.current
+      if (!title) return
+      title.focus({ preventScroll: true })
+      if (planner) title.closest(".rider-app-main")?.scrollTo({ top: 0, behavior: "instant" })
+      else title.scrollIntoView({ block: "start" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [review, active, planner])
 
   useEffect(() => {
     mounted.current = true
@@ -205,21 +208,11 @@ export function LiveMatches({
         setReview(null)
       }
     }
-    const tick = () => setNow(Date.now())
-    tick()
-    if (!active) return
-    const timer = setInterval(tick, 1000)
-    document.addEventListener("visibilitychange", tick)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener("visibilitychange", tick)
-    }
   }, [active])
 
   const ready = session.state === "ready" && active
   const stale = !result || now >= Date.parse(result.validUntil)
   const live = liveDepartureValid(trip.departureWindow, now)
-  const planner = variant === "planner"
   const tripRef = useRef(trip)
   tripRef.current = trip
   const sessionRef = useRef(session)
@@ -241,7 +234,6 @@ export function LiveMatches({
       )
       if (controller.signal.aborted || !mounted.current) return
       setResult(next)
-      setNow(Date.now())
       requestAnimationFrame(() => {
         const target = summary.current
         if (!target) return
@@ -363,9 +355,11 @@ export function LiveMatches({
     }
   }
 
-  const handleRequestJoin = (match: PublicMatchCard) => {
+  const openReview = (button: HTMLButtonElement, choice: "create" | PublicMatchCard, showDetails = false) => {
+    opener.current = button
+    setShowBreakdown(showDetails)
     setMessage("")
-    setReview(match)
+    setReview(choice)
   }
 
   return (
@@ -374,7 +368,7 @@ export function LiveMatches({
       aria-label="Live ride matches"
       aria-busy={busy === "search" || undefined}
     >
-      {!planner ? (
+      {review ? null : !planner ? (
         <>
           <h2>Find co-riders going your way</h2>
           <p className="live-matches-intro">
@@ -431,8 +425,8 @@ export function LiveMatches({
       ) : null}
 
       {result ? (
-        <div ref={summary} tabIndex={-1} className="live-matches-summary">
-          <p className="live-matches-count" role="status">
+        <div ref={summary} tabIndex={-1} hidden={!!review} className="live-matches-summary">
+          <p className={cn("live-matches-count", result.matches.length === 1 && "max-md:sr-only")} role="status">
             {result.matches.length
               ? `${result.matches.length} compatible ${result.matches.length === 1 ? "ride" : "rides"}`
               : result.truncated
@@ -450,17 +444,6 @@ export function LiveMatches({
               You can create your own ride below so others can request to join.
             </p>
           ) : null}
-          <Disclosure title="How ride fit works" className="fit-help">
-            <p>
-              Fit compares extra driving time with your solo drive. A 10%
-              increase gives a 90% fit. The closest fits appear first, then the
-              closest departure times, then the shortest extra drive.
-            </p>
-            <p>
-              Traffic is excluded. A request does not reserve a seat or book a
-              cab. Checked {localTimestamp(result.checkedAt, timeZone)}.
-            </p>
-          </Disclosure>
           {stale ? (
             <Status error>
               These results have expired. Search again before choosing a ride.
@@ -476,13 +459,11 @@ export function LiveMatches({
                   <span className="match-fit-badge" aria-label={`${match.fitPercent} percent fit`}>
                     {match.fitPercent}% fit
                   </span>
-                  <span className="match-result-rank">{i === 0 ? "Best fit" : `#${i + 1}`}</span>
+                  <span className="match-result-rank">{result.matches.length > 1 && (i === 0 ? "Best fit" : `#${i + 1}`)}</span>
                 </div>
                 <p className="match-result-when">
-                  Pickup {localTimestamp(match.estimatedPickupAt, timeZone)}
-                  {skew === 0
-                    ? " · same departure time"
-                    : ` · ${skew} min apart`}
+                  Pickup {localTimeCompact(match.estimatedPickupAt, timeZone)}
+                  <span>{timeZone} · {skew === 0 ? "Same departure time" : `${skew} min from your time`}</span>
                 </p>
                 <dl className="match-result-stats">
                   <div>
@@ -501,8 +482,7 @@ export function LiveMatches({
                 <p className="field-help">
                   {match.participantCount} co-rider{" "}
                   {match.participantCount === 1 ? "account" : "accounts"} ·{" "}
-                  {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units
-                  available
+                  {match.capacity.luggageUnitsAvailableOnYourLeg} luggage {match.capacity.luggageUnitsAvailableOnYourLeg === 1 ? "unit" : "units"} free
                 </p>
                 {match.preferences.womenOnly && <p className="field-help">Women only · based on self-declared profiles</p>}
                 <div className="match-result-actions">
@@ -510,17 +490,14 @@ export function LiveMatches({
                     type="button"
                     emphasis="outline"
                     disabled={!ready || !!busy || stale || !!mutation.current}
-                    onClick={() => {
-                      setMessage("")
-                      setReview(match)
-                    }}
+                    onClick={event => openReview(event.currentTarget, match, true)}
                   >
                     View details
                   </Button>
                   <Button
                     type="button"
                     disabled={!ready || !!busy || stale || !!mutation.current}
-                    onClick={() => handleRequestJoin(match)}
+                    onClick={event => openReview(event.currentTarget, match)}
                   >
                     Request to join
                   </Button>
@@ -538,15 +515,23 @@ export function LiveMatches({
                 type="button"
                 emphasis="outline"
                 disabled={!ready || !!busy || !!mutation.current || !live}
-                onClick={() => {
-                  setMessage("")
-                  setReview("create")
-                }}
+                onClick={event => openReview(event.currentTarget, "create")}
               >
                 Create your own ride
               </Button>
             </li>
           </ul>
+          <Disclosure title="How ride fit works" className="fit-help">
+            <p>
+              Fit compares extra driving time with your solo drive. A 10%
+              increase gives a 90% fit. The closest fits appear first, then the
+              closest departure times, then the shortest extra drive.
+            </p>
+            <p>
+              Traffic is excluded. A request does not reserve a seat or book a
+              cab. Checked {localTimestamp(result.checkedAt, timeZone)}.
+            </p>
+          </Disclosure>
         </div>
       ) : null}
 
@@ -580,27 +565,24 @@ export function LiveMatches({
               ? "Create your own ride?"
               : "Request to join this ride?"}
           </h3>
-          <p>
-            {trip.pickup.label} → {trip.drop.label}
-          </p>
-          <p>
-            {localTimestamp(trip.departureWindow.start, timeZone)} to{" "}
-            {localTimestamp(trip.departureWindow.end, timeZone)}.{" "}
-            {trip.seatsNeeded} {trip.seatsNeeded === 1 ? "seat" : "seats"},{" "}
-            {trip.luggageUnits} luggage units.
-          </p>
+          {!planner && <p>{trip.pickup.label} → {trip.drop.label}</p>}
+          <div className="review-booking">
+            <strong>Your pickup window</strong>
+            <span>{pickupWindow(trip.departureWindow.start, trip.departureWindow.end, timeZone)}</span>
+            <span>{trip.seatsNeeded} {trip.seatsNeeded === 1 ? "seat" : "seats"} · {trip.luggageUnits} luggage {trip.luggageUnits === 1 ? "unit" : "units"}</span>
+          </div>
           {review === "create" ? (
             <p>
-              Your listing stays discoverable for up to 30 minutes, ending
-              sooner when your pickup window ends. Other riders must request to
-              join and you must accept. No fare or cab is booked by publishing.
+              Your listing closes in 30 minutes or at the end of your pickup
+              window, whichever comes first. You decide who joins. Creating a
+              ride doesn’t book a cab or set a fare.
             </p>
           ) : (
             <>
-              <MatchDetails match={review} timeZone={timeZone} trip={trip} />
+              <MatchDetails match={review} timeZone={timeZone} trip={trip} expanded={showBreakdown} />
               <p>
-                Sending shares your selected pickup and destination with the
-                current pool members. Your request lasts up to two minutes.
+                Sending shares your pickup and destination with the ride’s members.
+                Your request lasts up to two minutes.
               </p>
             </>
           )}
@@ -633,7 +615,11 @@ export function LiveMatches({
                 onClick={() => {
                   setReview(null)
                   setMessage("")
-                  summary.current?.focus()
+                  requestAnimationFrame(() => {
+                    const button = opener.current
+                    if (button?.isConnected && !button.disabled) button.focus()
+                    else summary.current?.focus()
+                  })
                 }}
               >
                 Keep reviewing

@@ -12,7 +12,7 @@ import {
   hasUnsavedChanges,
   useUnsavedChanges,
 } from "../lib/use-unsaved-changes";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { Button, ConfirmDialog, FormField, Status } from "./ui";
 import {
   Select,
@@ -25,14 +25,20 @@ import { BlocksPanel } from "./blocks-panel";
 import { genderLabels } from "../lib/profile-labels"
 import { TrustSummaryPanel } from "./trust-summary";
 import { Disclosure } from "./workspace-ui";
-type Session = ReturnType<typeof useRiderSession>;
+type Session = RiderSession;
 export function ProfileForm({
+  active,
   profile,
   session,
 }: {
+  active: boolean;
   profile: MyProfile;
   session: Session;
 }) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (active) title.current?.focus({ preventScroll: true })
+  }, [active])
   const [saved, setSaved] = useState(profile),
     [name, setName] = useState(profile.display_name),
     [gender, setGender] = useState(profile.gender);
@@ -180,7 +186,7 @@ export function ProfileForm({
     <div className="profile-page">
       <header className="rider-page-heading">
         <p className="eyebrow">Account</p>
-        <h1 className="rider-page-title" tabIndex={-1}>Your profile</h1>
+        <h1 ref={title} className="rider-page-title" tabIndex={-1}>Your profile</h1>
       </header>
       <div className="profile-layout">
         <section className="profile-editor surface">
@@ -321,17 +327,17 @@ export function ProfileForm({
         </section>
         <div className="profile-settings">
           <Disclosure title="Trust summary">
-            <TrustSummaryPanel session={session} active={canEdit} />
+            <TrustSummaryPanel session={session} active={active && canEdit} />
           </Disclosure>
           <Disclosure title="Blocked riders">
-            <BlocksPanel session={session} active={canEdit} />
+            <BlocksPanel session={session} active={active && canEdit} />
           </Disclosure>
           <Disclosure title="Privacy & account deletion">
             <section
               className="privacy-section"
               aria-labelledby="privacy-title"
             >
-              <h2 id="privacy-title">Privacy</h2>
+              <h2 id="privacy-title" className="sr-only">Privacy</h2>
               <p className="field-help">
                 Request account deletion after you leave any active ride.
                 Financial, report and safety records may be retained as

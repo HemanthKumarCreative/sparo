@@ -2,9 +2,9 @@
 import { createId } from "@/lib/id"
 import { useEffect, useRef, useState } from "react";
 import type { ScheduleDetails } from "@costride/shared";
-import type { useRiderSession } from "../lib/use-rider-session";
+import type { RiderSession } from "../lib/use-rider-session";
 import { errorText, isUncertainMutation } from "../lib/api";
-import { localTimestamp } from "../lib/time-zone";
+import { pickupWindow } from "../lib/time-zone";
 import { Button, Status } from "./ui";
 
 export function SchedulePublish({
@@ -18,7 +18,7 @@ export function SchedulePublish({
 }: {
   details: ScheduleDetails;
   timeZone: string;
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   active: boolean;
   onOpenRides: () => void;
   onPublished?: () => void;
@@ -27,6 +27,12 @@ export function SchedulePublish({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [uncertain, setUncertain] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!active || !title.current) return
+    title.current.focus({ preventScroll: true })
+    title.current.closest(".rider-app-main")?.scrollTo({ top: 0, behavior: "instant" })
+  }, [active])
   const pending = useRef<{ key: string; details: ScheduleDetails } | null>(
       null,
     ),
@@ -81,21 +87,15 @@ export function SchedulePublish({
   }
   return (
     <section
-      className="my-5 rounded-[0.8rem] border border-[var(--color-primary)] bg-[var(--surface-soft)] p-5 text-[0.875rem]"
+      className="schedule-review grid gap-4 rounded-[var(--radius-panel)] border border-border bg-surface p-4"
       aria-label="Scheduled trip review"
     >
-      <h2>Review your scheduled trip</h2>
-      <p>
-        {details.trip.pickup.label} → {details.trip.drop.label}
-      </p>
-      <p>
-        {localTimestamp(details.trip.departureWindow.start, timeZone)} to{" "}
-        {localTimestamp(details.trip.departureWindow.end, timeZone)}.
-      </p>
+      <h2 ref={title} tabIndex={-1}>Review your scheduled trip</h2>
+      <p>{pickupWindow(details.trip.departureWindow.start, details.trip.departureWindow.end, timeZone)}</p>
       <p>
         {details.trip.seatsNeeded}{" "}
         {details.trip.seatsNeeded === 1 ? "seat" : "seats"} ·{" "}
-        {details.trip.luggageUnits} luggage units.
+        {details.trip.luggageUnits} luggage {details.trip.luggageUnits === 1 ? "unit" : "units"}.
       </p>
       {details.flightNumber && (
         <p>
@@ -104,10 +104,8 @@ export function SchedulePublish({
         </p>
       )}
       <p>
-        This creates a future listing. It does not reserve a cab, a co-rider or
-        a fare. You will need to reconfirm readiness near departure before a
-        live pool is activated. You can find and cancel this listing in My
-        rides.
+        Reconfirm in My rides near departure. You can cancel there too.
+        Publishing an upcoming trip reserves no cab, co-rider or fare.
       </p>
       {message && <Status error>{message}</Status>}
       <div className="flex flex-wrap items-center gap-[0.7rem] max-[799px]:items-stretch max-[799px]:[&_.button]:flex-1">

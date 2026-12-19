@@ -16,16 +16,17 @@ import {
   type RoutePreview,
 } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
 import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
+import { Disclosure } from "./workspace-ui"
 import { TripDetails } from "./trip-details"
 import { SchedulePublish } from "./schedule-publish"
-import { Button, Status } from "./ui"
+import { Button, focusFormErrors, Status } from "./ui"
 import {
   Select,
   SelectContent,
@@ -114,7 +115,7 @@ export function TripRouteStep({
   update: (settings: TripSettings) => void
   commandPending: boolean
   onPendingChange: (pending: boolean) => void
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   config: MapConfig | null
   active: boolean
   edit: (kind: "pickup" | "drop") => void
@@ -316,7 +317,17 @@ export function TripRouteStep({
     if (heading && (ask !== "when" || settings.kind === "SCHEDULED")) {
       heading.tabIndex = -1
       heading.focus({ preventScroll: true })
-      heading.scrollIntoView({ block: "nearest", behavior: "instant" })
+      const main = heading.closest(".rider-app-main")
+      const footer = heading.closest(".trip-review-panel")?.querySelector(".ride-ask-footer")
+      if (main && footer) {
+        // Keep the whole question in view when space permits. On very short
+        // screens, prioritise the question over its submit button.
+        const viewport = main.getBoundingClientRect()
+        const overflow = footer.getBoundingClientRect().bottom - viewport.bottom
+        const limit = heading.getBoundingClientRect().top - viewport.top - 12
+        const top = main.scrollTop + Math.min(overflow, limit)
+        main.scrollTo({ top: Math.max(0, top), behavior: "instant" })
+      } else heading.scrollIntoView({ block: "start", behavior: "instant" })
     }
   }, [ask, phase, active, settings.kind])
 
@@ -328,14 +339,12 @@ export function TripRouteStep({
       })
       if (nextErrors.departureStart || nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber) {
         setErrors(nextErrors)
-        setMessage(
-          nextErrors.departureStart ||
-          nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber ||
-            "Choose when you are leaving.",
-        )
+        setMessage("")
+        focusFormErrors(setup.current)
         return
       }
     }
+    setErrors({})
     setMessage("")
     setAsk(ASKS[Math.min(askIndex + 1, ASKS.length - 1)]!)
   }
@@ -436,6 +445,8 @@ export function TripRouteStep({
   }
   const company =
     settings.womenOnly ? "women" : settings.menOnly ? "men" : "anyone"
+  const womenAvailable = session.profile?.gender === "WOMAN"
+  const phoneAvailable = !!session.profile?.contact_shared
   const actionsDisabled =
     session.state !== "ready" || conflict || !session.profile || created
   const leaveMinutes = leaveMinutesFromSettings(
@@ -454,16 +465,16 @@ export function TripRouteStep({
   }, [active, ask, actionsDisabled, settings.departureStart, zone])
 
   return (
-    <div className={cn("trip-review", phase === "matches" && "trip-review--matches", phase === "scheduled" && "trip-review--scheduled", scheduleTime && "trip-review--schedule-time")}>
+    <div data-question={phase === "asks" ? ask : undefined} className={cn("trip-review", phase === "matches" && "trip-review--matches", phase === "scheduled" && "trip-review--scheduled", scheduleTime && "trip-review--schedule-time")}>
       {(phase !== "asks" || scheduleTime) && (
         <p className="match-route-summary">
-          <span>{stopLabel("pickup")}</span>
-          <span aria-hidden="true">→</span>
-          <span>{stopLabel("drop")}</span>
+          <span><span>From</span>{stopLabel("pickup")}</span>
+          <span><span>To</span>{stopLabel("drop")}</span>
         </p>
       )}
       {phase === "asks" && !scheduleTime && (data.pickup.point && data.drop.point ? (
         <TripContextMap
+          compact={ask !== "when"}
           config={config}
           pickup={{ point: data.pickup.point, label: stopLabel("pickup") }}
           drop={{ point: data.drop.point, label: stopLabel("drop") }}
@@ -537,7 +548,10 @@ export function TripRouteStep({
                   <>
                     <TripDetails
                       value={settings}
-                      onChange={update}
+                      onChange={next => {
+                        if (Object.keys(errors).length) setErrors(tripSettingsErrors(next))
+                        update(next)
+                      }}
                       disabled={actionsDisabled}
                       errors={errors}
                       profile={session.profile}
@@ -565,7 +579,7 @@ export function TripRouteStep({
                   >
                     <SelectTrigger
                       id={timeField}
-                      className="ride-ask-select"
+                      className="font-semibold"
                       aria-label="Leave in how many minutes"
                       aria-invalid={!!leaveError}
                       aria-describedby={
@@ -590,7 +604,7 @@ export function TripRouteStep({
                     </SelectContent>
                   </Select>
                 )}
-                {leaveError ? (
+                {!scheduleTime && leaveError ? (
                   <p
                     id={`${timeField}-error`}
                     className="field-help"
@@ -691,26 +705,24 @@ export function TripRouteStep({
               >
                 {(
                   [
-                    ["anyone", "Anyone", "Open to compatible co-riders"],
+                    ["anyone", "Anyone", "All compatible riders"],
                     [
                       "women",
                       "Women only",
                       session.profile.gender === "WOMAN"
                         ? "Based on profiles people declare"
-                        : "Available when your profile says you are a woman",
+                        : "For riders who identify as women",
                     ],
                     [
                       "men",
                       "Men only",
-                      "This preference is unavailable for matching",
+                      "Unavailable for matching",
                     ],
                   ] as const
                 ).map(([value, title, hint]) => {
                   const disabled =
-                    (value === "women" &&
-                      session.profile!.gender !== "WOMAN" &&
-                      company !== "women") ||
-                    value === "men"
+                    (value === "women" && !womenAvailable) || value === "men"
+                  if (disabled && company !== value) return null
                   return (
                     <label
                       className={cn(
@@ -739,21 +751,29 @@ export function TripRouteStep({
                   )
                 })}
               </div>
-              <label className="radio-option">
-                <input
-                  type="checkbox"
-                  checked={settings.verifiedOnly}
-                  disabled={!session.profile.contact_shared && !settings.verifiedOnly}
-                  aria-describedby="planner-contact-preference-help"
-                  onChange={(event) => update({ ...settings, verifiedOnly: event.target.checked })}
-                />
-                Only phone-verified riders
-              </label>
-              <p id="planner-contact-preference-help" className="field-help">
-                {session.profile.contact_shared
-                  ? "Phone verification does not verify identity."
-                  : "This preference is currently unavailable for your account."}
-              </p>
+              {(phoneAvailable || settings.verifiedOnly) && (
+                <>
+                  <label className="radio-option ride-verification">
+                    <input
+                      type="checkbox"
+                      checked={settings.verifiedOnly}
+                      aria-describedby="planner-contact-preference-help"
+                      onChange={(event) => update({ ...settings, verifiedOnly: event.target.checked })}
+                    />
+                    Only phone-verified riders
+                  </label>
+                  <p id="planner-contact-preference-help" className="field-help">
+                    {phoneAvailable
+                      ? "A verified phone doesn’t confirm a rider’s identity."
+                      : "Turn this off to continue. Phone filtering is unavailable."}
+                  </p>
+                </>
+              )}
+              <Disclosure title="Unavailable preferences" className="unavailable-preferences">
+                {!womenAvailable && <p>Women-only rides are available to riders who identify as women in their profile.</p>}
+                <p>Men-only matching is unavailable.</p>
+                {!phoneAvailable && !settings.verifiedOnly && <p>Filtering by verified phone number is unavailable for your account.</p>}
+              </Disclosure>
               {errors.womenOnly || errors.menOnly || errors.verifiedOnly ? (
                 <Status error>{errors.womenOnly || errors.menOnly || errors.verifiedOnly}</Status>
               ) : null}
@@ -799,7 +819,7 @@ export function TripRouteStep({
               disabled={busy || created || conflict || session.state !== "ready"}
               onClick={handleFindMatches}
             >
-              {settings.kind === "SCHEDULED" ? "Review schedule" : "Continue"}
+              {settings.kind === "SCHEDULED" ? "Review schedule" : "Find matching rides"}
             </Button>
           ) : (
             <Button

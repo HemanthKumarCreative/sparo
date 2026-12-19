@@ -144,13 +144,29 @@ button:disabled {
   outline: 3px solid var(--color-focus);
   outline-offset: 4px;
 }
+button[data-slot="select-trigger"] {
+  min-height: var(--layout-touch-target);
+  border-color: var(--color-control-border);
+}
+button[data-slot="select-trigger"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+[data-slot="select-item"][data-highlighted] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
 /* Keyboard skip link — must become visible on :focus (WCAG skip-links) */
 .sparo-skip-link {
   position: absolute;
-  left: 1rem;
-  top: 1rem;
+  display: flex;
+  align-items: center;
+  min-height: var(--layout-touch-target);
+  max-width: calc(100% - 2rem);
+  left: max(1rem, env(safe-area-inset-left, 0px));
+  top: max(1rem, env(safe-area-inset-top, 0px));
   z-index: 60;
-  transform: translateY(-160%);
+  transform: translateY(calc(-160% - env(safe-area-inset-top, 0px)));
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-ink);

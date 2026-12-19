@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { completeDemoOnboarding, confirmDemoLocations, findDemoMatches } from "./helpers"
+import { expectTouchLayout } from "./screen-checks"
+import { captureViewport, completeDemoOnboarding, confirmDemoLocations, findDemoMatches } from "./helpers"
 
 const widths = [320, 360, 375, 390, 393, 412, 430, 480, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920, 2560]
 test.use({ reducedMotion: "reduce" })
@@ -43,6 +44,7 @@ for (const path of ["/welcome", "/install", "/app", "/share/LOCALDEMO12345678"])
     for (const width of widths) {
       await page.setViewportSize({ width, height: width < 600 ? 844 : 900 })
       await expectNoOverflow(page)
+      if (width === 320 || width === 768) await expectTouchLayout(page, path)
     }
     await page.setViewportSize({ width: 844, height: 390 })
     await expectNoOverflow(page)
@@ -81,7 +83,73 @@ for (const { width, height, textSize } of [
     const verify = page.getByRole("button", { name: "Verify", exact: true })
     await expectReachable(verify)
     await verify.click()
-    await expectReachable(page.getByRole("textbox", { name: "Display name" }))
+    const name = page.getByRole("textbox", { name: "Display name" })
+    await expectReachable(name)
+    const profile = page.getByRole("progressbar", { name: "Set up profile" })
+    await expect(profile).toHaveAttribute("aria-valuetext", "Step 1 of 2")
+    await name.fill("Test Rider")
+    await next.click()
+    await expect(profile).toHaveAttribute("aria-valuetext", "Step 2 of 2")
+    const gender = page.getByRole("combobox", { name: "Gender" })
+    await expect(gender).toBeFocused()
+    await expectReachable(gender)
+    await expectReachable(page.getByRole("button", { name: "Get started" }))
+  })
+}
+
+for (const [width, height] of [[320, 640], [375, 740]]) {
+  test(`mobile ride setup keeps actions in view at ${width}×${height}`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width, height })
+    await completeDemoOnboarding(page, "/app")
+    const button = (name: string) => page.getByRole("button", { name, exact: true })
+    const inView = async (target: Locator) => {
+      await expect(target).toBeEnabled()
+      await expect.poll(() => target.evaluate(node => {
+        const box = node.getBoundingClientRect()
+        const middle = box.left + box.width / 2
+        return [box.top + 2, box.bottom - 2].every(y =>
+          node.contains(document.elementFromPoint(middle, y)))
+      })).toBe(true)
+    }
+
+    await page.getByRole("combobox", { name: "Search destination" }).fill("MG Road")
+    await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
+    await inView(button("Confirm destination"))
+    await button("Confirm destination").click()
+    await page.getByRole("combobox", { name: "Search pickup" }).fill("Kempegowda")
+    await page.getByRole("option", { name: /Kempegowda International Airport/ }).click()
+    await inView(button("Confirm pickup"))
+    await inView(button("Zoom out"))
+    await inView(button("Use map centre"))
+    await button("Confirm pickup").click()
+    const frame = page.locator(".trip-review-map .map-frame")
+    await expect(frame).toHaveAttribute("aria-busy", "false", { timeout: 20_000 })
+    await inView(button("Continue"))
+    await button("Continue").click()
+    await expect(frame).toBeHidden()
+    const disclosure = height < 700 ? "stops and map" : "route map"
+    await button(`Show ${disclosure}`).click()
+    await expect(frame).toBeVisible()
+    await expect(page.getByRole("button", { name: /Change Pickup/i })).toBeVisible()
+    await button(`Hide ${disclosure}`).click()
+    for (const label of ["Continue", "Continue", "Find matching rides"]) {
+      await inView(button(label))
+      await button(label).click()
+    }
+    await inView(button("View details"))
+    await inView(button("Request to join"))
+    await button("Request to join").click()
+    await expect(page.getByText(/Sending shares your pickup/)).toBeVisible()
+    if (width >= 375) {
+      await inView(button("Send join request"))
+      await inView(button("Keep reviewing"))
+      await captureViewport(page, "mobile-join-review")
+    }
+    const areas = page.getByText(/Area centres only/)
+    await expect(areas).toBeHidden()
+    await page.getByText("Route, seats and luggage", { exact: true }).click()
+    await expect(areas).toBeVisible()
   })
 }
 
@@ -90,7 +158,7 @@ test("a short phone can reach the ride setup choices and review a match", async 
   await completeDemoOnboarding(page, "/app")
   await confirmDemoLocations(page)
   await page.setViewportSize({ width: 568, height: 320 })
-  const next = page.getByRole("button", { name: "Continue", exact: true })
+  const next = page.getByRole("button", { name: /^(Continue|Find matching rides)$/ })
   for (const choice of [
     page.getByLabel("Leave in how many minutes"),
     page.getByText("Just me", { exact: true }),

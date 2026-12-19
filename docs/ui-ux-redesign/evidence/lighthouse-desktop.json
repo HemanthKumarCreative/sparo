@@ -1,7 +1,7 @@
 {
   "lighthouseVersion": "13.8.0",
   "url": "http://127.0.0.1:3188/welcome",
-  "fetchTime": "2026-12-15T15:50:58.532Z",
+  "fetchTime": "2026-12-18T16:19:32.942Z",
   "formFactor": "desktop",
   "throttlingMethod": "simulate",
   "throttling": {
@@ -12,7 +12,7 @@
     "uploadThroughputKbps": 0,
     "cpuSlowdownMultiplier": 1
   },
-  "benchmarkIndex": 1739,
+  "benchmarkIndex": 1456.5,
   "runWarnings": [],
   "categories": {
     "performance": 1,
@@ -22,54 +22,37 @@
   },
   "metrics": {
     "largest-contentful-paint": {
-      "value": 214.35840000000002,
+      "value": 216.724,
       "display": "0.2 s"
     },
     "cumulative-layout-shift": {
-      "value": 0,
-      "display": "0"
+      "value": 0.005027222331669731,
+      "display": "0.005"
     },
     "total-blocking-time": {
       "value": 0,
       "display": "0 ms"
     },
     "first-contentful-paint": {
-      "value": 214.35840000000002,
+      "value": 216.724,
       "display": "0.2 s"
     },
     "speed-index": {
-      "value": 214.35840000000002,
-      "display": "0.2 s"
+      "value": 284.25638483333216,
+      "display": "0.3 s"
     }
   },
   "checksToReview": [
     {
-      "id": "unused-javascript",
-      "title": "Reduce unused JavaScript",
-      "score": 0.5,
-      "displayValue": "Est savings of 54 KiB"
-    },
-    {
-      "id": "bf-cache",
-      "title": "Page prevented back/forward cache restoration",
-      "score": 0,
-      "displayValue": "2 failure reasons"
-    },
-    {
-      "id": "legacy-javascript-insight",
-      "title": "Legacy JavaScript",
-      "score": 0.5,
-      "displayValue": "Est savings of 14 KiB"
-    },
-    {
-      "id": "network-dependency-tree-insight",
-      "title": "Network dependency tree",
-      "score": 0
-    },
-    {
       "id": "render-blocking-insight",
       "title": "Render-blocking requests",
-      "score": 0.5
+      "score": 0,
+      "displayValue": "Est savings of 50 ms"
     }
-  ]
+  ],
+  "browser": {
+    "channel": "chromium",
+    "version": "160.0.8195.19",
+    "platform": "linux"
+  }
 }

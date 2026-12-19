@@ -1,4 +1,5 @@
 "use client";
+import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef } from "react";
 import type { Map as LibreMap, Marker } from "maplibre-gl";
 import type { LocationPeer } from "@costride/shared";

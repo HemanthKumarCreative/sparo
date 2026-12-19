@@ -1,10 +1,8 @@
-"use client"
-
 import { BrandMark, BRAND_NAME } from "./brand"
 import { RouteIllustration } from "./route-illustration"
 import { questions, steps } from "./marketing-content"
 import { ProductPreview } from "./product-preview"
-import { Icon } from "./workspace-ui"
+import { Icon } from "./icon"
 
 export function MarketingLanding() {
   return (
@@ -40,8 +38,8 @@ export function MarketingLanding() {
               </p>
               <h1 id="hero-title">Share a cab with people going your way.</h1>
               <p className="hero-lead">
-                Plan a route from your arrival point, explore compatible rides
-                and coordinate with co-riders in Sparo.
+                Set your route, compare pickup times and agree on a meeting
+                point with your co-riders.
               </p>
               <div className="hero-actions">
                 <a className="site-button site-button-signal" href="/app">
@@ -57,44 +55,24 @@ export function MarketingLanding() {
         </section>
         <section
           id="how-it-works"
-          className="public-section site-shell"
+          className="preview-section"
           aria-labelledby="how-title"
         >
-          <div className="section-intro">
-            <p className="section-label">01 / The journey</p>
-            <h2 id="how-title">From route to shared ride.</h2>
-            <p>
-              Start with your own plans. Review the options before deciding what
-              to do next.
-            </p>
-          </div>
-          <div className="how-grid">
-            {steps.map(({ title, detail, icon }, index) => (
-              <article className="how-step" key={title}>
-                <div className="how-step-top">
-                  <span>0{index + 1}</span>
-                  <Icon name={icon} size="lg" />
-                </div>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-        <section className="preview-section" aria-labelledby="preview-title">
           <div className="site-shell preview-grid">
             <div className="section-intro">
-              <p className="section-label">02 / Explore</p>
-              <h2 id="preview-title">See the steps before you start.</h2>
-              <p>
-                Walk through the decisions in a typical ride. Your actual options
-                depend on the route and current ride state.
-              </p>
-              <a className="site-button site-button-primary" href="/app">
-                Open Sparo <Icon name="arrow" size="sm" />
-              </a>
+              <p className="section-label">01 / The journey</p>
+              <h2 id="how-title">From route to shared ride.</h2>
+              <p>Choose a step to see how Sparo works.</p>
             </div>
-            <ProductPreview />
+            <ProductPreview
+              steps={steps.map(step => ({
+                ...step,
+                icon: <Icon name={step.icon} size="lg" />,
+              }))}
+            />
+            <a className="site-button site-button-primary" href="/app">
+              Open Sparo <Icon name="arrow" size="sm" />
+            </a>
           </div>
         </section>
         <section
@@ -103,7 +81,7 @@ export function MarketingLanding() {
           aria-labelledby="trust-title"
         >
           <div className="section-intro">
-            <p className="section-label">03 / Trust &amp; privacy</p>
+            <p className="section-label">02 / Trust &amp; privacy</p>
             <h2 id="trust-title">You control what you share.</h2>
           </div>
           <div className="trust-grid">
@@ -136,7 +114,7 @@ export function MarketingLanding() {
         <section className="faq-section" aria-labelledby="faq-title">
           <div className="site-shell faq-grid">
             <div className="section-intro">
-              <p className="section-label">04 / Questions</p>
+              <p className="section-label">03 / Questions</p>
               <h2 id="faq-title">Good to know.</h2>
             </div>
             <div className="faq-list">

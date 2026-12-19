@@ -1,4 +1,4 @@
-import { pointSchema, type Point } from "@costride/shared"
+import { pointSchema, type Point } from "../contracts/schemas"
 import { DEMO_CURRENT_LOCATION, isDemoMode } from "./demo/mode"
 
 export class LocationError extends Error {

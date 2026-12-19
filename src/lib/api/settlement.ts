@@ -1,31 +1,12 @@
 import { z } from "zod"
-import {
-  fareLedgerViewSchema,
-  fareRevisionResultSchema,
-  settlementViewSchema,
-  paymentMutationResultSchema,
-  upiPayloadViewSchema,
-  reportCreateSchema,
-  reportResultSchema,
-  feedbackCreateSchema,
-  feedbackResultSchema,
-  familyLinkCreateSchema,
-  familyLinkResultSchema,
-  trustSummarySchema,
-  deletionRequestSchema,
-  deletionRequestResultSchema,
-  blocksListSchema,
-  blockMutationResultSchema,
-  receiptUploadSchema,
-  receiptViewSchema,
-  defaultPolicy,
-} from "@costride/shared"
+import { defaultPolicy } from "../../contracts/config"
 import { isDemoMode } from "../demo/mode"
 import { ApiError } from "./client"
 import { TravelBookingApi } from "./travel-booking"
 
 export class SettlementApi extends TravelBookingApi {
   async listBlocks(signal?: AbortSignal) {
+    const { blocksListSchema } = await this.contracts(import("../../contracts/safety"))
     return blocksListSchema.parse(
       await this.request("blocks", {
         ...(signal ? { signal } : {}),
@@ -33,6 +14,7 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async block(subjectId: string, key: string, signal?: AbortSignal) {
+    const { blockMutationResultSchema } = await this.contracts(import("../../contracts/safety"))
     return blockMutationResultSchema.parse(
       await this.request("blocks", {
         method: "POST",
@@ -43,6 +25,7 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async unblock(subjectId: string, key: string, signal?: AbortSignal) {
+    const { blockMutationResultSchema } = await this.contracts(import("../../contracts/safety"))
     return blockMutationResultSchema.parse(
       await this.request(`blocks/${z.uuid().parse(subjectId)}`, {
         method: "DELETE",
@@ -52,6 +35,7 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async createReport(body: unknown, key: string, signal?: AbortSignal) {
+    const { reportCreateSchema, reportResultSchema } = await this.contracts(import("../../contracts/safety"))
     return reportResultSchema.parse(
       await this.request("reports", {
         method: "POST",
@@ -67,6 +51,7 @@ export class SettlementApi extends TravelBookingApi {
     key: string,
     signal?: AbortSignal,
   ) {
+    const { feedbackCreateSchema, feedbackResultSchema } = await this.contracts(import("../../contracts/safety"))
     return feedbackResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(poolId)}/feedback`, {
         method: "POST",
@@ -77,6 +62,7 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async trustSummary(signal?: AbortSignal) {
+    const { trustSummarySchema } = await this.contracts(import("../../contracts/safety"))
     return trustSummarySchema.parse(
       await this.request("me/trust", {
         ...(signal ? { signal } : {}),
@@ -89,6 +75,7 @@ export class SettlementApi extends TravelBookingApi {
     key: string,
     signal?: AbortSignal,
   ) {
+    const { familyLinkCreateSchema, familyLinkResultSchema } = await this.contracts(import("../../contracts/safety"))
     return familyLinkResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(poolId)}/family-links`, {
         method: "POST",
@@ -110,6 +97,7 @@ export class SettlementApi extends TravelBookingApi {
     body: unknown,
     signal?: AbortSignal,
   ) {
+    const { receiptUploadSchema, receiptViewSchema } = await this.contracts(import("../../contracts/settlement"))
     return receiptViewSchema.parse(
       await this.request(`pools/${z.uuid().parse(poolId)}/receipts`, {
         method: "POST",
@@ -186,6 +174,7 @@ export class SettlementApi extends TravelBookingApi {
     }
   }
   async requestDeletion(body: unknown, key: string, signal?: AbortSignal) {
+    const { deletionRequestSchema, deletionRequestResultSchema } = await this.contracts(import("../../contracts/safety"))
     return deletionRequestResultSchema.parse(
       await this.request("me/deletion-request", {
         method: "POST",
@@ -196,6 +185,7 @@ export class SettlementApi extends TravelBookingApi {
     )
   }
   async poolFares(id: string, signal: AbortSignal) {
+    const { fareLedgerViewSchema } = await this.contracts(import("../../contracts/settlement"))
     return fareLedgerViewSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/fares`, { signal }),
     )
@@ -206,6 +196,7 @@ export class SettlementApi extends TravelBookingApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { fareRevisionResultSchema } = await this.contracts(import("../../contracts/settlement"))
     return fareRevisionResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/fares`, {
         method: "POST",
@@ -238,6 +229,7 @@ export class SettlementApi extends TravelBookingApi {
       )
   }
   async poolPayments(id: string, signal: AbortSignal) {
+    const { settlementViewSchema } = await this.contracts(import("../../contracts/settlement"))
     return settlementViewSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/payments`, { signal }),
     )
@@ -248,6 +240,7 @@ export class SettlementApi extends TravelBookingApi {
     key: string,
     signal: AbortSignal,
   ) {
+    const { paymentMutationResultSchema } = await this.contracts(import("../../contracts/settlement"))
     return paymentMutationResultSchema.parse(
       await this.request(`pools/${z.uuid().parse(id)}/payments`, {
         method: "POST",
@@ -262,6 +255,7 @@ export class SettlementApi extends TravelBookingApi {
     obligationId: string,
     signal: AbortSignal,
   ) {
+    const { upiPayloadViewSchema } = await this.contracts(import("../../contracts/settlement"))
     return upiPayloadViewSchema.parse(
       await this.request(
         `pools/${z.uuid().parse(poolId)}/payments/${z.uuid().parse(obligationId)}/upi`,

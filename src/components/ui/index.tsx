@@ -8,16 +8,6 @@ import { Input } from "./input";
 import { Label } from "./label";
 
 export { Input };
-export {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "./select";
 
 export function Button({
   busy,
@@ -99,6 +89,42 @@ export function FormField({
       ) : null}
     </div>
   );
+}
+
+/** Call after a failed submit, once React can render the field descriptions. */
+export function focusFormErrors(root: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    if (!root?.isConnected) return
+    const target = root.querySelector<HTMLElement>(".field-errors")
+      ?? root.querySelector<HTMLElement>('[aria-invalid="true"]')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: "nearest", behavior: "instant" })
+  })
+}
+
+export function FieldErrorSummary({ fields }: {
+  fields: { id: string; label: string; error: string | undefined }[]
+}) {
+  const title = useId()
+  const invalid = fields.filter(field => field.error)
+  if (invalid.length < 2) return null
+  return (
+    <section className="field-errors" tabIndex={-1} aria-labelledby={title}>
+      <strong id={title}>Check these {invalid.length} fields</strong>
+      <ul>
+        {invalid.map(({ id, label }) => (
+          <li key={id}>
+            <a href={`#${id}`} onClick={event => {
+              event.preventDefault()
+              const input = document.getElementById(id)
+              input?.focus({ preventScroll: true })
+              input?.scrollIntoView({ block: "center", behavior: "instant" })
+            }}>{label}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export function ConfirmDialog({

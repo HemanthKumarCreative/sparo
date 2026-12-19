@@ -22,8 +22,12 @@ type GateMode = "loading" | "app" | "marketing"
  * Phone/tablet/PWA → rider app inside the app-phone shell so container
  * queries, fixed chrome, and Plan a ride layout keep working.
  */
-export const DeviceGate = ({ children, mapConfig }: { children: ReactNode; mapConfig: MapConfig | null }) => {
-  const [mode, setMode] = useState<GateMode>("loading")
+export const DeviceGate = ({ children, mapConfig, initialApp }: {
+  children: ReactNode
+  mapConfig: MapConfig | null
+  initialApp: boolean
+}) => {
+  const [mode, setMode] = useState<GateMode>(initialApp ? "app" : "loading")
 
   useEffect(() => {
     const sync = () => {

@@ -1,8 +1,8 @@
 import { familyShareViewSchema } from "@costride/shared";
 import { BrandMark, BRAND_NAME } from "../../../components/brand";
-import { handleDemoRequest } from "../../../lib/demo/handlers";
 import { isDemoMode } from "../../../lib/demo/mode";
 import { getApiOrigin } from "../../../lib/api-origin";
+import { pickupWindow } from "../../../lib/time-zone";
 import "../../workspace-styles.css";
 
 export const metadata = { title: `Shared trip progress · ${BRAND_NAME}`, referrer: "no-referrer" as const };
@@ -15,6 +15,7 @@ const stamp = (value: string) =>
 
 async function loadShare(token: string) {
   if (isDemoMode()) {
+    const { handleDemoRequest } = await import("../../../lib/demo/handlers")
     const parsed = familyShareViewSchema.safeParse(
       await handleDemoRequest(`share/${encodeURIComponent(token)}`),
     );
@@ -82,8 +83,7 @@ export default async function FamilySharePage({
       <p className="eyebrow">Read-only link</p>
       <h1>Shared trip progress</h1>
       <p className="field-help">
-        Read-only view for family or friends. No chat, payments or other
-        riders&apos; exact locations appear here.
+        No chat, payments or other riders&apos; exact locations appear here.
       </p>
       <dl className="share-facts">
         <div>
@@ -100,8 +100,7 @@ export default async function FamilySharePage({
           <div>
             <dt>Pickup window</dt>
             <dd>
-              {stamp(view.departureWindow.start)} –{" "}
-              {stamp(view.departureWindow.end)}
+              {pickupWindow(view.departureWindow.start, view.departureWindow.end, "UTC")}
             </dd>
           </div>
         )}
@@ -112,12 +111,10 @@ export default async function FamilySharePage({
           </div>
         )}
       </dl>
-      {view.pickupArea && view.dropArea && (
-        <p>
-          Approximate corridor: grid cells only (not exact addresses). Updated{" "}
-          {stamp(view.serverTime)}.
-        </p>
-      )}
+      <p className="field-help">
+        {view.pickupArea && view.dropArea && "Route areas are approximate. "}
+        Updated {stamp(view.serverTime)}.
+      </p>
       <a
         className="button"
         data-emphasis="outline"

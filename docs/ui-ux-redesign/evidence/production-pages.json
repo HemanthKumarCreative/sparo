@@ -1,11 +1,11 @@
 {
-  "chrome": "158.0.8127.108",
+  "chrome": "160.0.8195.19",
   "checks": [
     {
       "device": "desktop",
       "path": "/",
       "title": "Share a cab with people going your way.",
-      "headingReadyMs": 477,
+      "headingReadyMs": 613,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -16,7 +16,7 @@
       "device": "desktop",
       "path": "/?invite=10000000-0000-4000-8000-000000000001",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 536,
+      "headingReadyMs": 447,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -27,7 +27,7 @@
       "device": "desktop",
       "path": "/?pool=10000000-0000-4000-8000-000000000001",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 458,
+      "headingReadyMs": 491,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -38,7 +38,7 @@
       "device": "desktop",
       "path": "/?request=10000000-0000-4000-8000-000000000001",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 509,
+      "headingReadyMs": 405,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -49,7 +49,7 @@
       "device": "desktop",
       "path": "/app",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 204,
+      "headingReadyMs": 515,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -60,7 +60,7 @@
       "device": "desktop",
       "path": "/welcome",
       "title": "Share a cab with people going your way.",
-      "headingReadyMs": 835,
+      "headingReadyMs": 85,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -70,18 +70,26 @@
     {
       "device": "desktop",
       "path": "/welcome",
+      "scripts": {
+        "external": [],
+        "inlineBytes": 2538
+      }
+    },
+    {
+      "device": "desktop",
+      "path": "/welcome",
       "eventTiming": {
         "available": true,
         "durationThresholdMs": 16,
         "reportedInteractions": 9,
-        "longestMs": 32
+        "longestMs": 24
       }
     },
     {
       "device": "desktop",
       "path": "/install",
       "title": "Keep Sparo close.",
-      "headingReadyMs": 195,
+      "headingReadyMs": 135,
       "width": 1440,
       "height": 900,
       "overflow": false,
@@ -94,8 +102,8 @@
       "eventTiming": {
         "available": true,
         "durationThresholdMs": 16,
-        "reportedInteractions": 58,
-        "longestMs": 208
+        "reportedInteractions": 82,
+        "longestMs": 64
       }
     },
     {
@@ -108,7 +116,7 @@
       "device": "mobile",
       "path": "/",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 981,
+      "headingReadyMs": 506,
       "width": 390,
       "height": 664,
       "overflow": false,
@@ -119,7 +127,7 @@
       "device": "mobile",
       "path": "/app",
       "title": "Welcome to Sparo",
-      "headingReadyMs": 579,
+      "headingReadyMs": 196,
       "width": 390,
       "height": 664,
       "overflow": false,
@@ -130,7 +138,7 @@
       "device": "mobile",
       "path": "/welcome",
       "title": "Share a cab with people going your way.",
-      "headingReadyMs": 262,
+      "headingReadyMs": 98,
       "width": 390,
       "height": 664,
       "overflow": false,
@@ -140,18 +148,26 @@
     {
       "device": "mobile",
       "path": "/welcome",
+      "scripts": {
+        "external": [],
+        "inlineBytes": 2538
+      }
+    },
+    {
+      "device": "mobile",
+      "path": "/welcome",
       "eventTiming": {
         "available": true,
         "durationThresholdMs": 16,
-        "reportedInteractions": 10,
-        "longestMs": 32
+        "reportedInteractions": 7,
+        "longestMs": 16
       }
     },
     {
       "device": "mobile",
       "path": "/install",
       "title": "Keep Sparo close.",
-      "headingReadyMs": 208,
+      "headingReadyMs": 119,
       "width": 390,
       "height": 664,
       "overflow": false,
@@ -164,8 +180,8 @@
       "eventTiming": {
         "available": true,
         "durationThresholdMs": 16,
-        "reportedInteractions": 58,
-        "longestMs": 80
+        "reportedInteractions": 83,
+        "longestMs": 64
       }
     },
     {

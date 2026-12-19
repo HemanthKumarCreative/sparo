@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-19",
+  "platform": "Windows",
+  "browser": "Chrome",
+  "workers": 1,
+  "mode": "Local demo",
+  "webTypecheck": "passed",
+  "unitTestsPassed": 27,
+  "contrastChecksPassed": 17,
+  "browserTestsPassed": 9,
+  "tests": [
+    {
+      "index": 1,
+      "source": "tests/e2e/accessibility.spec.ts:17:3",
+      "title": "accessibility: /welcome",
+      "status": "passed",
+      "durationMs": 7100
+    },
+    {
+      "index": 2,
+      "source": "tests/e2e/responsive.spec.ts:40:3",
+      "title": "responsive layouts: /welcome",
+      "status": "passed",
+      "durationMs": 2700
+    },
+    {
+      "index": 3,
+      "source": "tests/e2e/sparo.spec.ts:21:1",
+      "title": "renders desktop, tablet, and phone entry points",
+      "status": "passed",
+      "durationMs": 6300
+    },
+    {
+      "index": 4,
+      "source": "tests/e2e/sparo.spec.ts:56:1",
+      "title": "a demo rider can complete onboarding and reach rides and profile",
+      "status": "passed",
+      "durationMs": 6600
+    },
+    {
+      "index": 5,
+      "source": "tests/e2e/sparo.spec.ts:103:1",
+      "title": "the public walkthrough switches between real demo previews",
+      "status": "passed",
+      "durationMs": 1400
+    },
+    {
+      "index": 6,
+      "source": "tests/e2e/sparo.spec.ts:124:1",
+      "title": "an unknown route offers a working way back to Sparo",
+      "status": "passed",
+      "durationMs": 3400
+    },
+    {
+      "index": 7,
+      "source": "tests/e2e/sparo.spec.ts:132:1",
+      "title": "desktop ride links open the rider workspace",
+      "status": "passed",
+      "durationMs": 1900
+    },
+    {
+      "index": 8,
+      "source": "tests/e2e/visual.spec.ts:4:1",
+      "title": "public desktop hero",
+      "status": "passed",
+      "durationMs": 1300
+    },
+    {
+      "index": 9,
+      "source": "tests/e2e/visual.spec.ts:14:1",
+      "title": "mobile onboarding and installation guide",
+      "status": "passed",
+      "durationMs": 6300
+    }
+  ]
+}

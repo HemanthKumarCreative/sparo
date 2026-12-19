@@ -1313,20 +1313,28 @@ label:has(> select) {
   min-width: 0;
   max-width: 100%;
 }
-.live-room-family-row code {
-  flex: 1;
+.live-room-family-row .family-link {
+  flex: 1 1 100%;
+  width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 0.75rem;
+  min-height: var(--layout-touch-target);
+  padding: .6rem .75rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  font-size: 1rem;
 }
 .live-room-family-scope {
-  flex: 1 1 8rem;
+  flex: 1 1 12rem;
   min-width: 0;
+  display: grid;
+  gap: .35rem;
 }
-.live-room-family-scope select {
-  width: 100%;
-  min-height: 2.75rem;
+.live-room-family-scope label {
+  font-size: .9rem;
+  font-weight: 600;
 }
+.live-room-family-row .button { flex: 1 1 auto; }
+.live-room-family-row .field-help { flex-basis: 100%; margin: 0; }
 .live-room-composer {
   display: grid;
   gap: 0;

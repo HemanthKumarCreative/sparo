@@ -1219,7 +1219,7 @@ fieldset:disabled {
   line-height: 1.45;
   color: var(--color-muted);
 }
-/* ListBoxItem is the selectable row; keep it a normal block so children size it. */
+/* Each option is a selectable row; keep it a normal block so children size it. */
 .place-option {
   display: block;
   position: relative;
@@ -1306,10 +1306,10 @@ fieldset:disabled {
     opacity var(--motion-fast) var(--ease-standard),
     transform var(--motion-fast) var(--ease-standard);
 }
-.place-option[data-hovered] {
+.place-option:hover {
   background: color-mix(in srgb, var(--color-accent) 45%, var(--color-surface));
 }
-.place-option[data-pressed] {
+.place-option:active {
   background: color-mix(in srgb, var(--color-accent) 70%, var(--color-surface));
 }
 .place-option[data-selected] {
@@ -1457,30 +1457,6 @@ fieldset:disabled {
 }
 .ride-ask-heading > span:first-child {
   min-width: 0;
-}
-.ride-ask-select {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.55rem 2.5rem 0.55rem 0.85rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background-color: var(--color-surface);
-  background-image: linear-gradient(45deg, transparent 50%, var(--color-muted) 50%),
-    linear-gradient(135deg, var(--color-muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 1.15rem) calc(50% - 0.15rem),
-    calc(100% - 0.75rem) calc(50% - 0.15rem);
-  background-size: 0.4rem 0.4rem, 0.4rem 0.4rem;
-  background-repeat: no-repeat;
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 600;
-  appearance: none;
-}
-.ride-ask-select:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 1px;
 }
 .trip-review-panel {
   display: grid;
@@ -3502,7 +3478,7 @@ button.ride-card:focus-visible {
   background: var(--color-accent);
   color: var(--color-primary);
 }
-.my-rides .empty-state.my-rides-empty h3 {
+.my-rides .empty-state.my-rides-empty :is(h2, h3) {
   margin: 0;
   max-width: min(100%, 28ch);
   font-family: var(--font-display);
@@ -3962,7 +3938,8 @@ input[type="checkbox"]:not(:disabled) {
   justify-self: start;
   min-height: var(--spacing-control-height);
 }
-.live-matches-summary {
+.live-matches-summary[hidden] { display: none; }
+.live-matches-summary:not([hidden]) {
   display: grid;
   gap: 0.65rem;
   outline: none;
@@ -4126,12 +4103,9 @@ input[type="checkbox"]:not(:disabled) {
   }
 }
 @media (max-width: 380px) {
-  .match-result-stats {
-    grid-template-columns: 1fr;
-  }
-  .match-result-actions {
-    grid-template-columns: 1fr;
-  }
+  .match-result-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr)); }
+  .match-result-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .match-result-actions .button { padding-inline: .5rem; }
 }
 .match-list,
 .request-list,

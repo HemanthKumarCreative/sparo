@@ -2,7 +2,7 @@
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { BookingView } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { localTimestamp } from "../lib/time-zone"
 import { Button, FormField, Status } from "./ui"
@@ -18,7 +18,7 @@ export function BookingPanel({
 }: {
   poolId: string
   version: number
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
   timeZone: string
   departureEnd: string
@@ -154,7 +154,6 @@ export function BookingPanel({
         <header className="overview-section-head">
           <div className="overview-section-copy">
             <h3>Cab booking</h3>
-            <p className="overview-section-meta">Could not load booking</p>
           </div>
         </header>
         <Status error={!!message}>
@@ -180,12 +179,13 @@ export function BookingPanel({
   const departureClosed = Date.parse(departureEnd) <= Date.now()
   const leadLabel =
     booking.bookerId === actor ? "You" : booking.bookerId ? ownerName : "Unassigned"
+  const enteringCab = booking.canManage && !booking.cab
   const sectionMeta = booking.cab
-    ? "Cab details reported"
+    ? null
     : booking.canManage
-      ? "Enter cab details after you book outside Sparo"
+      ? "Book outside Sparo, then share the cab details here."
       : booking.canClaim
-        ? "Claim if you will book the cab"
+        ? "Choose who will book the cab outside Sparo."
         : booking.bookerId
           ? "Waiting for the booking lead"
           : "Booking lead not assigned yet"
@@ -194,30 +194,23 @@ export function BookingPanel({
     <section className="overview-section booking-panel" aria-label="Cab booking">
       <header className="overview-section-head">
         <div className="overview-section-copy">
-          <h3>Cab booking</h3>
-          <p className="overview-section-meta">{sectionMeta}</p>
+          <h3>{booking.cab ? "Your cab" : enteringCab ? "Enter cab details" : "Cab booking"}</h3>
+          {sectionMeta && <p className="overview-section-meta">{sectionMeta}</p>}
         </div>
-        <span
-          className="overview-chip overview-chip--accent booking-lead-chip"
-          title={`Booking lead: ${leadLabel}`}
-        >
-          Lead · {leadLabel}
-        </span>
+        {booking.bookerId && !enteringCab && (
+          <span className="overview-chip overview-chip--accent booking-lead-chip">
+            {booking.bookerId === actor && booking.cab ? "Booked by you" : `Lead · ${leadLabel}`}
+          </span>
+        )}
       </header>
 
       {message ? <Status error>{message}</Status> : null}
-
-      {!booking.bookerId ? (
-        <p className="overview-body">
-          No one has claimed booking responsibility yet.
-        </p>
-      ) : null}
 
       {booking.suggestedBookerId &&
       !booking.bookerId &&
       booking.members.length > 1 ? (
         <p className="field-help">
-          Suggested booker:{" "}
+          Suggested booker ·{" "}
           {
             booking.members.find((m) => m.id === booking.suggestedBookerId)
               ?.displayName
@@ -226,14 +219,7 @@ export function BookingPanel({
           {booking.suggestionReason === "FINAL_DROP"
             ? "final drop-off"
             : "longest solo route"}
-          . Suggestion only — claim explicitly if you will book.
-        </p>
-      ) : null}
-
-      {!booking.bookerId && booking.members.length === 1 ? (
-        <p className="field-help">
-          You are the only rider. Claim booking to enter cab details and the
-          fare.
+          .
         </p>
       ) : null}
 
@@ -263,7 +249,7 @@ export function BookingPanel({
             void mutate({ action: "CLAIM", expectedVersion: booking.version })
           }
         >
-          Claim booking responsibility
+          I’ll book the cab
         </Button>
       ) : null}
 
@@ -275,13 +261,12 @@ export function BookingPanel({
         </Status>
       ) : null}
 
-      {booking.canManage && !booking.cab ? (
+      {enteringCab ? (
         <div className="cab-form">
-          <h4>Report cab details</h4>
           <FormField
             id="cab-plate"
             label="Number plate"
-            hint="As shown in the cab app."
+            hint=""
           >
             <input
               id="cab-plate"
@@ -289,31 +274,31 @@ export function BookingPanel({
               autoComplete="off"
               autoCapitalize="characters"
               onChange={(e) => setPlate(e.target.value)}
-              aria-describedby="cab-plate-help"
+              placeholder="e.g. KA01AB1234"
             />
           </FormField>
           <FormField
             id="cab-model"
             label="Vehicle model"
-            hint="Example: Swift Dzire."
+            hint=""
           >
             <input
               id="cab-model"
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              aria-describedby="cab-model-help"
+              placeholder="e.g. Swift Dzire"
             />
           </FormField>
           <FormField
             id="cab-provider"
             label="Provider / service"
-            hint="Example: Uber, Ola, Rapido."
+            hint=""
           >
             <input
               id="cab-provider"
               value={provider}
               onChange={(e) => setProvider(e.target.value)}
-              aria-describedby="cab-provider-help"
+              placeholder="e.g. Uber, Ola or Rapido"
             />
           </FormField>
           <Button

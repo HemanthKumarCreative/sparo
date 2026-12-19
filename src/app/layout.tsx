@@ -1,21 +1,9 @@
 import type { Metadata, Viewport } from "next"
 import type { ReactNode } from "react"
-import { Outfit, Work_Sans } from "next/font/google"
+import { outfit, workSans } from "../lib/site-fonts"
 import "./base.css"
 import "./public-site.css"
 import { ServiceWorkerRegister } from "../components/service-worker-register"
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-outfit",
-})
-
-const workSans = Work_Sans({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-work-sans",
-})
 
 export const metadata: Metadata = {
   title: "Sparo · Share a Spare, Save Every Mile",

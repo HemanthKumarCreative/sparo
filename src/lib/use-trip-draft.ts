@@ -1,22 +1,22 @@
 "use client"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   emptyTripDraft,
   tripDraftDataSchema,
   type TripDraft,
   type TripDraftData,
   type TripDraftWrite,
-} from "@costride/shared"
+} from "../contracts/locations"
 import { ApiError, errorText, isUncertainMutation } from "./api"
 import { createId } from "./id"
-import type { useRiderSession } from "./use-rider-session"
+import type { RiderSession } from "./use-rider-session"
 import { useUnsavedChanges } from "./use-unsaved-changes"
 
 const draftEqual = (a: TripDraftData, b: TripDraftData) =>
   JSON.stringify(tripDraftDataSchema.safeParse(a).data ?? a) ===
   JSON.stringify(tripDraftDataSchema.safeParse(b).data ?? b)
 
-export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
+export function useTripDraft(session: RiderSession) {
   const { api, fail, state } = session
   const [data, setData] = useState(emptyTripDraft),
     [saved, setSaved] = useState<TripDraft | null>(null),
@@ -41,7 +41,10 @@ export function useTripDraft(session: ReturnType<typeof useRiderSession>) {
   loadedRef.current = loaded
   apiRef.current = api
   failRef.current = fail
-  const dirty = loaded && !draftEqual(data, saved?.data ?? emptyTripDraft())
+  const dirty = useMemo(
+    () => loaded && !draftEqual(data, saved?.data ?? emptyTripDraft()),
+    [loaded, data, saved],
+  )
   useUnsavedChanges(dirty || conflict || (loaded && (!!error || !!pending.current)))
 
   // One GET per ready session / explicit reload — never re-subscribe on

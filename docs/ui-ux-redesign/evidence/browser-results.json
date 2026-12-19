@@ -1,7 +1,7 @@
 {
   "chrome": {
     "counts": {
-      "passed": 40,
+      "passed": 43,
       "failed": 0,
       "skipped": 0
     },
@@ -9,417 +9,447 @@
       {
         "index": 1,
         "status": "passed",
-        "title": "tests\\e2e\\coordination.spec.ts:4:1 › a host coordinates a cab, chat, fare and safety in the demo ride (26.0s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /welcome (5.5s)"
       },
       {
         "index": 2,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /welcome (5.8s)"
+        "title": "tests\\e2e\\coordination.spec.ts:5:1 › a host coordinates a cab, chat, fare and safety in the demo ride (41.0s)"
       },
       {
         "index": 3,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /install (2.5s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /install (2.7s)"
       },
       {
         "index": 4,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /app (2.6s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /app (4.8s)"
       },
       {
         "index": 5,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /share/LOCALDEMO12345678 (5.5s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /share/LOCALDEMO12345678 (10.6s)"
       },
       {
         "index": 6,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /unavailable-route (2.1s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /unavailable-route (4.5s)"
       },
       {
         "index": 7,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:24:1 › accessibility: signed-in rider navigation and profile (6.8s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:24:1 › accessibility: signed-in rider navigation and profile (9.5s)"
       },
       {
         "index": 8,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:37:1 › accessibility: ride preferences and match review (13.0s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:45:1 › accessibility: ride preferences and match review (17.4s)"
       },
       {
         "index": 9,
         "status": "passed",
-        "title": "tests\\e2e\\coordination.spec.ts:59:1 › a host can cancel an unmatched live pool (11.8s)"
+        "title": "tests\\e2e\\coordination.spec.ts:169:1 › a host can decline a request and cancel an unmatched live pool (13.3s)"
       },
       {
         "index": 10,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:4:1 › a demo rider reviews a match and requests to join (12.7s)"
+        "title": "tests\\e2e\\install.spec.ts:32:1 › manual device guide, navigation, replay and local QR (7.3s)"
       },
       {
         "index": 11,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:31:1 › manual device guide, navigation, replay and local QR (3.0s)"
+        "title": "tests\\e2e\\journey.spec.ts:5:1 › a demo rider reviews a match and requests to join (17.7s)"
       },
       {
         "index": 12,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:62:1 › native prompt is used only after a click and dismissal keeps the guide (4.1s)"
+        "title": "tests\\e2e\\install.spec.ts:63:1 › native prompt is used only after a click and dismissal keeps the guide (9.8s)"
       },
       {
         "index": 13,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:79:1 › Not now keeps the contextual offer dismissed across reloads (6.1s)"
+        "title": "tests\\e2e\\install.spec.ts:80:1 › Not now keeps the contextual offer dismissed across reloads (6.4s)"
       },
       {
         "index": 14,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:32:1 › a demo rider can create and reopen a ride (11.0s)"
+        "title": "tests\\e2e\\journey.spec.ts:41:1 › a demo rider can create and reopen a ride (16.0s)"
       },
       {
         "index": 15,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:94:1 › acceptance consumes the event without claiming installation (1.6s)"
+        "title": "tests\\e2e\\install.spec.ts:95:1 › acceptance consumes the event without claiming installation (1.9s)"
       },
       {
         "index": 16,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:106:1 › appinstalled wins over a late prompt outcome and later offers (1.4s)"
+        "title": "tests\\e2e\\install.spec.ts:107:1 › appinstalled wins over a late prompt outcome and later offers (2.1s)"
       },
       {
         "index": 17,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:118:1 › a failed browser prompt keeps manual steps and browser access (2.1s)"
+        "title": "tests\\e2e\\install.spec.ts:119:1 › a failed browser prompt keeps manual steps and browser access (6.9s)"
       },
       {
         "index": 18,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:130:1 › an emulated iOS standalone launch opens the workspace and suppresses installation (2.3s)"
+        "title": "tests\\e2e\\journey.spec.ts:63:1 › a host can accept a request, stay in the pool or confirm leaving (14.7s)"
       },
       {
         "index": 19,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:142:1 › a keyboard user can resume the selected tutorial and switch devices (2.1s)"
+        "title": "tests\\e2e\\install.spec.ts:131:1 › an emulated iOS standalone launch opens the workspace and suppresses installation (2.3s)"
       },
       {
         "index": 20,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:161:1 › a horizontal swipe moves one step and vertical scrolling leaves the guide alone (1.7s)"
+        "title": "tests\\e2e\\install.spec.ts:143:1 › a keyboard user can resume the selected tutorial and switch devices (3.0s)"
       },
       {
         "index": 21,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:52:1 › a host can review and accept an incoming request (11.3s)"
+        "title": "tests\\e2e\\install.spec.ts:173:1 › a horizontal swipe moves one step and vertical scrolling leaves the guide alone (2.0s)"
       },
       {
         "index": 22,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /welcome (2.7s)"
+        "title": "tests\\e2e\\install.spec.ts:194:1 › install skip link and long device choices stay usable on a short phone (2.4s)"
       },
       {
         "index": 23,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /install (2.3s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /welcome (2.8s)"
       },
       {
         "index": 24,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /app (2.2s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /install (2.7s)"
       },
       {
         "index": 25,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /share/LOCALDEMO12345678 (2.2s)"
+        "title": "tests\\e2e\\journey.spec.ts:89:1 › an offline join stays in review until the rider retries (10.9s)"
       },
       {
         "index": 26,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:56:3 › sign-in controls are reachable at 844×390 with 100% text (2.6s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /app (2.4s)"
       },
       {
         "index": 27,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:63:1 › an offline join stays in review until the rider retries (10.2s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /share/LOCALDEMO12345678 (2.1s)"
       },
       {
         "index": 28,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:56:3 › sign-in controls are reachable at 768×1024 with 200% text (2.2s)"
+        "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 844×390 with 100% text (2.8s)"
       },
       {
         "index": 29,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:88:1 › a short phone can reach the ride setup choices and review a match (12.3s)"
+        "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 768×1024 with 200% text (3.0s)"
       },
       {
         "index": 30,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:78:1 › a rider can publish, manage and cancel a scheduled trip (16.5s)"
+        "title": "tests\\e2e\\journey.spec.ts:104:1 › a rider can publish, manage and cancel a scheduled trip (24.5s)"
       },
       {
         "index": 31,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:116:1 › ride tabs and the cancellation dialog stay usable by keyboard after rotation (14.7s)"
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 320×640 (15.3s)"
       },
       {
         "index": 32,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (8.8s)"
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (14.8s)"
       },
       {
         "index": 33,
         "status": "passed",
-        "title": "tests\\e2e\\visual.spec.ts:3:1 › public desktop hero (2.5s)"
+        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (9.3s)"
       },
       {
         "index": 34,
         "status": "passed",
-        "title": "tests\\e2e\\visual.spec.ts:13:1 › mobile onboarding and installation guide (3.5s)"
+        "title": "tests\\e2e\\responsive.spec.ts:156:1 › a short phone can reach the ride setup choices and review a match (12.8s)"
       },
       {
         "index": 35,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:56:1 › a demo rider can complete onboarding and reach rides and profile (8.1s)"
+        "title": "tests\\e2e\\sparo.spec.ts:56:1 › a demo rider can complete onboarding and reach rides and profile (9.3s)"
       },
       {
         "index": 36,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:90:1 › the family share route stays read-only and hides exact trip data (2.0s)"
+        "title": "tests\\e2e\\sparo.spec.ts:90:1 › the family share route stays read-only and hides exact trip data (2.7s)"
       },
       {
         "index": 37,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (2.1s)"
+        "title": "tests\\e2e\\responsive.spec.ts:184:1 › ride tabs and the cancellation dialog stay usable by keyboard after rotation (11.7s)"
       },
       {
         "index": 38,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:112:1 › an unknown route offers a working way back to Sparo (2.0s)"
+        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (1.5s)"
       },
       {
         "index": 39,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:120:1 › desktop ride links open the rider workspace (1.6s)"
+        "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (1.9s)"
       },
       {
         "index": 40,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:128:1 › captures the installation guide and desktop workspace (17.3s)"
+        "title": "tests\\e2e\\sparo.spec.ts:127:1 › desktop ride links open the rider workspace (2.1s)"
+      },
+      {
+        "index": 41,
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:135:1 › captures the installation guide and desktop workspace (6.9s)"
+      },
+      {
+        "index": 42,
+        "status": "passed",
+        "title": "tests\\e2e\\visual.spec.ts:4:1 › public desktop hero (2.1s)"
+      },
+      {
+        "index": 43,
+        "status": "passed",
+        "title": "tests\\e2e\\visual.spec.ts:14:1 › mobile onboarding and installation guide (2.8s)"
       }
     ]
   },
   "edge": {
     "counts": {
-      "passed": 38,
-      "failed": 0,
+      "passed": 37,
+      "failed": 4,
       "skipped": 2
     },
     "tests": [
       {
         "index": 1,
         "status": "passed",
-        "title": "tests\\e2e\\coordination.spec.ts:4:1 › a host coordinates a cab, chat, fare and safety in the demo ride (24.8s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /welcome (8.1s)"
       },
       {
         "index": 2,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /welcome (5.8s)"
+        "title": "tests\\e2e\\coordination.spec.ts:5:1 › a host coordinates a cab, chat, fare and safety in the demo ride (40.2s)"
       },
       {
         "index": 3,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /install (3.0s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /install (3.6s)"
       },
       {
         "index": 4,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /app (3.0s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /app (3.0s)"
       },
       {
         "index": 5,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /share/LOCALDEMO12345678 (5.3s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /share/LOCALDEMO12345678 (5.6s)"
       },
       {
         "index": 6,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /unavailable-route (2.1s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:17:3 › accessibility: /unavailable-route (2.7s)"
       },
       {
         "index": 7,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:24:1 › accessibility: signed-in rider navigation and profile (6.6s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:24:1 › accessibility: signed-in rider navigation and profile (7.8s)"
       },
       {
         "index": 8,
         "status": "passed",
-        "title": "tests\\e2e\\coordination.spec.ts:59:1 › a host can cancel an unmatched live pool (13.7s)"
+        "title": "tests\\e2e\\accessibility.spec.ts:45:1 › accessibility: ride preferences and match review (19.6s)"
       },
       {
         "index": 9,
         "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:37:1 › accessibility: ride preferences and match review (14.3s)"
+        "title": "tests\\e2e\\coordination.spec.ts:169:1 › a host can decline a request and cancel an unmatched live pool (12.8s)"
       },
       {
         "index": 10,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:31:1 › manual device guide, navigation, replay and local QR (3.4s)"
+        "title": "tests\\e2e\\install.spec.ts:32:1 › manual device guide, navigation, replay and local QR (4.6s)"
       },
       {
         "index": 11,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:4:1 › a demo rider reviews a match and requests to join (13.1s)"
+        "title": "tests\\e2e\\journey.spec.ts:5:1 › a demo rider reviews a match and requests to join (12.5s)"
       },
       {
         "index": 12,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:62:1 › native prompt is used only after a click and dismissal keeps the guide (4.4s)"
+        "title": "tests\\e2e\\install.spec.ts:63:1 › native prompt is used only after a click and dismissal keeps the guide (3.9s)"
       },
       {
         "index": 13,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:79:1 › Not now keeps the contextual offer dismissed across reloads (5.1s)"
+        "title": "tests\\e2e\\install.spec.ts:80:1 › Not now keeps the contextual offer dismissed across reloads (4.6s)"
       },
       {
         "index": 14,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:94:1 › acceptance consumes the event without claiming installation (1.7s)"
+        "title": "tests\\e2e\\install.spec.ts:95:1 › acceptance consumes the event without claiming installation (1.6s)"
       },
       {
         "index": 15,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:32:1 › a demo rider can create and reopen a ride (20.6s)"
+        "title": "tests\\e2e\\journey.spec.ts:41:1 › a demo rider can create and reopen a ride (15.1s)"
       },
       {
         "index": 16,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:106:1 › appinstalled wins over a late prompt outcome and later offers (1.5s)"
+        "title": "tests\\e2e\\install.spec.ts:107:1 › appinstalled wins over a late prompt outcome and later offers (1.6s)"
       },
       {
         "index": 17,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:118:1 › a failed browser prompt keeps manual steps and browser access (1.9s)"
+        "title": "tests\\e2e\\install.spec.ts:119:1 › a failed browser prompt keeps manual steps and browser access (2.3s)"
       },
       {
         "index": 18,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:130:1 › an emulated iOS standalone launch opens the workspace and suppresses installation (16.7s)"
+        "title": "tests\\e2e\\install.spec.ts:131:1 › an emulated iOS standalone launch opens the workspace and suppresses installation (13.4s)"
       },
       {
         "index": 19,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:142:1 › a keyboard user can resume the selected tutorial and switch devices (2.5s)"
+        "title": "tests\\e2e\\journey.spec.ts:63:1 › a host can accept a request, stay in the pool or confirm leaving (15.7s)"
       },
       {
         "index": 20,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:52:1 › a host can review and accept an incoming request (12.7s)"
+        "title": "tests\\e2e\\install.spec.ts:143:1 › a keyboard user can resume the selected tutorial and switch devices (2.8s)"
       },
       {
         "index": 21,
         "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:161:1 › a horizontal swipe moves one step and vertical scrolling leaves the guide alone (1.5s)"
+        "title": "tests\\e2e\\install.spec.ts:173:1 › a horizontal swipe moves one step and vertical scrolling leaves the guide alone (5.9s)"
       },
       {
         "index": 22,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /welcome (2.5s)"
+        "title": "tests\\e2e\\install.spec.ts:194:1 › install skip link and long device choices stay usable on a short phone (1.5s)"
       },
       {
         "index": 23,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /install (2.2s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /welcome (2.3s)"
       },
       {
         "index": 24,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /app (2.2s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /install (2.0s)"
       },
       {
         "index": 25,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /share/LOCALDEMO12345678 (2.5s)"
+        "title": "tests\\e2e\\journey.spec.ts:89:1 › an offline join stays in review until the rider retries (11.0s)"
       },
       {
         "index": 26,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:63:1 › an offline join stays in review until the rider retries (12.7s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /app (2.2s)"
       },
       {
         "index": 27,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:56:3 › sign-in controls are reachable at 844×390 with 100% text (2.9s)"
+        "title": "tests\\e2e\\responsive.spec.ts:40:3 › responsive layouts: /share/LOCALDEMO12345678 (3.0s)"
       },
       {
         "index": 28,
-        "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:56:3 › sign-in controls are reachable at 768×1024 with 200% text (2.9s)"
+        "status": "failed",
+        "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 844×390 with 100% text (33.3s)"
       },
       {
         "index": 29,
-        "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:88:1 › a short phone can reach the ride setup choices and review a match (11.5s)"
+        "status": "failed",
+        "title": "tests\\e2e\\journey.spec.ts:104:1 › a rider can publish, manage and cancel a scheduled trip (1.0m)"
       },
       {
         "index": 30,
         "status": "passed",
-        "title": "tests\\e2e\\journey.spec.ts:78:1 › a rider can publish, manage and cancel a scheduled trip (12.9s)"
+        "title": "tests\\e2e\\responsive.spec.ts:58:3 › sign-in controls are reachable at 768×1024 with 200% text (7.3s)"
       },
       {
         "index": 31,
         "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:116:1 › ride tabs and the cancellation dialog stay usable by keyboard after rotation (14.1s)"
+        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (7.3s)"
       },
       {
         "index": 32,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (10.5s)"
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 320×640 (21.8s)"
       },
       {
         "index": 33,
-        "status": "skipped",
-        "title": "tests\\e2e\\visual.spec.ts:3:1 › public desktop hero"
+        "status": "passed",
+        "title": "tests\\e2e\\sparo.spec.ts:56:1 › a demo rider can complete onboarding and reach rides and profile (17.3s)"
       },
       {
         "index": 34,
-        "status": "skipped",
-        "title": "tests\\e2e\\visual.spec.ts:13:1 › mobile onboarding and installation guide"
+        "status": "failed",
+        "title": "tests\\e2e\\responsive.spec.ts:101:3 › mobile ride setup keeps actions in view at 375×740 (1.3m)"
       },
       {
         "index": 35,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:56:1 › a demo rider can complete onboarding and reach rides and profile (8.0s)"
+        "title": "tests\\e2e\\sparo.spec.ts:90:1 › the family share route stays read-only and hides exact trip data (5.5s)"
       },
       {
         "index": 36,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:90:1 › the family share route stays read-only and hides exact trip data (2.8s)"
+        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (2.8s)"
       },
       {
         "index": 37,
-        "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (2.0s)"
+        "status": "failed",
+        "title": "tests\\e2e\\sparo.spec.ts:119:1 › an unknown route offers a working way back to Sparo (32.2s)"
       },
       {
         "index": 38,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:112:1 › an unknown route offers a working way back to Sparo (1.9s)"
+        "title": "tests\\e2e\\sparo.spec.ts:127:1 › desktop ride links open the rider workspace (6.1s)"
       },
       {
         "index": 39,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:120:1 › desktop ride links open the rider workspace (1.8s)"
+        "title": "tests\\e2e\\sparo.spec.ts:135:1 › captures the installation guide and desktop workspace (7.5s)"
       },
       {
         "index": 40,
+        "status": "skipped",
+        "title": "tests\\e2e\\visual.spec.ts:4:1 › public desktop hero"
+      },
+      {
+        "index": 41,
+        "status": "skipped",
+        "title": "tests\\e2e\\visual.spec.ts:14:1 › mobile onboarding and installation guide"
+      },
+      {
+        "index": 42,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:126:1 › captures the installation guide and desktop workspace (5.8s)"
+        "title": "tests\\e2e\\responsive.spec.ts:156:1 › a short phone can reach the ride setup choices and review a match (16.4s)"
+      },
+      {
+        "index": 43,
+        "status": "passed",
+        "title": "tests\\e2e\\responsive.spec.ts:184:1 › ride tabs and the cancellation dialog stay usable by keyboard after rotation (17.3s)"
       }
     ]
   },
   "localHttp": {
     "counts": {
-      "passed": 10,
+      "passed": 12,
       "failed": 0,
       "skipped": 0
     },
@@ -427,116 +457,62 @@
       {
         "index": 1,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:37:1 › a saved session can retry a failed profile load without another OTP (4.1s)"
+        "title": "tests\\integration\\recovery.spec.ts:38:1 › a saved session can retry a failed profile load without another OTP (3.9s)"
       },
       {
         "index": 2,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:44:1 › a conflicting draft is reviewed before any overwrite (4.0s)"
+        "title": "tests\\integration\\recovery.spec.ts:45:1 › a conflicting draft is reviewed before any overwrite (3.2s)"
       },
       {
         "index": 3,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:67:1 › choosing local edits submits them once against the reviewed version (5.8s)"
+        "title": "tests\\integration\\recovery.spec.ts:68:1 › choosing local edits submits them once against the reviewed version (4.1s)"
       },
       {
         "index": 4,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:100:1 › a failed autosave waits for a rider retry and keeps the original mutation ID (6.7s)"
+        "title": "tests\\integration\\recovery.spec.ts:101:1 › a failed autosave waits for a rider retry and keeps the original mutation ID (6.2s)"
       },
       {
         "index": 5,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:126:1 › road preview keeps confirmed pins, and a rejected join can search again (8.2s)"
+        "title": "tests\\integration\\recovery.spec.ts:127:1 › road preview keeps confirmed pins, and a rejected join can search again (7.9s)"
       },
       {
         "index": 6,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:148:1 › unconfirmed join survives a screen change and sends only the original command on retry (8.4s)"
+        "title": "tests\\integration\\recovery.spec.ts:149:1 › unconfirmed join survives a screen change and sends only the original command on retry (7.8s)"
       },
       {
         "index": 7,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:174:1 › a failed rides request can recover in place (2.5s)"
+        "title": "tests\\integration\\recovery.spec.ts:181:1 › a failed rides request can recover in place (3.5s)"
       },
       {
         "index": 8,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:186:1 › manual pins require valid coordinates and a service check, with editable stops offline from maps (6.5s)"
+        "title": "tests\\integration\\recovery.spec.ts:193:1 › manual pins require valid coordinates and a service check, with editable stops offline from maps (7.5s)"
       },
       {
         "index": 9,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:222:1 › a pin outside the service area cannot be confirmed (4.4s)"
+        "title": "tests\\integration\\recovery.spec.ts:243:1 › a pin outside the service area cannot be confirmed (5.1s)"
       },
       {
         "index": 10,
         "status": "passed",
-        "title": "tests\\integration\\recovery.spec.ts:233:1 › a failed draft read protects saved edits through recovery, reload and confirmed clearing (5.9s)"
-      }
-    ]
-  },
-  "finalPublicChecks": {
-    "counts": {
-      "passed": 11,
-      "failed": 0,
-      "skipped": 0
-    },
-    "tests": [
-      {
-        "index": 1,
-        "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /welcome (14.5s)"
-      },
-      {
-        "index": 2,
-        "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:31:1 › manual device guide, navigation, replay and local QR (13.8s)"
-      },
-      {
-        "index": 3,
-        "status": "passed",
-        "title": "tests\\e2e\\install.spec.ts:62:1 › native prompt is used only after a click and dismissal keeps the guide (17.4s)"
-      },
-      {
-        "index": 4,
-        "status": "passed",
-        "title": "tests\\e2e\\accessibility.spec.ts:16:3 › accessibility: /install (8.6s)"
-      },
-      {
-        "index": 5,
-        "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /welcome (5.6s)"
-      },
-      {
-        "index": 6,
-        "status": "passed",
-        "title": "tests\\e2e\\responsive.spec.ts:39:3 › responsive layouts: /install (10.5s)"
-      },
-      {
-        "index": 7,
-        "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:21:1 › renders desktop, tablet, and phone entry points (16.8s)"
-      },
-      {
-        "index": 8,
-        "status": "passed",
-        "title": "tests\\e2e\\visual.spec.ts:3:1 › public desktop hero (5.3s)"
-      },
-      {
-        "index": 9,
-        "status": "passed",
-        "title": "tests\\e2e\\visual.spec.ts:13:1 › mobile onboarding and installation guide (4.5s)"
-      },
-      {
-        "index": 10,
-        "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:103:1 › the public walkthrough switches between real demo previews (2.0s)"
+        "title": "tests\\integration\\recovery.spec.ts:254:1 › a failed draft read protects saved edits through recovery, reload and confirmed clearing (9.7s)"
       },
       {
         "index": 11,
         "status": "passed",
-        "title": "tests\\e2e\\sparo.spec.ts:128:1 › captures the installation guide and desktop workspace (9.4s)"
+        "title": "tests\\integration\\recovery.spec.ts:293:1 › completed ride settlement and privacy dialogs can be reviewed without submitting (9.5s)"
+      },
+      {
+        "index": 12,
+        "status": "passed",
+        "title": "tests\\integration\\recovery.spec.ts:367:1 › a host can review a replacement route and consent before leaving becomes available (6.2s)"
       }
     ]
   }

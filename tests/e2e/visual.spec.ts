@@ -1,3 +1,4 @@
+import { chooseOption } from "./helpers"
 import { expect, test } from "@playwright/test"
 
 test("public desktop hero", async ({ page, browserName }) => {
@@ -19,8 +20,8 @@ test("mobile onboarding and installation guide", async ({ page, browserName }) =
   await page.evaluate(() => document.fonts.ready)
   await expect(page).toHaveScreenshot("onboarding-mobile.png", { animations: "disabled" })
   await page.goto("/install")
-  await expect(page.locator('option[value="auto"]')).toContainText("Desktop")
-  await page.getByLabel("Device and browser").selectOption("iphone-safari")
+  await expect(page.getByLabel("Device and browser")).toContainText("Desktop")
+  await chooseOption(page.getByLabel("Device and browser"), "iPhone · Safari")
   await page.getByRole("button", { name: "Next step" }).click()
   await expect(page.getByRole("heading", { name: "Open the Share menu" })).toBeInViewport()
   await page.evaluate(() => document.fonts.ready)

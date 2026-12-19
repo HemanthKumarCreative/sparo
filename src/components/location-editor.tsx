@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { pointSchema, type Point, type LocationDraft } from "@costride/shared";
+import { pointSchema, type Point } from "../contracts/schemas";
+import { type LocationDraft } from "../contracts/locations";
 import type { MapConfig } from "../../map-config.mjs";
 import { ApiError } from "../lib/api";
 import {
@@ -9,8 +10,8 @@ import {
   locationErrorText,
   type Observation,
 } from "../lib/location";
-import type { useRiderSession } from "../lib/use-rider-session";
-import { Button, FormField, Status } from "./ui";
+import type { RiderSession } from "../lib/use-rider-session";
+import { Button, FieldErrorSummary, focusFormErrors, FormField, Status } from "./ui";
 import { LocationMap } from "./location-map";
 import { PlaceCredits } from "./place-credits";
 import { useAutomaticPickup } from "../lib/use-automatic-pickup";
@@ -29,7 +30,11 @@ function CoordinateEntry({ disabled, onEdit, onChoose }: {
   onEdit: () => void
   onChoose: (point: Point) => void
 }) {
-  const [error, setError] = useState("")
+  const [errors, setErrors] = useState<Partial<Record<keyof Point, string>>>({})
+  const fields = [
+    { name: "lat", label: "Latitude", range: "−90 to 90" },
+    { name: "lng", label: "Longitude", range: "−180 to 180" },
+  ] as const
   const details = useRef<HTMLDetailsElement>(null)
   return (
     <details ref={details} className="coordinate-entry">
@@ -43,23 +48,42 @@ function CoordinateEntry({ disabled, onEdit, onChoose }: {
         }
         const result = pointSchema.safeParse({ lat: decimal("lat"), lng: decimal("lng") })
         if (!result.success) {
-          setError("Enter latitude from −90 to 90 and longitude from −180 to 180 in decimal degrees.")
+          const next: typeof errors = {}
+          for (const { name, label, range } of fields) {
+            if (result.error.issues.some(issue => issue.path[0] === name)) {
+              next[name] = `Enter ${label.toLowerCase()} from ${range} in decimal degrees.`
+            }
+          }
+          setErrors(next)
+          focusFormErrors(event.currentTarget)
           return
         }
-        setError("")
+        setErrors({})
         onChoose(result.data)
         if (details.current) {
           details.current.open = false
           details.current.querySelector("summary")?.focus()
         }
       }}>
-        <FormField id="manual-lat" label="Latitude" hint="−90 to 90">
-          <input id="manual-lat" name="lat" maxLength={24} aria-describedby="manual-lat-help" disabled={disabled} />
-        </FormField>
-        <FormField id="manual-lng" label="Longitude" hint="−180 to 180">
-          <input id="manual-lng" name="lng" maxLength={24} aria-describedby="manual-lng-help" disabled={disabled} />
-        </FormField>
-        {error && <Status error>{error}</Status>}
+        <FieldErrorSummary fields={fields.map(({ name, label }) => ({
+          id: `manual-${name}`, label, error: errors[name],
+        }))} />
+        {fields.map(({ name, label, range }) => (
+          <FormField key={name} id={`manual-${name}`} label={label} hint={range} error={errors[name] ?? ""}>
+            <input
+              id={`manual-${name}`}
+              name={name}
+              inputMode="decimal"
+              maxLength={24}
+              aria-invalid={!!errors[name]}
+              aria-describedby={`manual-${name}-help`}
+              disabled={disabled}
+              onChange={() => {
+                if (errors[name]) setErrors(current => ({ ...current, [name]: "" }))
+              }}
+            />
+          </FormField>
+        ))}
         <Button type="submit" emphasis="outline" disabled={disabled}>Use coordinates</Button>
       </form>
     </details>
@@ -80,7 +104,7 @@ export function LocationEditor({
   value: LocationDraft;
   onChange: (next: LocationDraft) => void;
   config: MapConfig | null;
-  session: ReturnType<typeof useRiderSession>;
+  session: RiderSession;
   automaticLocationAttempted: RefObject<boolean>;
   /** Camera context for an unset drop — never applied as the drop pin. */
   mapBias?: Point | null;
@@ -138,7 +162,7 @@ export function LocationEditor({
   const alive = useRef(true);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchGroup = useRef<HTMLDivElement>(null);
-  const pointSummary = useRef<HTMLParagraphElement>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
   const flight = useRef(false);
   current.current = value;
   change.current = onChange;
@@ -409,6 +433,17 @@ export function LocationEditor({
     !!value.point &&
     !locked &&
     area === "inside"
+  useEffect(() => {
+    const bar = confirmation.current
+    const main = bar?.closest(".rider-app-main")
+    if (!canConfirm || menuOpen || !bar || !main || main.clientHeight < 400 ||
+        bar.querySelector("details[open]") || value.source !== "SEARCH") return
+    // After choosing a search result, keep the full pin and confirmation within
+    // reach, without shifting the map during a drag or a GPS update.
+    const overflow = bar.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom
+    if (overflow > 0) main.scrollBy({ top: overflow + 8, behavior: "instant" })
+  }, [canConfirm, menuOpen, value.source])
+
   const detailsActive =
     !!value.point ||
     !!locateError ||
@@ -422,7 +457,7 @@ export function LocationEditor({
   const detailsBlock = (
     <>
       {/* MapLibre already shows gesture hints; centre pin is the drag affordance. */}
-      <p ref={pointSummary} tabIndex={-1} className="sr-only">
+      <p className="sr-only">
         {value.point
           ? pinLabel
           : `Search for a ${label}, use current location, or drag the map under the pin.`}
@@ -481,7 +516,7 @@ export function LocationEditor({
       ) : null}
 
       {value.point ? (
-        <div className="location-confirm-bar location-confirm-bar-sticky">
+        <div ref={confirmation} className="location-confirm-bar location-confirm-bar-sticky">
           <div className="location-pin-summary" role="status">
             <p className="location-pin-title">{pinLines.primary}</p>
             {value.source === "MANUAL" && placeName && (
@@ -520,6 +555,7 @@ export function LocationEditor({
     <div
       data-menu-open={menuOpen || undefined}
       data-without-map={!config || undefined}
+      data-has-pin={!!value.point || undefined}
       className="location-sheet"
     >
       <h2 className="mb-1 text-[1.4rem] max-md:sr-only">
@@ -530,7 +566,7 @@ export function LocationEditor({
         <div className="location-search-region">
           {searchBlock}
           {!value.point && !menuOpen && <p className="field-help stop-hint">
-            {kind === "pickup" ? "Choose a meeting point you can describe, like a terminal exit." : "Try a station, airport or a nearby landmark."}
+            {kind === "pickup" ? "Choose a meeting point, like a terminal exit." : "Try an airport, station or landmark."}
           </p>}
           <CoordinateEntry disabled={locked} onEdit={automatic.cancel} onChoose={(point) => choose(point, "MANUAL")} />
           {!config && kind === "pickup" && (

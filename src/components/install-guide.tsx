@@ -7,9 +7,10 @@ import {
   type GuideFocus,
   type GuideId,
 } from "../lib/pwa-guide"
+import { copyText } from "../lib/clipboard"
 import { BrandMark } from "./brand"
 import { usePwaInstall } from "./pwa-install-provider"
-import { Icon } from "./workspace-ui"
+import { Icon } from "./icon"
 import {
   Select,
   SelectContent,
@@ -96,9 +97,10 @@ function BrowserIllustration({
   )
 }
 
-export function InstallGuide() {
+export function InstallGuide({ initialGuide }: { initialGuide: GuideId }) {
   const install = usePwaInstall()
-  const [detected, setDetected] = useState<GuideId | null>(null)
+  const [detected, setDetected] = useState(initialGuide)
+  const [restored, setRestored] = useState(false)
   const [choice, setChoice] = useState<GuideId | "auto">("auto")
   const [index, setIndex] = useState(0)
   const [link, setLink] = useState("")
@@ -135,21 +137,21 @@ export function InstallGuide() {
       /* Private browsing or a stale entry can start at step one. */
     }
     setLink(window.location.origin + "/install")
+    setRestored(true)
   }, [])
   useEffect(() => {
-    if (!detected) return
+    if (!restored) return
     try {
       sessionStorage.setItem(guideStorageKey, JSON.stringify({ choice, index }))
     } catch {
       /* Optional. */
     }
-  }, [detected, choice, index])
-  const automaticLabel = detected ? installGuides[detected].label : ""
+  }, [restored, choice, index])
+  const automaticLabel = installGuides[detected].label
   const id = choice === "auto" ? detected : choice
-  const guide = id ? installGuides[id] : null
-  const step = guide?.steps[index]
+  const guide = installGuides[id]
+  const step = guide.steps[index]
   const move = (next: number) => {
-    if (!guide) return
     setIndex(Math.max(0, Math.min(next, guide.steps.length - 1)))
     const bar = progress.current
     if (bar && bar.getBoundingClientRect().top < 0)
@@ -157,10 +159,11 @@ export function InstallGuide() {
   }
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(link)
+      await copyText(link)
       setFeedback("Guide link copied.")
     } catch {
-      setFeedback("Copy is unavailable. Select the guide link to copy it.")
+      document.querySelector<HTMLInputElement>("#guide-link")?.select()
+      setFeedback("Copy is unavailable. Copy the selected guide link manually.")
     }
   }
   const showQr = async () => {
@@ -184,6 +187,7 @@ export function InstallGuide() {
 
   return (
     <div className="install-page">
+      <a className="sparo-skip-link" href="#main">Skip to main content</a>
       <header className="site-header-public">
         <div className="site-shell public-header-inner">
           <a className="public-brand" href="/welcome">
@@ -194,7 +198,7 @@ export function InstallGuide() {
           </a>
         </div>
       </header>
-      <main id="main" className="site-shell install-main">
+      <main id="main" tabIndex={-1} className="site-shell install-main">
         <div className="section-intro">
           <p className="section-label">Installation guide</p>
           <h1>Keep Sparo close.</h1>

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test"
 import QRCode from "qrcode"
 import sharp from "sharp"
-import { completeDemoOnboarding } from "./helpers"
+import { expectTouchLayout } from "./screen-checks"
+import { chooseOption, completeDemoOnboarding } from "./helpers"
 
 // Only the browser events are simulated. The guide and app use their normal provider.
 async function offerInstall(page: Page, outcome: "accepted" | "dismissed" | "installed-first" | "unavailable") {
@@ -32,7 +33,7 @@ test("manual device guide, navigation, replay and local QR", async ({ page }) =>
   await page.goto("/install?ignored=not-in-qr#private-fragment")
   await expect(page.getByRole("heading", { name: "Keep Sparo close." })).toBeVisible()
   await expect(progress(page)).toBeVisible()
-  await page.getByLabel("Device and browser").selectOption("iphone-safari")
+  await chooseOption(page.getByLabel("Device and browser"), "iPhone · Safari")
   await expect(page.getByRole("heading", { name: "Open Sparo in Safari" })).toBeVisible()
   await page.getByRole("button", { name: "Next step" }).click()
   await expect(page.getByRole("heading", { name: "Open the Share menu" })).toBeVisible()
@@ -61,7 +62,7 @@ test("manual device guide, navigation, replay and local QR", async ({ page }) =>
 
 test("native prompt is used only after a click and dismissal keeps the guide", async ({ page, browserName }) => {
   await openGuide(page)
-  if (browserName === "chromium") await expect(page.locator('option[value="auto"]')).toContainText("Desktop")
+  if (browserName === "chromium") await expect(page.getByLabel("Device and browser")).toContainText("Desktop")
   await offerInstall(page, "dismissed")
   await expect(installButton(page)).toBeVisible()
   await expect(page.locator("body")).not.toHaveAttribute("data-prompted", "yes")
@@ -142,17 +143,28 @@ test("an emulated iOS standalone launch opens the workspace and suppresses insta
 test("a keyboard user can resume the selected tutorial and switch devices", async ({ page }) => {
   await openGuide(page)
   const device = page.getByLabel("Device and browser")
-  await device.selectOption("iphone-safari")
+  await device.press("Enter")
+  await expect(page.getByRole("option", { name: /Auto/ })).toBeFocused()
+  await page.keyboard.press("i")
+  await expect(page.getByRole("option", { name: "iPhone · Safari" })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(device).toBeFocused()
   await page.getByRole("button", { name: "Next step" }).press("Enter")
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "2")
   await page.reload()
-  await expect(device).toHaveValue("iphone-safari")
+  await expect(device).toHaveText("iPhone · Safari")
   await expect(page.getByRole("heading", { name: "Open the Share menu" })).toBeVisible()
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "2")
   await page.getByRole("button", { name: "Previous" }).press("Space")
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "1")
   await page.getByRole("button", { name: "Next step" }).press("Enter")
-  await device.selectOption("android-chrome")
+  await device.press("Space")
+  await expect(page.getByRole("option", { name: "iPhone · Safari" })).toBeFocused()
+  await page.keyboard.press("Home")
+  await expect(page.getByRole("option", { name: /Auto/ })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("option", { name: "Android · Chrome" })).toBeFocused()
+  await page.keyboard.press("Enter")
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "1")
   await expect(page.getByRole("heading", { name: "Open Sparo in Chrome" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled()
@@ -161,7 +173,7 @@ test("a keyboard user can resume the selected tutorial and switch devices", asyn
 test("a horizontal swipe moves one step and vertical scrolling leaves the guide alone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await openGuide(page)
-  await page.getByLabel("Device and browser").selectOption("iphone-safari")
+  await chooseOption(page.getByLabel("Device and browser"), "iPhone · Safari")
   const illustration = page.locator(".guide-visual")
   await expect(illustration).toBeVisible()
   // Exercise the touch handler in desktop browsers without relying on native touch hardware.
@@ -177,4 +189,28 @@ test("a horizontal swipe moves one step and vertical scrolling leaves the guide 
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "2")
   await swipe(100, 0)
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "1")
+})
+
+test("install skip link and long device choices stay usable on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await openGuide(page)
+  await page.keyboard.press("Tab")
+  const skip = page.getByRole("link", { name: "Skip to main content" })
+  await expect(skip).toBeFocused()
+  await skip.press("Enter")
+  await expect(page.getByRole("main")).toBeFocused()
+  const device = page.getByRole("combobox", { name: "Device and browser" })
+  await device.click()
+  const label = "iPhone or iPad · Other browser"
+  const option = page.getByRole("option", { name: label })
+  await expect(option).toBeVisible()
+  await expectTouchLayout(page, "open guide menu")
+  await option.click()
+  await expect(device).toHaveText(label)
+  await expect(device).toBeFocused()
+  const text = device.locator('[data-slot="select-value"]')
+  await expect(text).toBeVisible()
+  expect(await text.evaluate(el =>
+    el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+  )).toBe(true)
 })

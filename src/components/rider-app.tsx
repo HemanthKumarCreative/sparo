@@ -4,9 +4,9 @@ import type { MapConfig } from "../../map-config.mjs"
 import { cn } from "@/lib/utils"
 import { useRiderSession } from "../lib/use-rider-session"
 import { Button, Status } from "./ui"
-import { ProfileForm } from "./profile-form"
-import { TripPlanner } from "./trip-planner"
-import { MyRides } from "./my-rides"
+import { MapCredits } from "./map-credits"
+import { hasCityOverview, overviewUrl } from "../lib/map-overview"
+import dynamic from "next/dynamic"
 import { Onboarding } from "./onboarding"
 import { PwaInstallHint } from "./pwa-install-hint"
 import { NetworkNotice } from "./network-notice"
@@ -15,19 +15,54 @@ import { BrandMark, BRAND_NAME } from "./brand"
 import { needsOnboarding } from "../lib/onboarding"
 import { isDemoMode } from "../lib/demo/mode"
 import { RouteIllustration } from "./route-illustration"
-import { InviteRecovery } from "./invite-recovery"
 import {
   hasRideDeepLink,
   readJoinRequestDeepLink,
   readPoolDeepLink,
 } from "../lib/ride-links"
 
+// Select the existing recovery message before hydration. The flag is only a
+// rendering hint. Do not expose session data, fetch a profile here or skip
+// validation in useRiderSession.
+const sessionHint = `try {
+  const saved = JSON.parse(localStorage.getItem("costride.auth.session"))
+  if (saved?.v === 1 && saved.expiresAt > Date.now() && typeof saved.token === "string") {
+    const script = document.currentScript
+    const link = /[?&](invite|pool|request)=[0-9a-f-]{36}(?:&|$)/i.test(location.search)
+    script.dataset.restoring = link ? "rides" : "trip"
+    if (script.dataset.overview && !link && innerWidth <= 488) {
+      const image = document.createElement("link")
+      image.rel = "preload"
+      image.as = "image"
+      image.fetchPriority = "high"
+      image.href = script.dataset.overview
+      document.head.appendChild(image)
+    }
+  }
+} catch {}`
+
+const loading = () => <p role="status">Loading…</p>
+const ProfileForm = dynamic(() => import("./profile-form").then(m => m.ProfileForm), { loading })
+const loadPlanner = () => import("./trip-planner").then(m => m.TripPlanner)
+const loadRides = () => import("./my-rides").then(m => m.MyRides)
+const TripPlanner = dynamic(loadPlanner, { loading })
+const MyRides = dynamic(loadRides, { loading })
+const InviteRecovery = dynamic(() => import("./invite-recovery").then(m => m.InviteRecovery))
+
 const tabButton = "rider-nav-button";
 
 export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const session = useRiderSession();
+  useEffect(() => {
+    if (!session.booting) return
+    // Fetch code alongside the session refresh. Private data and controls
+    // still require the validated profile below.
+    const load = hasRideDeepLink() ? loadRides : loadPlanner
+    void load().catch(() => { /* The route loader handles a retry. */ })
+  }, [session.booting])
   const [screen, setScreen] = useState<"profile" | "trip" | "rides">("trip"),
-    [tripOpened, setTripOpened] = useState(true),
+    [tripOpened, setTripOpened] = useState(false),
+    [profileOpened, setProfileOpened] = useState(false),
     [planFocus, setPlanFocus] = useState(0),
     [ridesOpened, setRidesOpened] = useState(false),
     [focusRideId, setFocusRideId] = useState<string | null>(null),
@@ -35,6 +70,10 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     [rideDetailOpen, setRideDetailOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const entryRouted = useRef(false)
+  const openProfile = () => {
+    setProfileOpened(true)
+    setScreen("profile")
+  }
   const hideAppTabs = screen === "rides" && rideDetailOpen
   const activeProfile =
     session.state === "ready" ? session.profile : null
@@ -52,7 +91,6 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     if (!inApp) return
     const main = document.getElementById("main")
     main?.scrollTo({ top: 0, behavior: "instant" })
-    if (screen === "profile") main?.querySelector<HTMLElement>(".profile-page h1")?.focus({ preventScroll: true })
   }, [screen, inApp])
 
   const openRides = useCallback((poolId?: string) => {
@@ -76,6 +114,15 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   }, [screen])
   useEffect(() => {
     if (!session.profile || needsOnboarding(session.profile)) {
+      if (entryRouted.current) {
+        setProfileOpened(false)
+        setTripOpened(false)
+        setRidesOpened(false)
+        setFocusRideId(null)
+        setDeepLinkNote("")
+        setRideDetailOpen(false)
+        setScreen("trip")
+      }
       entryRouted.current = false
       return
     }
@@ -97,6 +144,10 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       return
     }
     if (session.profile.pool_id) openRides()
+    else {
+      setScreen("trip")
+      setTripOpened(true)
+    }
   }, [session.profile, openRides])
   useEffect(() => {
     document.title = inApp
@@ -146,7 +197,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               type="button"
               className="rider-account ms-auto"
               aria-label={`Open profile for ${activeProfile.display_name}`}
-              onClick={() => setScreen("profile")}
+              onClick={openProfile}
             >
               <span className="avatar" aria-hidden="true">
                 {activeProfile.display_name.slice(0, 1).toUpperCase()}
@@ -159,7 +210,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         </div>
       </header>
 
-      {inApp ? (
+      {inApp && session.api ? (
         <>
           <main
             id="main"
@@ -184,13 +235,16 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               {session.state === "ready" && session.message && (
                 <Status error>{session.message}</Status>
               )}
-              <div hidden={screen !== "profile"}>
-                <ProfileForm
-                  key={activeProfile!.id}
-                  profile={activeProfile!}
-                  session={session}
-                />
-              </div>
+              {profileOpened && (
+                <div hidden={screen !== "profile"}>
+                  <ProfileForm
+                    active={screen === "profile"}
+                    key={activeProfile!.id}
+                    profile={activeProfile!}
+                    session={session}
+                  />
+                </div>
+              )}
               {tripOpened && (
                 <div hidden={screen !== "trip"}>
                   <TripPlanner
@@ -264,7 +318,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                     className={tabButton}
                     emphasis="ghost"
                     aria-current={screen === "profile" ? "page" : undefined}
-                    onClick={() => setScreen("profile")}
+                    onClick={openProfile}
                   >
                     <Icon name="person" />
                     <span>Your profile</span>
@@ -293,6 +347,32 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               aria-label="Get started"
               aria-busy={session.booting || undefined}
             >
+              {!isDemoMode() && (session.booting === null || session.booting ||
+                (session.state === "ready" && !session.profile && !session.message)) && (
+                <>
+                  <script
+                    suppressHydrationWarning
+                    data-restoring={session.booting === null ? undefined : hasRideDeepLink() ? "rides" : "trip"}
+                    data-overview={hasCityOverview(mapConfig) ? overviewUrl : undefined}
+                    dangerouslySetInnerHTML={{ __html: sessionHint }}
+                  />
+                  <div className="session-recovery preflight">
+                    <div className="resume-trip">
+                      <p role="status">Checking your session…</p>
+                      {mapConfig && hasCityOverview(mapConfig) && (
+                        <div className="resume-overview">
+                          <div className="resume-city" role="img" aria-label="Bengaluru overview" />
+                          <MapCredits config={mapConfig} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="resume-rides">
+                      <Status>Checking your session before opening this link. You can review the ride and any pending requests in My rides.</Status>
+                      <h1 className="rider-page-title">My rides</h1>
+                    </div>
+                  </div>
+                </>
+              )}
               {session.booting || (session.state === "ready" && !session.profile) ? (
                 <div className="session-recovery">
                   {session.message && !retrying ? (
@@ -301,7 +381,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                       <Status error>{session.message}</Status>
                       <Button type="button" onClick={async () => {
                         setRetrying(true)
-                        try { await session.refresh(true) } catch { /* The session supplies the error. */ }
+                        try { await (session.api ? session.refresh(true) : session.bootstrap()) } catch { /* The session supplies the error. */ }
                         finally { setRetrying(false) }
                       }}>Retry loading profile</Button>
                     </>

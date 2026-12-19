@@ -102,11 +102,23 @@ test("the family share route stays read-only and hides exact trip data", async (
 
 test("the public walkthrough switches between real demo previews", async ({ page }) => {
   await page.goto("/welcome")
+  const icon = page.locator(".preview-content:visible .preview-icon svg")
+  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
+  await expect(icon).toBeVisible()
+  const firstIcon = await icon.innerHTML()
   await expect(page.getByRole("img", { name: /route planner and destination map/ })).toBeVisible()
   await page.getByRole("button", { name: "Review matches" }).click()
+  await expect(page.getByRole("button", { name: "Review matches" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
   await expect(page.getByRole("img", { name: /compatible ride and its available seats/ })).toBeVisible()
+  const secondIcon = await icon.innerHTML()
+  expect(secondIcon).not.toEqual(firstIcon)
   await page.getByRole("button", { name: "Coordinate together" }).click()
+  await expect(page.getByRole("button", { name: "Review matches" })).toHaveAttribute("aria-pressed", "false")
+  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
   await expect(page.getByRole("img", { name: /created ride and its coordination tabs/ })).toBeVisible()
+  await expect(icon).toBeVisible()
+  expect(new Set([firstIcon, secondIcon, await icon.innerHTML()]).size).toBe(3)
 })
 
 test("an unknown route offers a working way back to Sparo", async ({ page }) => {

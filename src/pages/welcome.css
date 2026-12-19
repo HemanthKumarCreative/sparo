@@ -1,0 +1,8 @@
+/* Shared public pages. Keep workspace-only utilities out of these documents. */
+@import "../app/base.css" source(none);
+@import "../app/public-site.css";
+
+@source "./_document.tsx";
+@source "./welcome.tsx";
+@source "../components/{install-guide,pwa-install-provider,ui/select}.tsx";
+@source "../components/{brand-mark,icon,marketing-landing,product-preview,route-illustration,service-worker-register}.tsx";

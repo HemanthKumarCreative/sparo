@@ -1,9 +1,10 @@
 "use client"
+import { useBlockFollowUp } from "./blocks-panel"
 import { createId } from "@/lib/id"
 import { useState } from "react"
 import { otherRiders } from "../lib/rider-label"
 import type { MemberPool } from "@costride/shared"
-import type { useRiderSession } from "../lib/use-rider-session"
+import type { RiderSession } from "../lib/use-rider-session"
 import { errorText } from "../lib/api"
 import { Button, FormField, Status } from "./ui"
 import {
@@ -29,7 +30,7 @@ export function ReportHelp({
   active,
 }: {
   pool: MemberPool
-  session: ReturnType<typeof useRiderSession>
+  session: RiderSession
   active: boolean
 }) {
   const { api, state } = session
@@ -40,13 +41,17 @@ export function ReportHelp({
   const [note, setNote] = useState("")
   const [preserve, setPreserve] = useState(false)
   const [message, setMessage] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [saving, setBusy] = useState(false)
+  const followUp = useBlockFollowUp(session, active)
+  const busy = saving || followUp.blocking
   const coRiders = otherRiders(pool.riders, session.profile?.id)
-  const subjectId = coRiders.find(rider => rider.riderId === selection)?.riderId ?? ""
+  const subject = coRiders.find(rider => rider.riderId === selection)
+  const subjectId = subject?.riderId ?? ""
 
   const submit = async (alsoBlock: boolean) => {
-    if (!active || busy || state !== "ready" || !subjectId) return
+    if (!active || busy || state !== "ready" || !subject) return
     setBusy(true)
+    followUp.clear()
     setMessage("")
     try {
       await api.createReport(
@@ -59,20 +64,8 @@ export function ReportHelp({
         },
         createId(),
       )
-      let text =
-        "Report received for operator review. This does not connect you to emergency services."
-      if (alsoBlock) {
-        try {
-          const blocked = await api.block(subjectId, createId())
-          text += blocked.currentPoolRequiresReview
-            ? " Rider blocked. Review your shared ride if it is still active."
-            : " Rider blocked from future matches."
-        } catch {
-          text +=
-            " Block could not be applied; try again from Profile → Blocked riders."
-        }
-      }
-      setMessage(text)
+      setMessage("Report received for operator review. This does not connect you to emergency services.")
+      if (alsoBlock) await followUp.block(subjectId, subject.label)
       setNote("")
       setSubjectId("")
       setPreserve(false)
@@ -85,7 +78,6 @@ export function ReportHelp({
 
   return (
     <section aria-label="Safety and reporting" className="safety-section">
-      <h3>Safety and reporting</h3>
       <p className="field-help">
         Sparo does not provide staffed emergency response. For immediate
         danger, use your device&apos;s emergency call (for example 112 in
@@ -116,11 +108,11 @@ export function ReportHelp({
             error=""
           >
             <Select
-              value={subjectId || undefined}
+              value={subjectId}
               disabled={!active || busy}
               onValueChange={setSubjectId}
             >
-              <SelectTrigger id="report-subject">
+              <SelectTrigger id="report-subject" aria-describedby="report-subject-help">
                 <SelectValue placeholder="Select a co-rider" />
               </SelectTrigger>
               <SelectContent>
@@ -165,6 +157,7 @@ export function ReportHelp({
           >
             <textarea
               id="report-note"
+              aria-describedby="report-note-help"
               rows={3}
               maxLength={500}
               value={note}
@@ -185,7 +178,6 @@ export function ReportHelp({
             <Button
               type="button"
               intent="danger"
-              emphasis="outline"
               busy={busy}
               disabled={!active || !subjectId || state !== "ready"}
               onClick={() => void submit(false)}
@@ -195,6 +187,7 @@ export function ReportHelp({
             <Button
               type="button"
               intent="danger"
+              emphasis="outline"
               busy={busy}
               disabled={!active || !subjectId || state !== "ready"}
               onClick={() => void submit(true)}
@@ -209,6 +202,7 @@ export function ReportHelp({
           {message}
         </Status>
       )}
+      {followUp.notice}
     </section>
   )
 }
