@@ -25,6 +25,7 @@ export async function completeDemoOnboarding(page: Page, path = "/") {
   await page.getByRole("button", { name: "Verify" }).click()
   await page.getByRole("textbox", { name: "Display name" }).fill("Demo Rider")
   await page.getByRole("button", { name: "Continue" }).click()
+  await page.getByRole("radio", { name: "Prefer not to say" }).check()
   await page.getByRole("button", { name: "Get started" }).click()
   await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
 }

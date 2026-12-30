@@ -44,6 +44,26 @@ try {
   await checkIcon(apple, 180, "apple-touch-icon")
   const installability = await cdp.send("Page.getInstallabilityErrors")
   assert.deepEqual(installability.installabilityErrors, [])
+  assert.ok(manifest.related_applications?.some((app) => app.platform === "webapp" && app.url.endsWith("/manifest.webmanifest")))
+  assert.ok(!manifest.prefer_related_applications)
+
+  // The real prompt must be captured even when it fires before hydration.
+  const capturedPrompts = []
+  const probe = await context.newPage()
+  await probe.addInitScript(() => {
+    addEventListener("beforeinstallprompt", (event) => {
+      setTimeout(() => { window.sparoPromptCaptured = event.defaultPrevented }, 0)
+    })
+  })
+  for (const [path, width] of [["/", 1280], ["/", 390], ["/app", 390], ["/welcome", 1280]]) {
+    await probe.setViewportSize({ width, height: 850 })
+    await probe.goto(origin + path)
+    await probe.mouse.click(2, 400)
+    await probe.waitForFunction(() => window.sparoPromptCaptured !== undefined, null, { timeout: 30_000 })
+    assert.equal(await probe.evaluate(() => window.sparoPromptCaptured), true, `Install prompt missed on ${path} at ${width}px`)
+    capturedPrompts.push(`${path} @${width}px`)
+  }
+  await probe.close()
   const readCache = () => page.evaluate(async () => {
     const entries = []
     for (const name of await caches.keys()) {
@@ -124,6 +144,7 @@ try {
     manifest: { id: manifest.id, startUrl: manifest.start_url, scope: manifest.scope, display: manifest.display },
     icons,
     installabilityErrors: installability.installabilityErrors,
+    capturedPrompts,
     cacheEntries,
     offlineNavigation: "offline fallback rendered",
     offlineRetry: { recovered: retryPath, viewportWidth: 320, cacheUnchanged: true },

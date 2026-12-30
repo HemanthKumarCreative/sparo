@@ -90,9 +90,10 @@ for (const { width, height, textSize } of [
     await name.fill("Test Rider")
     await next.click()
     await expect(profile).toHaveAttribute("aria-valuetext", "Step 2 of 2")
-    const gender = page.getByRole("combobox", { name: "Gender" })
-    await expect(gender).toBeFocused()
-    await expectReachable(gender)
+    const choices = page.getByRole("radiogroup", { name: "Gender" }).getByRole("radio")
+    await expect(choices.first()).toBeFocused()
+    for (const choice of await choices.all()) await expectReachable(choice)
+    await expectNoOverflow(page)
     await expectReachable(page.getByRole("button", { name: "Get started" }))
   })
 }

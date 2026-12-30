@@ -216,7 +216,7 @@ export const Onboarding = ({ session }: { session: Session }) => {
           ? `Sent to ${maskPhone(activeE164)}${isDemoMode() ? ` · demo code ${DEMO_OTP_CODE}` : ""}`
           : step === "name"
             ? "Choose the name your co-riders will see."
-            : "This sets which ride preferences you can use."
+            : "You can change this later in your profile."
 
   return (
     <div data-step={step} className="sparo-sign-in relative overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface p-6 sm:p-8">

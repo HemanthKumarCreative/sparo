@@ -5,6 +5,7 @@ import { BRAND_NAME, BRAND_TAGLINE } from "../components/brand"
 import "./base.css"
 import "./public-site.css"
 import { ServiceWorkerRegister } from "../components/service-worker-register"
+import { installCaptureScript } from "../lib/pwa-guide"
 
 export const metadata: Metadata = {
   title: `${BRAND_NAME} · ${BRAND_TAGLINE}`,
@@ -32,6 +33,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN" className={`${outfit.variable} ${workSans.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />
+      </head>
       <body className="bg-background font-body text-ink antialiased">
         {children}
         <ServiceWorkerRegister />

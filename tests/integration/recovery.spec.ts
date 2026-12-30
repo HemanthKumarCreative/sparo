@@ -386,3 +386,54 @@ test("a host can review a replacement route and consent before leaving becomes a
   await expect(leave).toBeEnabled()
   expect(demoStore.get().pool?.plan_state).toBe("CURRENT")
 })
+
+test("profile setup offers visible gender choices and saves the chosen one", async ({ page }) => {
+  demoStore.updateProfile({ display_name: "Rider 3210" })
+  let failSave = true
+  const saved: unknown[] = []
+  await page.route("**/api/me", async route => {
+    if (route.request().method() !== "PATCH") return route.fallback()
+    saved.push(route.request().postDataJSON().gender)
+    if (failSave) return error(route, 503, "SERVICE_UNAVAILABLE")
+    return route.fallback()
+  })
+  await page.goto("/app")
+  const next = page.getByRole("button", { name: "Continue", exact: true })
+  const start = page.getByRole("button", { name: "Get started" })
+  const choice = (name: string) => page.getByRole("radio", { name, exact: true })
+  await page.getByRole("textbox", { name: "Display name" }).fill("Test Rider")
+  await next.click()
+
+  await expect(choice("Woman")).toBeFocused()
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0)
+  await auditScreen(page, "gender choices")
+  await start.click()
+  const missing = page.getByText("Choose an option to continue.")
+  await expect(missing).toBeVisible()
+  await expect(choice("Woman")).toBeFocused()
+  expect(saved).toEqual([])
+
+  await page.getByText("Another identity").click()
+  await expect(choice("Another identity")).toBeChecked()
+  await expect(missing).toBeHidden()
+  await page.keyboard.press("ArrowUp")
+  await expect(choice("Man")).toBeChecked()
+  await page.keyboard.press("ArrowUp")
+  await expect(choice("Woman")).toBeChecked()
+  await auditScreen(page, "gender chosen")
+
+  await page.getByRole("button", { name: "Back" }).click()
+  await next.click()
+  await expect(choice("Woman")).toBeChecked()
+  await expect(choice("Woman")).toBeFocused()
+
+  await start.click()
+  await expect(page.locator(".status[data-tone=error]")).toBeVisible()
+  await expect(choice("Woman")).toBeChecked()
+  failSave = false
+  await start.click()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
+  expect(saved).toEqual(["WOMAN", "WOMAN"])
+  await page.getByRole("button", { name: "Your profile" }).click()
+  await expect(page.getByRole("combobox", { name: "Gender" })).toHaveText("Woman")
+})

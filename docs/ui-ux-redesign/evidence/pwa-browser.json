@@ -1,5 +1,5 @@
 {
-  "browser": "160.0.8195.19",
+  "browser": "159.0.8154.113",
   "manifest": {
     "id": "/",
     "startUrl": "/app",
@@ -33,6 +33,12 @@
     }
   ],
   "installabilityErrors": [],
+  "capturedPrompts": [
+    "/ @1280px",
+    "/ @390px",
+    "/app @390px",
+    "/welcome @1280px"
+  ],
   "cacheEntries": [
     "/icons/apple-touch-icon.png",
     "/icons/icon-192.png",
@@ -42,7 +48,7 @@
   ],
   "offlineNavigation": "offline fallback rendered",
   "offlineRetry": {
-    "recovered": "/install?source=retry",
+    "recovered": "/app?source=retry",
     "viewportWidth": 320,
     "cacheUnchanged": true
   },
@@ -56,13 +62,13 @@
     },
     "targets": [
       {
-        "width": 172,
+        "width": 170.046875,
         "height": 48,
         "top": 399,
         "inView": true
       },
       {
-        "width": 70,
+        "width": 71.953125,
         "height": 48,
         "top": 399,
         "inView": true

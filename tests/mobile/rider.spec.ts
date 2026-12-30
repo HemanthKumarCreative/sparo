@@ -105,7 +105,8 @@ function controls(page: Page) {
     await check("Name", name)
     await name.fill("Demo Rider")
     await go("Continue")
-    await check("Profile setup", page.getByLabel("Gender", { exact: true }))
+    await check("Profile setup", page.getByRole("radiogroup", { name: "Gender", exact: true }))
+    await page.getByRole("radio", { name: "Prefer not to say" }).check()
     await go("Get started")
     await check("Planner", page.getByRole("combobox", { name: "Where do you want to go?" }))
   }

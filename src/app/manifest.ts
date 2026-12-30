@@ -12,6 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#F4F8F5",
     theme_color: "#08665C",
+    // Lets getInstalledRelatedApps() report an existing install of this app.
+    related_applications: [{ platform: "webapp", url: "/manifest.webmanifest" }],
     icons: [
       {
         src: "/icons/icon.svg",

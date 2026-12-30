@@ -8,15 +8,16 @@ import { genderLabels } from "../lib/profile-labels"
 import { errorText } from "../lib/api/errors"
 import type { RiderSession } from "../lib/use-rider-session"
 import { Button, FormField, Status } from "./ui"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select"
 
 type ProfileStep = "name" | "gender"
+type Gender = Profile["gender"]
+
+const genderChoices: { value: Gender; hint?: string }[] = [
+  { value: "WOMAN", hint: "Enables women-only rides" },
+  { value: "MAN" },
+  { value: "OTHER" },
+  { value: "UNDISCLOSED" },
+]
 
 export function OnboardingProfile({ session, step, setStep }: {
   session: RiderSession
@@ -24,18 +25,30 @@ export function OnboardingProfile({ session, step, setStep }: {
   setStep: (step: ProfileStep) => void
 }) {
   const [displayName, setDisplayName] = useState("")
-  const [gender, setGender] = useState<Profile["gender"]>("UNDISCLOSED")
+  const [gender, setGender] = useState<Gender | null>(null)
   const [fieldError, setFieldError] = useState("")
   const [saveError, setSaveError] = useState("")
   const [busy, setBusy] = useState<"save" | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
-  const genderTriggerRef = useRef<HTMLButtonElement>(null)
+  const genderGroupRef = useRef<HTMLDivElement>(null)
   const nameComposing = useRef(false)
+
+  const focusGender = () => {
+    const group = genderGroupRef.current
+    const target = group?.querySelector<HTMLInputElement>("input:checked") ?? group?.querySelector("input")
+    target?.focus()
+  }
 
   useEffect(() => {
     if (step === "name") nameRef.current?.focus()
-    else genderTriggerRef.current?.focus()
+    else focusGender()
   }, [step])
+
+  const handleGenderChange = (value: Gender) => {
+    setGender(value)
+    setFieldError("")
+    setSaveError("")
+  }
 
   const handleNameContinue = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,6 +72,11 @@ export function OnboardingProfile({ session, step, setStep }: {
     if (!parsed.success) {
       setStep("name")
       setFieldError(parsed.error.issues[0]?.message ?? "Enter a display name.")
+      return
+    }
+    if (!gender) {
+      setFieldError("Choose an option to continue.")
+      focusGender()
       return
     }
     setSaveError("")
@@ -140,27 +158,41 @@ export function OnboardingProfile({ session, step, setStep }: {
           onSubmit={(e) => void handleGenderSubmit(e)}
           className="grid gap-5"
         >
-          <FormField id="onboard-gender" label="Gender" hint="">
-            <Select
-              value={gender}
-              disabled={busy !== null}
-              onValueChange={(value) => {
-                setGender(value as Profile["gender"])
-                setSaveError("")
-              }}
+          <div className="grid gap-2">
+            <div
+              ref={genderGroupRef}
+              className="gender-choices"
+              role="radiogroup"
+              aria-label="Gender"
+              aria-required="true"
+              aria-invalid={!!fieldError}
+              aria-describedby={fieldError ? "onboard-gender-help" : undefined}
             >
-              <SelectTrigger id="onboard-gender" ref={genderTriggerRef}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(genderLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
+              {genderChoices.map(({ value, hint }) => (
+                <label key={value} className="gender-choice">
+                  <input
+                    type="radio"
+                    name="gender"
+                    value={value}
+                    checked={gender === value}
+                    disabled={busy !== null}
+                    aria-labelledby={`onboard-gender-${value}`}
+                    aria-describedby={hint ? `onboard-gender-${value}-hint` : undefined}
+                    onChange={() => handleGenderChange(value)}
+                  />
+                  <span className="gender-choice-copy">
+                    <strong id={`onboard-gender-${value}`}>{genderLabels[value]}</strong>
+                    {hint && <span id={`onboard-gender-${value}-hint`}>{hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {fieldError && (
+              <p id="onboard-gender-help" className="field-help" data-error="true" role="alert">
+                {fieldError}
+              </p>
+            )}
+          </div>
           <div className="grid gap-3">
             <Button
               type="submit"
@@ -177,6 +209,7 @@ export function OnboardingProfile({ session, step, setStep }: {
               className="!min-h-12 !w-full !font-medium"
               disabled={busy !== null}
               onClick={() => {
+                setFieldError("")
                 setSaveError("")
                 setStep("name")
               }}

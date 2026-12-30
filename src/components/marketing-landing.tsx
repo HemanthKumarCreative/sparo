@@ -132,6 +132,9 @@ export function MarketingLanding() {
             <button className="site-button site-button-signal" type="button" data-install-button>
               Install Savari <Icon name="arrow" size="sm" />
             </button>
+            <button className="site-button site-button-signal" type="button" data-install-launch hidden>
+              Open app <Icon name="arrow" size="sm" />
+            </button>
           </div>
           <dialog
             className="install-sheet"
@@ -142,13 +145,28 @@ export function MarketingLanding() {
               Add Savari to your home screen
             </h2>
             <ol data-install-sheet-steps />
-            <button
-              className="site-button site-button-primary"
-              type="button"
-              data-install-sheet-close
-            >
-              Close
-            </button>
+            <p className="install-sheet-note" data-install-copied role="status" hidden />
+            <div className="install-sheet-actions">
+              <button className="site-button site-button-primary" type="button" data-install-now hidden>
+                Install now
+              </button>
+              <a className="site-button site-button-primary" href="/app" data-install-chrome hidden>
+                Open in Chrome
+              </a>
+              <button className="site-button site-button-outline" type="button" data-install-copy hidden>
+                Copy link
+              </button>
+              <button className="site-button site-button-outline" type="button" data-install-shortcut hidden>
+                Add a shortcut instead
+              </button>
+              <button
+                className="site-button site-button-primary"
+                type="button"
+                data-install-sheet-close
+              >
+                Close
+              </button>
+            </div>
           </dialog>
           <MarketingInstallBinder />
         </section>
