@@ -13,12 +13,16 @@ import { ScreenLoading } from "./screen-loading"
 import { Icon } from "./workspace-ui";
 import type { TripDraftData } from "@costride/shared"
 import { selectedStopLabel } from "../lib/place-label"
+import type { ScheduleReturn } from "./schedule-publish"
 
 const TripRouteStep = dynamic(() => import("./trip-route-step").then(m => m.TripRouteStep), {
   loading: () => <ScreenLoading><RouteStepSkeleton /></ScreenLoading>,
 })
 
 type PlannerStep = "pickup" | "drop" | "review"
+type StopKind = "pickup" | "drop"
+/** A stop opened from the scheduled review. Kept in memory only. */
+type StopEdit = { place: ScheduleReturn; kind: StopKind; original: TripDraftData[StopKind] }
 
 // Destination-first: drop → pickup → review
 const entryStep = (data?: TripDraftData): PlannerStep =>
@@ -64,6 +68,10 @@ export function TripPlanner({
     [commandPending, setCommandPending] = useState(false),
     [captions, setCaptions] = useState<{ pickup?: PlaceCaption; drop?: PlaceCaption }>({}),
     [revision, setRevision] = useState(0),
+    [stopEdit, setStopEdit] = useState<StopEdit | null>(null),
+    [returnTo, setReturnTo] = useState<ScheduleReturn | null>(null),
+    [discarding, setDiscarding] = useState(false),
+    [reviewing, setReviewing] = useState(false),
     title = useRef<HTMLHeadingElement>(null),
     automaticLocationAttempted = useRef(false);
   // Choose the step during render so a restored draft never flashes the first step.
@@ -73,8 +81,14 @@ export function TripPlanner({
   }
   const canEdit = session.state === "ready",
     locating = step !== "review"
+  const returning = useRef(false)
   useEffect(() => {
     if (active) {
+      // The scheduled review restores its own focus and scroll position.
+      if (returning.current) {
+        returning.current = false
+        return
+      }
       if (!document.querySelector(".ride-sheet")) title.current?.focus({ preventScroll: true });
       title.current?.closest(".rider-app-main")?.scrollTo({ top: 0, behavior: "instant" });
     }
@@ -89,6 +103,9 @@ export function TripPlanner({
   const resolve = (local: boolean) => {
     if (!local) {
       setCaptions({})
+      setStopEdit(null)
+      setReturnTo(null)
+      setDiscarding(false)
       const next = draft.remote?.draft?.data
       setStep(entryStep(next))
       setRevision(n => n + 1)
@@ -102,13 +119,55 @@ export function TripPlanner({
       : step === "pickup"
         ? "Set pickup"
         : "Review your ride"
+  const editStop = (place: ScheduleReturn & { target: StopKind }) => {
+    setStopEdit({ place, kind: place.target, original: draft.data[place.target] })
+    setReturnTo(null)
+    setStep(place.target)
+  }
+  const finishStopEdit = (keep: boolean) => {
+    if (!stopEdit) return
+    const { kind, original, place } = stopEdit
+    if (!keep) draft.update((prior) => ({ ...prior, [kind]: original }))
+    returning.current = true
+    setReturnTo(place)
+    setStopEdit(null)
+    setDiscarding(false)
+    setStep("review")
+  }
+  const handleCancelStopEdit = () => {
+    if (!stopEdit) return
+    const before = stopEdit.original.point, after = draft.data[stopEdit.kind].point
+    if (before?.lat !== after?.lat || before?.lng !== after?.lng) setDiscarding(true)
+    else finishStopEdit(false)
+  }
   const advance = (caption: PlaceCaption | null) => {
     // Without a caption, the review step looks the address up itself.
     setCaptions(prior => ({ ...prior, [step]: caption ?? undefined }))
+    if (stopEdit) {
+      finishStopEdit(true)
+      return
+    }
     setStep((current) =>
       current === "drop" ? "pickup" : current === "pickup" ? "review" : current,
     )
   }
+  const draftActions = (
+    <div className="draft-actions order-3">
+      {(draft.busy || draft.conflict || draft.error || draft.dirty) && (
+        <p className="field-help">
+          <span role="status">{draft.busy ? "Saving your draft…" : "Unsaved changes."}</span>
+        </p>
+      )}
+      <Button
+        emphasis="ghost"
+        intent="danger"
+        disabled={!canEdit || draft.busy || draft.conflict || !!draft.error || commandPending}
+        onClick={() => setClearing(true)}
+      >
+        Clear trip draft
+      </Button>
+    </div>
+  )
   return (
     <div
       className={cn(
@@ -219,6 +278,7 @@ export function TripPlanner({
                     draft.update((prior) => ({ ...prior, [step]: next }))
                   }
                   onPlaceChosen={advance}
+                  onCancel={stopEdit ? handleCancelStopEdit : undefined}
                 />
               )}
               {step === "review" && (
@@ -232,7 +292,14 @@ export function TripPlanner({
                   session={session}
                   config={config}
                   active={active}
-                  edit={setStep}
+                  edit={(kind) => {
+                    setReturnTo(null)
+                    setStep(kind)
+                  }}
+                  editStop={editStop}
+                  returnTo={returnTo}
+                  draftActions={draftActions}
+                  onReviewChange={setReviewing}
                   conflict={draft.conflict}
                   draftNotice={!draft.conflict && draft.error ? (
                     <Status error>
@@ -245,6 +312,7 @@ export function TripPlanner({
                   }
                   onConfirmed={async () => {
                     setCaptions({})
+                    setReturnTo(null)
                     automaticLocationAttempted.current = false
                     // Clear the draft while still on review so LocationEditor
                     // cannot remount with the previous pins before reset lands.
@@ -255,29 +323,25 @@ export function TripPlanner({
                 />
               )}
             </div>
-            {step === "review" && (
-              <div className="draft-actions order-3">
-                {(draft.busy || draft.conflict || draft.error || draft.dirty) && (
-                  <p className="field-help">
-                    <span role="status">{draft.busy ? "Saving your draft…" : "Unsaved changes."}</span>
-                  </p>
-                )}
-                <Button
-                  emphasis="ghost"
-                  intent="danger"
-                  disabled={!canEdit || draft.busy || draft.conflict || !!draft.error || commandPending}
-                  onClick={() => setClearing(true)}
-                >
-                  Clear trip draft
-                </Button>
-              </div>
-            )}
+            {step === "review" && !reviewing && draftActions}
           </div>
+          <ConfirmDialog
+            open={discarding}
+            onClose={() => setDiscarding(false)}
+            onConfirm={() => finishStopEdit(false)}
+            busy={false}
+            message=""
+            title={`Discard the new ${stopEdit?.kind === "pickup" ? "pickup" : "destination"}?`}
+            description="Your trip will keep the place you confirmed before."
+            confirmLabel="Discard change"
+            cancelLabel="Keep editing"
+          />
           <ConfirmDialog
             open={clearing}
             onClose={() => setClearing(false)}
             onConfirm={() => {
               setCaptions({})
+              setReturnTo(null)
               automaticLocationAttempted.current = false
               setStep("drop")
               setRevision(n => n + 1)

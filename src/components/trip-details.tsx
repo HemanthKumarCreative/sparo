@@ -10,6 +10,37 @@ import { DeparturePicker } from "./departure-picker";
 import { TimeZonePicker } from "./time-zone-picker";
 import { Disclosure } from "./workspace-ui";
 
+export const FlightNumberField = ({ value, error, onChange, onSubmit }: {
+  value: string
+  error?: string | undefined
+  onChange: (value: string) => void
+  onSubmit?: () => void
+}) => (
+  <FormField
+    id="trip-flightNumber"
+    label="Flight number (optional)"
+    hint="For reference only. Savari doesn’t track delays."
+    {...(error ? { error } : {})}
+  >
+    <input
+      id="trip-flightNumber"
+      value={value}
+      maxLength={16}
+      autoComplete="off"
+      autoCapitalize="characters"
+      enterKeyHint={onSubmit ? "done" : undefined}
+      aria-describedby="trip-flightNumber-help"
+      aria-invalid={!!error}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (!onSubmit || event.key !== "Enter" || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        onSubmit()
+      }}
+    />
+  </FormField>
+)
+
 export function TripDetails({
   value,
   onChange,
@@ -17,6 +48,7 @@ export function TripDetails({
   errors,
   profile,
   timingOnly = false,
+  hideFlight = false,
 }: {
   value: TripSettings;
   onChange: (next: TripSettings) => void;
@@ -24,6 +56,7 @@ export function TripDetails({
   errors: Partial<Record<keyof TripSettings, string>>;
   profile: MyProfile;
   timingOnly?: boolean;
+  hideFlight?: boolean;
 }) {
   const zone = tripTimeZone(value);
   const scheduled = value.kind === "SCHEDULED";
@@ -81,31 +114,17 @@ export function TripDetails({
           }}
         />
       </FormField>
-      {scheduled && (
+      {scheduled && !hideFlight && (
         <Disclosure
           title={value.flightNumber?.trim() ? `Flight number · ${value.flightNumber.trim()}` : "Add a flight number (optional)"}
           open={!!value.flightNumber || !!errors.flightNumber}
           className="departure-flight"
         >
-          <FormField
-            id="trip-flightNumber"
-            label="Flight number (optional)"
-            hint="For reference only. Savari doesn’t track delays."
-            {...(errors.flightNumber ? { error: errors.flightNumber } : {})}
-          >
-            <input
-              id="trip-flightNumber"
-              value={value.flightNumber ?? ""}
-              maxLength={16}
-              autoComplete="off"
-              autoCapitalize="characters"
-              aria-describedby="trip-flightNumber-help"
-              aria-invalid={!!errors.flightNumber}
-              onChange={(event) =>
-                onChange({ ...value, flightNumber: event.target.value })
-              }
-            />
-          </FormField>
+          <FlightNumberField
+            value={value.flightNumber ?? ""}
+            error={errors.flightNumber}
+            onChange={(flightNumber) => onChange({ ...value, flightNumber })}
+          />
         </Disclosure>
       )}
       {!timingOnly && <>

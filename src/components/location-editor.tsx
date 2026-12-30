@@ -37,6 +37,7 @@ export function LocationEditor({
   automaticLocationAttempted,
   mapBias = null,
   onPlaceChosen,
+  onCancel,
 }: {
   kind: "pickup" | "drop";
   value: LocationDraft;
@@ -48,6 +49,8 @@ export function LocationEditor({
   mapBias?: Point | null;
   /** Rider confirmed a place. The caption is null while its address is unknown. */
   onPlaceChosen?: (caption: PlaceCaption | null) => void;
+  /** Leave an edit without confirming. Stays available when confirming is not. */
+  onCancel?: (() => void) | undefined;
 }) {
   const label = kind === "pickup" ? "pickup" : "destination",
     { api, fail, state } = session,
@@ -503,7 +506,14 @@ export function LocationEditor({
 
       <div className="location-compose">
         <div className="location-search-region">
-          {searchBlock}
+          {onCancel ? (
+            <div className="location-search-row">
+              <Button type="button" emphasis="outline" intent="neutral" className="location-cancel" aria-label="Back to trip review" onClick={onCancel}>
+                <Icon name="arrowLeft" size="md" />
+              </Button>
+              <div className="location-search-field">{searchBlock}</div>
+            </div>
+          ) : searchBlock}
           {!value.point && !menuOpen && <p className="stop-hint">
             {kind === "pickup" ? "Search or move the map to set pickup." : "Search a place, or move the map."}
           </p>}

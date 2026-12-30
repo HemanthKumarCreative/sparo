@@ -29,8 +29,9 @@ export const RideAskSheet = ({
   children,
 }: {
   title: string
-  step: number
-  total: number
+  /** Leave out progress when editing a single answer. */
+  step?: number | undefined
+  total?: number | undefined
   question: string
   bodyRef: RefObject<HTMLDivElement | null>
   footer: ReactNode
@@ -112,6 +113,8 @@ export const RideAskSheet = ({
   }
 
   if (!host) return null
+  const progress = step !== undefined && total !== undefined
+  const headingNode = <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="ride-ask-heading">{title}</h2>
   return createPortal(
     <div className="ride-sheet-layer" ref={layer}>
       <div className="ride-sheet-backdrop" aria-hidden="true" onClick={onClose} />
@@ -122,7 +125,7 @@ export const RideAskSheet = ({
         aria-modal="true"
         tabIndex={-1}
         aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-progress`}
+        aria-describedby={progress ? `${id}-progress` : undefined}
         onKeyDown={handleKeyDown}
       >
         <div
@@ -134,19 +137,23 @@ export const RideAskSheet = ({
         >
           <span className="ride-sheet-handle" aria-hidden="true" />
           <div className="ride-sheet-topline">
-            <div className="ride-sheet-steps" aria-hidden="true">
-              {Array.from({ length: total }, (_, index) => (
-                <span key={index} data-done={index < step || undefined} />
-              ))}
-            </div>
-            <p id={`${id}-progress`} className="ride-ask-progress">
-              <span className="sr-only">Question </span>{step} of {total}
-            </p>
+            {progress ? (
+              <>
+                <div className="ride-sheet-steps" aria-hidden="true">
+                  {Array.from({ length: total }, (_, index) => (
+                    <span key={index} data-done={index < step || undefined} />
+                  ))}
+                </div>
+                <p id={`${id}-progress`} className="ride-ask-progress">
+                  <span className="sr-only">Question </span>{step} of {total}
+                </p>
+              </>
+            ) : headingNode}
             <Button type="button" emphasis="ghost" intent="neutral" className="ride-sheet-close" aria-label="Close ride details" onClick={onClose}>
               <Icon name="close" size="md" />
             </Button>
           </div>
-          <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="ride-ask-heading">{title}</h2>
+          {progress && headingNode}
         </div>
         <div className="ride-sheet-body" ref={bodyRef}>
           <div key={question} className="ride-ask">{children}</div>

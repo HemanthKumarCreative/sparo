@@ -3,7 +3,7 @@ import { handleDemoRequest } from "../../src/lib/demo/handlers"
 import { DEMO_IDS, demoStore } from "../../src/lib/demo/store"
 import { emptyTripDraft, type RoutePreview, type TripDraftWrite } from "@costride/shared"
 import { auditScreen } from "../e2e/screen-checks"
-import { chooseOption, closeRideSheet, findDemoMatches } from "../e2e/helpers"
+import { chooseOption, closeRideSheet, findDemoMatches, reviewDemoSchedule } from "../e2e/helpers"
 
 const error = (route: Route, status: number, code: string) =>
   route.fulfill({ status, json: { error: { code } } })
@@ -436,4 +436,79 @@ test("profile setup offers visible gender choices and saves the chosen one", asy
   expect(saved).toEqual(["WOMAN", "WOMAN"])
   await page.getByRole("button", { name: "Your profile" }).click()
   await expect(page.getByRole("combobox", { name: "Gender" })).toHaveText("Woman")
+})
+
+const failPublishing = (page: Page, status: number, code: string) =>
+  page.route("**/api/scheduled-pools", route =>
+    route.request().method() === "POST" ? error(route, status, code) : route.fallback())
+
+test("an overlapping schedule offers a new time and clears once it changes", async ({ page }) => {
+  await failPublishing(page, 409, "SCHEDULE_CONFLICT")
+  await openPlanner(page)
+  const review = await reviewDemoSchedule(page)
+  await review.getByRole("button", { name: "Publish scheduled trip" }).click()
+  const problem = review.getByRole("alert").filter({ hasText: /overlaps a scheduled commitment/ })
+  await expect(problem).toBeVisible()
+  await expect(review.getByRole("button", { name: "My rides" })).toBeVisible()
+  await auditScreen(page, "schedule overlap")
+  await review.getByRole("button", { name: "Change time" }).click()
+  await page.getByRole("button", { name: "In 3 hours", exact: true }).click()
+  await page.getByRole("button", { name: "Done", exact: true }).click()
+  await expect(problem).toHaveCount(0)
+  await expect(review.getByRole("button", { name: "Edit pickup time" })).toBeFocused()
+})
+
+test("unroutable pins lead back to the stop editor", async ({ page }) => {
+  await page.route("**/api/routes/preview", route => error(route, 422, "UNROUTABLE_PINS"))
+  await failPublishing(page, 422, "UNROUTABLE_PINS")
+  await openPlanner(page)
+  const review = await reviewDemoSchedule(page)
+  await expect(review.getByText(/No driving route connects these pins/)).toBeVisible()
+  await review.getByRole("button", { name: "Publish scheduled trip" }).click()
+  await expect(review.getByRole("alert")).toContainText("No driving route")
+  await review.getByRole("alert").locator("..").getByRole("button", { name: "Edit pickup" }).click()
+  await expect(page.getByRole("combobox", { name: "Search pickup" })).toBeVisible()
+  await page.getByRole("button", { name: "Back to trip review" }).click()
+  await expect(review.getByRole("button", { name: /Edit Pickup Kempegowda/ })).toBeFocused()
+})
+
+test("long addresses expand and a failed estimate can be retried", async ({ page }) => {
+  await page.route("**/api/places/details", async route => {
+    const place = await handleDemoRequest("places/details", { method: "POST", body: route.request().postDataJSON() }) as { label: string }
+    await route.fulfill({ json: { ...place, label: `${place.label}, Gubbi Thotadappa Road, Railway Colony, Okalipura, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560023, India` } })
+  })
+  await page.route("**/api/routes/preview", route => error(route, 503, "ROUTING_UNAVAILABLE"))
+  await openPlanner(page)
+  const review = await reviewDemoSchedule(page)
+  await review.getByRole("button", { name: "Show full addresses" }).click()
+  await expect(review.getByRole("button", { name: "Show shorter addresses" })).toHaveAttribute("aria-expanded", "true")
+  await page.unroute("**/api/routes/preview")
+  await review.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(review.getByText(/without traffic/)).toBeVisible()
+})
+
+test("an unconfirmed schedule locks edits and resends the original request", async ({ page }) => {
+  const attempts: { key: string, body: string | null }[] = []
+  await page.route("**/api/scheduled-pools", async route => {
+    const req = route.request()
+    if (req.method() !== "POST") return route.fallback()
+    attempts.push({ key: req.headers()["idempotency-key"], body: req.postData() })
+    if (attempts.length === 1) return error(route, 503, "SERVICE_UNAVAILABLE")
+    await route.fallback()
+  })
+  await page.clock.install()
+  await openPlanner(page)
+  const review = await reviewDemoSchedule(page)
+  await review.getByRole("button", { name: "Publish scheduled trip" }).click()
+  const retry = review.getByRole("button", { name: "Retry scheduled publishing" })
+  await expect(retry).toBeVisible()
+  for (const name of [/Back to ride setup/, /Edit pickup time/, /Edit Pickup (?!time)/, /Edit Seats/, /Clear trip draft/])
+    await expect(review.getByRole("button", { name })).toBeDisabled()
+  await review.getByRole("button", { name: "My rides" }).click()
+  await page.getByRole("navigation").getByRole("button", { name: "Plan a ride" }).click()
+  await page.clock.fastForward("00:40:00")
+  await retry.click()
+  await expect(page.getByRole("region", { name: "Scheduled trips" })).toBeVisible()
+  expect(attempts).toHaveLength(2)
+  expect(attempts[1]).toEqual(attempts[0])
 })

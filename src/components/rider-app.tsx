@@ -50,7 +50,9 @@ const loadPlanner = () => import("./trip-planner").then(m => m.TripPlanner)
 const loadRides = () => import("./my-rides").then(m => m.MyRides)
 const TripPlanner = dynamic(loadPlanner, { loading: () => <ScreenLoading><PlannerSkeleton /></ScreenLoading> })
 const MyRides = dynamic(loadRides, { loading: () => <ScreenLoading><RidesSkeleton /></ScreenLoading> })
-const InviteRecovery = dynamic(() => import("./invite-recovery").then(m => m.InviteRecovery))
+// Its own boundary keeps the first load from suspending the planner beside it,
+// which would rerun the planner's effects and reload the saved draft.
+const InviteRecovery = dynamic(() => import("./invite-recovery").then(m => m.InviteRecovery), { loading: () => null })
 
 const tabButton = "rider-nav-button";
 const noSubscription = () => () => {}

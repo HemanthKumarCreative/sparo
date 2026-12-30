@@ -258,16 +258,16 @@ h1[tabindex="-1"]:focus { outline: none; }
   background: var(--color-primary);
 }
 .match-route-summary > span:last-child::before { background: var(--color-danger); }
-.trip-review--matches, .trip-review--scheduled { display: block; }
+.trip-review--matches { display: block; }
 @media (min-width: 900px) {
   .trip-review--matches .match-card-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 }
 @container app-phone (max-width: 48rem) {
-  .trip-review-shell :is(.trip-review--matches, .trip-review--scheduled) { display: block; min-height: 0; padding-bottom: 0; }
+  .trip-review-shell .trip-review--matches { display: block; min-height: 0; padding-bottom: 0; }
   .trip-review--matches .trip-review-map { display: none; }
-  :is(.trip-review--matches, .trip-review--scheduled) .trip-review-panel { position: static; border: 0; backdrop-filter: none; }
-  :is(.trip-review--matches, .trip-review--scheduled) .trip-review-sheet { padding: 1rem; }
-  :is(.trip-review--matches, .trip-review--scheduled) .ride-ask-footer { padding: .75rem 1rem; }
+  .trip-review--matches .trip-review-panel { position: static; border: 0; backdrop-filter: none; }
+  .trip-review--matches .trip-review-sheet { padding: 1rem; }
+  .trip-review--matches .ride-ask-footer { padding: .75rem 1rem; }
 }
 
 @media (min-width: 600px) {
@@ -476,8 +476,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 .my-rides-heading .rider-page-title { margin: 0; }
 .my-rides-stack :is(.scheduled-trips, .schedule-manage) ~ .my-rides-empty { display: none; }
 .my-rides-stack:has(> .schedule-manage) > .my-rides-section { display: none; }
-.schedule-options:not([hidden]), .schedule-review, .schedule-overview { display: grid; gap: 1rem; min-width: 0; }
-.schedule-review > :is(h2, p), .schedule-options :is(h3, p, ul), .schedule-manage .panel-header-row h2 { margin: 0; }
+.schedule-options:not([hidden]), .schedule-overview { display: grid; gap: 1rem; min-width: 0; }
+.schedule-options :is(h3, p, ul), .schedule-manage .panel-header-row h2 { margin: 0; }
 .schedule-overview { gap: .5rem; font-size: .95rem; overflow-wrap: anywhere; }
 .schedule-overview .ride-card-status { justify-self: start; }
 .schedule-options .match-card { display: grid; gap: .5rem; }
@@ -528,7 +528,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   .rider-shell .trip-planner-heading .eyebrow { margin-bottom: .25rem; }
   .trip-review-map .route-place-chips { gap: .5rem; margin-bottom: .5rem; padding-inline: 1rem; }
   .trip-review-map .route-place-chip { padding-block: .375rem; }
-  .trip-review-shell:has(.trip-review--matches, .trip-review--scheduled) .trip-planner-heading {
+  .trip-review-shell:has(.trip-review--matches) .trip-planner-heading {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1404,3 +1404,253 @@ h1[tabindex="-1"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   .ride-sheet, .ride-sheet-backdrop, .ride-sheet .ride-ask { animation: none; }
 }
+
+/* Scheduled trip review: one scrolling column with a pinned publish bar. */
+.rider-app:not(.sparo-auth-root) .rider-app-main.rider-main--trip:has(.trip-review--scheduled) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.rider-main--trip:has(.trip-review--scheduled) > section,
+.trip-planner-mount:has(.trip-review--scheduled),
+.trip-review-shell:has(.trip-review--scheduled),
+.trip-review-shell:has(.trip-review--scheduled) > .flex,
+.trip-review-shell:has(.trip-review--scheduled) > .flex > .order-2,
+.trip-review-shell .trip-review.trip-review--scheduled {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: auto;
+}
+.trip-review-shell:has(.trip-review--scheduled) > .flex > .order-2 {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.trip-review-shell .trip-review.trip-review--scheduled { gap: 0; }
+.trip-review-shell:has(.trip-review--scheduled) > .trip-planner-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.trip-review-shell:has(.trip-review--scheduled) > .draft-conflict { width: min(100% - 2rem, 34rem); margin: 1rem auto 0; }
+.trip-review--scheduled > .trip-review-panel { width: min(100% - 2rem, 34rem); margin: 1rem auto; }
+
+.schedule-review {
+  /* Spacing stops growing with enlarged text so words keep their room. */
+  --schedule-gap: min(1rem, 5vw);
+  display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; color: var(--color-ink); line-height: 1.5; }
+.schedule-review :is(h2, h3, p, ol, ul) { margin: 0; }
+.schedule-review :is(ol, ul) { padding: 0; list-style: none; }
+.schedule-review .icon { flex: none; }
+.schedule-review-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1.5rem;
+  flex: 1 0 auto;
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding: .5rem var(--schedule-gap) 1.5rem;
+}
+.schedule-review-head { display: flex; align-items: center; gap: .5rem; margin-bottom: -.5rem; }
+.schedule-review-head h2 { min-width: 0; font-size: 1.375rem; line-height: 1.2; text-wrap: balance; overflow-wrap: break-word; }
+.schedule-review-head h2:focus { outline: none; }
+.schedule-review .schedule-back.button[data-emphasis="ghost"] {
+  flex: none;
+  width: var(--layout-touch-target);
+  margin-inline-start: -.5rem;
+  padding: 0;
+  color: var(--color-ink);
+}
+.schedule-review .schedule-back.button:disabled { background: transparent; color: var(--color-control-border); }
+.schedule-review h3 { font: 600 1rem/1.4 var(--font-display); letter-spacing: 0; color: var(--color-secondary); }
+
+.schedule-when {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem var(--schedule-gap) 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: var(--color-accent);
+  color: var(--color-secondary);
+}
+.schedule-when[data-invalid] { border-color: var(--color-danger); }
+.schedule-when-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.schedule-when-top h3 { font: 500 .875rem/1.4 var(--font-body); }
+.schedule-review .schedule-when-edit { padding-inline: 1rem; font-size: .875rem; }
+.schedule-when-edit .button-label { display: inline-flex; align-items: center; gap: .5rem; }
+.schedule-when-value { display: grid; gap: .25rem; overflow-wrap: anywhere; }
+.schedule-when-time { font: 650 1.75rem/1.2 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.schedule-when-date { font-size: 1rem; font-weight: 600; }
+.schedule-when-zone { font-size: .875rem; color: var(--color-muted); }
+.schedule-review .schedule-when-error {
+  display: flex;
+  gap: .5rem;
+  margin-top: .5rem;
+  padding: .5rem .75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.schedule-when-error .icon, .schedule-stop-warning .icon, .schedule-estimate .icon { margin-top: .15rem; }
+
+.schedule-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.schedule-group > .map-credit { margin: 0; }
+.schedule-card { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-surface); }
+.schedule-rows li + li { border-top: 1px solid var(--color-border); }
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: min(1rem, 4.2vw);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: .75rem var(--schedule-gap);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .schedule-row:not(:disabled):hover, .schedule-expand:hover { background: var(--color-background); }
+}
+@media (hover: none) {
+  .schedule-review .schedule-back.button[data-emphasis="ghost"]:not(:disabled):hover { background: transparent; border-color: transparent; }
+}
+.schedule-row:not(:disabled):active, .schedule-expand:active { background: var(--color-surface-raised); }
+.schedule-row:focus-visible, .schedule-expand:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+/* Locked values stay readable. */
+.schedule-row:disabled { opacity: 1; cursor: default; }
+.schedule-row:disabled .schedule-row-edit { visibility: hidden; }
+.schedule-row-icon { color: var(--color-muted); }
+.schedule-row-edit { color: var(--color-primary); }
+.schedule-row-copy { display: grid; flex: 1; min-width: 0; overflow-wrap: break-word; }
+.schedule-row-name, .schedule-row-note { font-size: .875rem; line-height: 1.45; color: var(--color-muted); }
+.schedule-row-copy strong { font-size: 1rem; font-weight: 600; line-height: 1.4; }
+.schedule-row[data-empty] strong { color: var(--color-primary); font-weight: 500; }
+.schedule-row[data-empty]:disabled strong { color: var(--color-muted); }
+
+.schedule-stops li { position: relative; }
+.schedule-stop { align-items: flex-start; }
+.schedule-stop .schedule-row-edit { align-self: center; }
+.schedule-stop-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: calc(.63rem - 7px) 3px 0;
+  border: 3px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+.schedule-stops li[data-kind="drop"] .schedule-stop-mark { border-color: var(--color-info); border-radius: 2px; background: var(--color-info); }
+.schedule-stops li:first-child::after {
+  content: "";
+  position: absolute;
+  top: calc(1.38rem + 12px);
+  bottom: calc(11px - 1.38rem);
+  inset-inline-start: calc(var(--schedule-gap) + 9px);
+  width: 2px;
+  background: var(--color-control-border);
+  pointer-events: none;
+}
+.schedule-stops:not([data-expanded]) .schedule-stop-address {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.schedule-review .schedule-stop-warning {
+  display: flex;
+  gap: .5rem;
+  margin: 0 var(--schedule-gap) .75rem calc(var(--schedule-gap) + min(1rem, 4.2vw) + 20px);
+  padding: .5rem .75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  font-size: .875rem;
+}
+.schedule-expand {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  min-height: var(--layout-touch-target);
+  padding: .5rem var(--schedule-gap) .5rem calc(var(--schedule-gap) + min(1rem, 4.2vw) + 20px);
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: 600 .875rem/1.4 var(--font-body);
+  text-align: start;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.schedule-estimate {
+  min-height: 3rem;
+  padding: .75rem var(--schedule-gap);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-estimate:empty { display: none; }
+.schedule-estimate p { display: flex; gap: .5rem; }
+.schedule-estimate-problem { display: grid; gap: .75rem; color: var(--color-danger); }
+.schedule-estimate-retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.schedule-estimate-retry p { flex: 1 1 10rem; }
+.schedule-review .schedule-estimate-retry .button { color: var(--color-primary); font-size: .875rem; }
+
+.schedule-next { display: grid; gap: .5rem; font-size: .875rem; color: var(--color-muted); }
+.schedule-next-lead { display: flex; align-items: flex-start; gap: .5rem; font-size: 1rem; font-weight: 600; color: var(--color-ink); }
+.schedule-next-lead .icon { margin-top: .125rem; color: var(--color-primary); }
+
+.rider-shell .schedule-review .draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin: 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--color-border);
+}
+.schedule-review .draft-actions .button { order: -1; margin-inline-start: -.65rem; font-size: .875rem; }
+.rider-shell .schedule-review .draft-actions .button:disabled { background: transparent; }
+
+.schedule-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  padding: .75rem max(var(--schedule-gap), calc((100% - 34rem) / 2));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.schedule-bar[data-pinned] { position: sticky; bottom: 0; z-index: 10; }
+.schedule-terms { font-size: .875rem; color: var(--color-muted); text-align: center; }
+.schedule-review .schedule-submit { width: 100%; font-size: 1rem; }
+.schedule-review .schedule-submit[aria-busy="true"] { flex-direction: row-reverse; }
+.schedule-review .schedule-submit[aria-busy="true"] .button-label { opacity: 1; }
+.schedule-review .schedule-submit .spinner { position: static; flex: none; }
+.schedule-failure { display: grid; gap: .5rem; }
+.rider-shell .schedule-failure .status { margin: 0; padding: .5rem .75rem; font-size: .875rem; }
+.schedule-fixes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.schedule-review .schedule-fixes .button { flex: 1 1 8rem; padding-inline: .75rem; font-size: .875rem; }
+.schedule-notice { font-size: .875rem; color: var(--color-ink); }
+.schedule-notice:empty { position: absolute; }
+@media (min-width: 900px) {
+  .schedule-review-body { padding-top: 1.5rem; }
+  .schedule-bar { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-row, .schedule-expand { transition: none; }
+}
+
+.location-search-row { display: flex; align-items: flex-start; gap: .5rem; }
+.location-search-field { flex: 1; min-width: 0; }
+.location-sheet .location-cancel { flex: none; width: var(--layout-touch-target); padding: 0; }

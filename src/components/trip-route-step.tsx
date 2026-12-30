@@ -2,7 +2,7 @@
 import { CreditSkeleton, RouteEstimateSkeleton } from "./screen-skeletons"
 import type { PlaceCaption } from "./location-editor"
 import { PlaceCredits } from "./place-credits"
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import {
   defaultPolicy,
   departureInput,
@@ -16,10 +16,11 @@ import {
   type TripDraftData,
   type TripRequestData,
   type RoutePreview,
+  type ScheduleDetails,
 } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { RiderSession } from "../lib/use-rider-session"
-import { errorText } from "../lib/api"
+import { ApiError, errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
@@ -29,8 +30,9 @@ import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
 import { Disclosure, Icon } from "./workspace-ui"
 import { RideAskSheet } from "./ride-ask-sheet"
-import { TripDetails } from "./trip-details"
-import { SchedulePublish } from "./schedule-publish"
+import { FlightNumberField, TripDetails } from "./trip-details"
+import { SchedulePublish, type ScheduleEdit, type ScheduleReturn } from "./schedule-publish"
+import { companyLabel, LUGGAGE_OPTIONS, luggageLabel, seatsLabel } from "../lib/schedule-review"
 import { Button, focusFormErrors, Status } from "./ui"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
@@ -84,7 +86,26 @@ const ASK_TITLES: Record<Ask, string> = {
   people: "Who can ride with you?",
 }
 const SEAT_OPTIONS = [1, 2] as const
-const LUGGAGE_OPTIONS = ["No bags", "Cabin bag", "One suitcase", "Suitcase + bag", "Two suitcases"] as const
+
+type DetailEdit = Exclude<ScheduleEdit, "pickup" | "drop">
+type SettingErrors = Partial<Record<keyof TripSettings, string>>
+const EDIT_FIELDS: Record<DetailEdit, (keyof TripSettings)[]> = {
+  when: ["timeZone", "departureStart", "departureEnd"],
+  seats: ["seatsNeeded"],
+  bags: ["luggageUnits"],
+  people: ["womenOnly", "menOnly", "verifiedOnly"],
+  flight: ["flightNumber"],
+}
+const EDIT_NAMES: Record<DetailEdit, string> = {
+  when: "pickup time",
+  seats: "seats",
+  bags: "luggage",
+  people: "co-rider preference",
+  flight: "flight number",
+}
+/** Each direct edit answers only for its own fields. */
+const onlyFields = (errors: SettingErrors, target: DetailEdit): SettingErrors =>
+  Object.fromEntries(Object.entries(errors).filter(([key]) => EDIT_FIELDS[target].includes(key as keyof TripSettings)))
 const LEAVE_PRESETS = [10, 15, 20, 25, 30, 45] as const
 
 const leaveMinutesFromSettings = (
@@ -122,6 +143,10 @@ export function TripRouteStep({
   draftNotice,
   onOpenRides,
   onConfirmed,
+  editStop,
+  returnTo = null,
+  draftActions,
+  onReviewChange,
 }: {
   data: TripDraftData
   captions: { pickup?: PlaceCaption; drop?: PlaceCaption }
@@ -136,6 +161,11 @@ export function TripRouteStep({
   draftNotice?: ReactNode
   onOpenRides: (poolId?: string) => void
   onConfirmed: () => Promise<void>
+  editStop: (place: ScheduleReturn & { target: "pickup" | "drop" }) => void
+  /** Set when coming back from a stop edit. */
+  returnTo?: ScheduleReturn | null
+  draftActions?: ReactNode
+  onReviewChange?: (reviewing: boolean) => void
 }) {
   const [initialZone] = useState(deviceTimeZone)
   const settings = data.settings ?? emptyTripSettings(initialZone)
@@ -150,11 +180,15 @@ export function TripRouteStep({
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(false)
-  const [ask, setAsk] = useState<Ask>("when")
-  const [sheetOpen, setSheetOpen] = useState(true)
+  const [resumed] = useState(() => (returnTo && settings.kind === "SCHEDULED" ? returnTo : null))
+  const [ask, setAsk] = useState<Ask>(resumed ? "people" : "when")
+  const [sheetOpen, setSheetOpen] = useState(!resumed)
   const reopen = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
-  const [phase, setPhase] = useState<"asks" | "matches" | "scheduled">("asks")
+  const [phase, setPhase] = useState<"asks" | "matches" | "scheduled">(resumed ? "scheduled" : "asks")
+  const [editing, setEditing] = useState<{ target: DetailEdit; before: TripSettings; details: ScheduleDetails } | null>(null)
+  const [notice, setNotice] = useState("")
+  const [previewCode, setPreviewCode] = useState("")
   const [preview, setPreview] = useState<RoutePreview | null>(null)
   const [previewError, setPreviewError] = useState("")
   const [attempt, setAttempt] = useState(0)
@@ -193,6 +227,11 @@ export function TripRouteStep({
     settings.kind,
   ].join(":")
 
+  useLayoutEffect(() => {
+    onReviewChange?.(phase === "scheduled")
+    return () => onReviewChange?.(false)
+  }, [phase, onReviewChange])
+
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -208,7 +247,10 @@ export function TripRouteStep({
     setBusy(false)
     setMessage("")
     setCreated(false)
-    setPhase("asks")
+    // Direct edits stay on the scheduled review.
+    setPhase((current) =>
+      current === "scheduled" && session.state === "ready" && settings.kind === "SCHEDULED" ? current : "asks")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripIdentity, session.state])
 
   useEffect(() => {
@@ -255,6 +297,7 @@ export function TripRouteStep({
         if (controller.signal.aborted || !mounted.current) return
         session.fail(error)
         setPreviewError(errorText(error))
+        setPreviewCode(error instanceof ApiError ? error.code : "")
       })
       .finally(() => {
         if (previewRequest.current === controller)
@@ -349,6 +392,10 @@ export function TripRouteStep({
     setSheetOpen(true)
   }
   const handleCloseSheet = () => {
+    if (editing) {
+      handleDismissEdit()
+      return
+    }
     restoreFocus.current = true
     setSheetOpen(false)
   }
@@ -381,17 +428,22 @@ export function TripRouteStep({
     setAsk(ASKS[Math.max(askIndex - 1, 0)]!)
   }
 
-  const validateRideDetails = () => {
-    if (!session.profile) return null
-    const nextErrors = tripSettingsErrors(settings)
-    if (settings.womenOnly && session.profile.gender !== "WOMAN")
+  const rideErrors = (candidate: TripSettings): SettingErrors => {
+    const nextErrors = tripSettingsErrors(candidate)
+    if (candidate.womenOnly && session.profile?.gender !== "WOMAN")
       nextErrors.womenOnly =
         "Update your profile or choose another company preference."
-    if (settings.verifiedOnly && !session.profile.contact_shared)
+    if (candidate.verifiedOnly && !session.profile?.contact_shared)
       nextErrors.verifiedOnly = "Turn off the unavailable phone preference before continuing."
-    if (settings.menOnly)
+    if (candidate.menOnly)
       nextErrors.menOnly =
         "Men-only matching is unavailable. Choose Anyone or Women only."
+    return nextErrors
+  }
+
+  const validateRideDetails = () => {
+    if (!session.profile) return null
+    const nextErrors = rideErrors(settings)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) {
       if (nextErrors.departureStart || nextErrors.departureEnd || nextErrors.timeZone || nextErrors.flightNumber) setAsk("when")
@@ -425,6 +477,68 @@ export function TripRouteStep({
     if (!trip) return
     setMessage("")
     setPhase(settings.kind === "SCHEDULED" ? "scheduled" : "matches")
+  }
+
+  const scheduleDetails = (): ScheduleDetails | null => {
+    try {
+      return { trip: tripFromDraft(data), flightNumber: settings.flightNumber?.trim() || null }
+    } catch {
+      return null
+    }
+  }
+
+  const handleEdit = (target: ScheduleEdit, scrollTop: number) => {
+    if (commandPending || blocked) return
+    if (target === "pickup" || target === "drop") {
+      editStop({ target, scrollTop })
+      return
+    }
+    const details = scheduleDetails()
+    if (!details) return
+    setNotice("")
+    setMessage("")
+    // An expired time explains itself as soon as its editor opens.
+    setErrors(target === "when" ? onlyFields(rideErrors(settings), target) : {})
+    setEditing({ target, before: settings, details })
+    setAsk(target === "flight" ? "when" : target)
+  }
+
+  const finishEdit = () => {
+    setErrors({})
+    setMessage("")
+    setEditing(null)
+    setAsk("people")
+  }
+
+  const handleDoneEdit = () => {
+    if (!editing) return
+    const nextErrors = onlyFields(rideErrors(settings), editing.target)
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) {
+      focusFormErrors(setup.current)
+      return
+    }
+    finishEdit()
+  }
+
+  const handleDismissEdit = () => {
+    if (!editing) return
+    const { target, before } = editing
+    const changed = JSON.stringify(before) !== JSON.stringify(settings)
+    if (changed && Object.keys(onlyFields(rideErrors(settings), target)).length) {
+      update(before)
+      setNotice(`Your ${EDIT_NAMES[target]} change wasn’t saved. The previous value is kept.`)
+    }
+    finishEdit()
+  }
+
+  const handleSwitchToLive = () => {
+    if (editing) {
+      setEditing(null)
+      setPhase("asks")
+      openSheet("when")
+    }
+    applyLeaveInMinutes(10)
   }
 
   const createRideFromTrip = async (
@@ -482,15 +596,16 @@ export function TripRouteStep({
     zone,
   )
   const leaveError = errors.departureStart || errors.departureEnd || ""
-  const scheduleTime = phase === "asks" && ask === "when" && settings.kind === "SCHEDULED"
+  const editingFlight = editing?.target === "flight"
+  const scheduleTime = (phase === "asks" || editing?.target === "when") && ask === "when" && settings.kind === "SCHEDULED"
   const blocked = busy || created || conflict || session.state !== "ready"
-  const showSheet = phase === "asks" && sheetOpen && active && !conflict && session.state === "ready"
+  const showSheet = ((phase === "asks" && sheetOpen) || (phase === "scheduled" && !!editing)) && active && !conflict && session.state === "ready"
   const savedLeave = readableLeave(settings.departureStart)
   const summary: [Ask, string, string][] = [
     ["when", "Leaving", settings.kind !== "SCHEDULED" && leaveMinutes !== "saved" ? `In ${leaveMinutes} min` : savedLeave],
-    ["seats", "Seats", settings.seatsNeeded === 1 ? "Just me" : "Me + 1"],
-    ["bags", "Luggage", LUGGAGE_OPTIONS[Number(settings.luggageUnits || NaN)] ?? "Not set"],
-    ["people", "Co-riders", company === "women" ? "Women only" : company === "men" ? "Men only" : "Anyone"],
+    ["seats", "Seats", seatsLabel(settings.seatsNeeded)],
+    ["bags", "Luggage", luggageLabel(settings.luggageUnits)],
+    ["people", "Co-riders", companyLabel(settings)],
   ]
   const submitLabel = settings.kind === "SCHEDULED" ? "Review schedule" : "Find matching rides"
   const routeWarnings = preview
@@ -510,9 +625,15 @@ export function TripRouteStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, ask, actionsDisabled, settings.departureStart, zone])
 
+  // The page behind an open editor keeps showing the values from before it.
+  const reviewDetails = phase === "scheduled" ? (editing?.details ?? scheduleDetails()) : null
+  const creditLine = !credits.length && (stopPending("pickup") || stopPending("drop"))
+    ? <CreditSkeleton />
+    : <PlaceCredits html={credits} />
+
   return (
     <div className={cn("trip-review", `trip-review--${phase}`)}>
-      {phase !== "asks" && (
+      {phase === "matches" && (
         <p className="match-route-summary">
           <span><span>From</span>{stopLabel("pickup")}</span>
           <span><span>To</span>{stopLabel("drop")}</span>
@@ -531,10 +652,36 @@ export function TripRouteStep({
           Set a destination and a pickup before confirming the ride.
         </p>
       ))}
-      {!credits.length && (stopPending("pickup") || stopPending("drop"))
-        ? <CreditSkeleton />
-        : <PlaceCredits html={credits} />}
-      {phase === "asks" ? (
+      {!reviewDetails && creditLine}
+      {reviewDetails ? (
+        <SchedulePublish
+          details={reviewDetails}
+          timeZone={editing ? tripTimeZone(editing.before) : zone}
+          session={session}
+          active={active && (!conflict || commandPending)}
+          stops={{
+            pickup: { label: stopLabel("pickup"), pending: stopPending("pickup") },
+            drop: { label: stopLabel("drop"), pending: stopPending("drop") },
+          }}
+          credits={credits}
+          preview={preview}
+          previewError={previewError ? { code: previewCode, message: previewError } : null}
+          previewPending={!conflict && session.state === "ready"}
+          returnTo={resumed}
+          editing={!!editing}
+          notice={notice}
+          draftActions={draftActions}
+          onRetryPreview={() => setAttempt(n => n + 1)}
+          onEdit={handleEdit}
+          onBack={() => {
+            setNotice("")
+            handleBack()
+          }}
+          onPendingChange={onPendingChange}
+          onPublished={() => void onConfirmed()}
+          onOpenRides={() => onOpenRides()}
+        />
+      ) : phase === "asks" ? (
         <div className="ride-summary">
           <div className="route-estimate">
             {preview ? (
@@ -580,22 +727,12 @@ export function TripRouteStep({
               onCreated={onConfirmed}
             />
           ) : null}
-          {phase === "scheduled" && (() => {
-            try {
-              const trip = tripFromDraft(data)
-              return <SchedulePublish
-                details={{ trip, flightNumber: settings.flightNumber?.trim() || null }}
-                timeZone={zone}
-                session={session}
-                active={active && (!conflict || commandPending)}
-                onPendingChange={onPendingChange}
-                onPublished={() => void onConfirmed()}
-                onOpenRides={() => onOpenRides()}
-              />
-            } catch {
-              return <Status error>Confirm both pins and a pickup window, then go back to continue.</Status>
-            }
-          })()}
+          {phase === "scheduled" ? (
+            <>
+              <Status error>Confirm both pins and a pickup window, then go back to continue.</Status>
+              {draftActions}
+            </>
+          ) : null}
           {phase === "matches" && !matchTrip ? (
             <Status error>
               Confirm both pins and a leave time, then go back to continue.
@@ -620,13 +757,15 @@ export function TripRouteStep({
       )}
       {showSheet && (
         <RideAskSheet
-          title={ASK_TITLES[ask]}
-          step={askIndex + 1}
-          total={ASKS.length}
-          question={scheduleTime ? "schedule" : ask}
+          title={editingFlight ? (editing?.details.flightNumber ? "Edit your flight" : "Add your flight") : ASK_TITLES[ask]}
+          step={editing ? undefined : askIndex + 1}
+          total={editing ? undefined : ASKS.length}
+          question={editingFlight ? "flight" : scheduleTime ? "schedule" : ask}
           bodyRef={setup}
           onClose={handleCloseSheet}
-          footer={<>
+          footer={editing ? (
+            <Button type="button" disabled={blocked} onClick={handleDoneEdit}>Done</Button>
+          ) : <>
             {askIndex > 0 && (
               <Button type="button" emphasis="outline" disabled={busy || created || commandPending} onClick={handleBack}>
                 Back
@@ -640,23 +779,38 @@ export function TripRouteStep({
           </>}
         >
           {draftNotice}
-          {ask === "when" && !scheduleTime && routeError}
-          {ask === "when" && (
+          {ask === "when" && !scheduleTime && !editingFlight && routeError}
+          {editingFlight && (
+            <fieldset disabled={actionsDisabled} className="trip-details" aria-label="Flight">
+              <FlightNumberField
+                value={settings.flightNumber ?? ""}
+                error={errors.flightNumber}
+                onSubmit={handleDoneEdit}
+                onChange={flightNumber => {
+                  const next = { ...settings, flightNumber }
+                  if (errors.flightNumber) setErrors(onlyFields(rideErrors(next), "flight"))
+                  update(next)
+                }}
+              />
+            </fieldset>
+          )}
+          {ask === "when" && !editingFlight && (
             <fieldset disabled={actionsDisabled} className="ride-ask-when" aria-label={ASK_TITLES.when}>
               {scheduleTime && session.profile ? (
                 <>
                   <TripDetails
                     value={settings}
                     onChange={next => {
-                      if (Object.keys(errors).length) setErrors(tripSettingsErrors(next))
+                      if (Object.keys(errors).length) setErrors(editing ? onlyFields(rideErrors(next), "when") : tripSettingsErrors(next))
                       update(next)
                     }}
                     disabled={actionsDisabled}
                     errors={errors}
                     profile={session.profile}
                     timingOnly
+                    hideFlight={!!editing}
                   />
-                  <Button type="button" emphasis="outline" intent="neutral" className="leave-choice-wide" onClick={() => applyLeaveInMinutes(10)}>
+                  <Button type="button" emphasis="outline" intent="neutral" className="leave-choice-wide" onClick={handleSwitchToLive}>
                     <Icon name="arrowLeft" size="md" />
                     Switch to a live ride
                   </Button>

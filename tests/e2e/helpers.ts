@@ -49,6 +49,16 @@ export async function closeRideSheet(page: Page) {
   await expect(page.getByRole("heading", { name: "Review your ride" })).toBeVisible()
 }
 
+export async function reviewDemoSchedule(page: Page) {
+  await confirmDemoLocations(page)
+  await page.getByRole("button", { name: "Schedule for later" }).click()
+  await page.getByRole("button", { name: "In 1 hour", exact: true }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await page.getByRole("button", { name: "Review schedule" }).click()
+  await expect(page.getByRole("heading", { name: "Review your scheduled trip" })).toBeVisible()
+  return page.getByRole("region", { name: "Scheduled trip review" })
+}
+
 export async function findDemoMatches(page: Page) {
   await confirmDemoLocations(page)
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()

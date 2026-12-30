@@ -40,3 +40,7 @@ export type IconName =
   | "menu"
   | "share"
   | "compass"
+  | "luggage"
+  | "plane"
+  | "info"
+  | "warning"
