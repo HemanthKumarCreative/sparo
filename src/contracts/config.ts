@@ -1,6 +1,7 @@
 import { z } from "zod";
 export const policySchema = z
   .object({
+    liveLeadSeconds: z.number().int().positive().default(2700),
     liveOverlapSeconds: z.number().int().positive().default(1800),
     scheduledOverlapSeconds: z.number().int().positive().default(1800),
     scheduledMinSeconds: z.number().int().positive().default(1800),

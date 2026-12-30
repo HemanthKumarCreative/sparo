@@ -193,7 +193,7 @@ export const RouteStepSkeleton = () => {
   )
 }
 
-export const MatchesSkeleton = ({ label }: { label: string }) => (
+export const MatchesSkeleton = ({ label, hostHelp }: { label: string; hostHelp: string }) => (
   <Loading label={label} className="live-matches-summary">
     <p className="live-matches-count max-md:sr-only"><SkeletonText>1 compatible ride</SkeletonText></p>
     <ul className="match-card-list">
@@ -222,7 +222,7 @@ export const MatchesSkeleton = ({ label }: { label: string }) => (
       </li>
       <li className="match-result-card match-result-card--create">
         <h4><SkeletonText>Prefer to host?</SkeletonText></h4>
-        <p className="field-help"><SkeletonText>Invite requests for up to 30 minutes. You decide who joins.</SkeletonText></p>
+        <p className="field-help"><SkeletonText>{hostHelp}</SkeletonText></p>
         <SkeletonButton emphasis="outline" label="Create your own ride" />
       </li>
     </ul>

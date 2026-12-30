@@ -70,6 +70,37 @@ test("a demo rider can create and reopen a ride", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "My rides" })).toBeVisible()
 })
 
+test("a rider can create a live ride 45 minutes ahead", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await completeDemoOnboarding(page)
+  await confirmDemoLocations(page)
+  const departure = page.getByRole("radiogroup", { name: "Leave in how many minutes" })
+  const tiles = departure.locator(".ride-ask-tile")
+  await expect(tiles).toHaveCount(6)
+  const boxes = await tiles.evaluateAll((items) => items.map((item) => {
+    const { x, y, width } = item.getBoundingClientRect()
+    return [Math.round(x), Math.round(y), Math.round(width)]
+  }))
+  for (let i = 0; i < 3; i++) {
+    expect(boxes[i + 3]![0]).toBe(boxes[i]![0])
+    expect(boxes[i + 3]![2]).toBe(boxes[i]![2])
+    expect(boxes[i + 3]![1]).toBe(boxes[3]![1])
+  }
+  await departure.getByText("45", { exact: true }).click()
+  await expect(departure.getByRole("radio", { name: "45 minutes" })).toBeChecked()
+  await closeRideSheet(page)
+  await page.getByRole("button", { name: /Leaving.*In 45 min/ }).click()
+  await expect(departure.getByRole("radio", { name: "45 minutes" })).toBeChecked()
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await page.getByRole("button", { name: "Find matching rides" }).click()
+  await expect(page.getByText(/Invite requests until your pickup window starts/)).toBeVisible()
+  await page.getByRole("button", { name: "Create your own ride" }).click()
+  await expect(page.getByText(/Your listing closes when your pickup window starts/)).toBeVisible()
+  await page.getByRole("button", { name: "Create ride", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Back to rides" })).toBeVisible()
+  await expect(page.getByText(/Listing closes/)).toBeVisible()
+})
+
 test("a host can accept a request, stay in the pool or confirm leaving", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await completeDemoOnboarding(page, "/app")

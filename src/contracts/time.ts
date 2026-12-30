@@ -123,10 +123,10 @@ export function tripSettingsErrors(settings: TripSettings, now = Date.now()) {
       "Choose a scheduled pickup between 30 minutes and 12 hours from now.";
   else if (
     settings.kind !== "SCHEDULED" &&
-    (Date.parse(start) < now - 60000 || Date.parse(start) > now + 1800000)
+    (Date.parse(start) < now - 60000 || Date.parse(start) > now + defaultPolicy.liveLeadSeconds * 1000)
   )
     errors.departureStart =
-      "Choose a pickup within the next 30 minutes, or refresh the departure window.";
+      `Choose a pickup within the next ${defaultPolicy.liveLeadSeconds / 60} minutes, or refresh the departure window.`;
   if (!end) errors.departureEnd = dateError(settings.departureEnd, "a latest");
   else if (Date.parse(end) <= now)
     errors.departureEnd = "This pickup window has passed. Choose a new time.";

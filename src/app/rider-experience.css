@@ -1274,7 +1274,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ride-sheet .ride-ask-when { gap: .75rem; }
 .ride-sheet .ride-ask-when > .field-help { margin: 0; }
 .ride-sheet .ride-ask-choices { gap: .6rem; }
-/* Five options sit in balanced rows of three and two. */
+/* Options sit in balanced rows of up to three. */
 .ride-sheet :is(.leave-choices, .luggage-choices) { display: flex; flex-wrap: wrap; }
 .ride-sheet :is(.leave-choices, .luggage-choices) > .ride-ask-tile { flex: 1 1 calc(33.3% - .6rem); }
 .ride-sheet .ride-ask > .status, .route-estimate > .status { margin: 0; }

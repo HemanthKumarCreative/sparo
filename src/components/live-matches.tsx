@@ -5,8 +5,10 @@ import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   publicAreaCenter,
+  defaultPolicy,
   liveDepartureValid,
   liveDepartureDeadlines,
+  liveDiscoveryExpiry,
   type LiveSearchResult,
   type PublicMatchCard,
   type TripRequestData,
@@ -19,6 +21,7 @@ import { Disclosure } from "./workspace-ui"
 import { cn } from "@/lib/utils"
 
 const minutes = (seconds: number) => Math.ceil(seconds / 60)
+const discoveryLifetimeMs = defaultPolicy.discoveryLifetimeSeconds * 1000
 
 const leaveSkewMinutes = (
   match: PublicMatchCard,
@@ -144,6 +147,7 @@ export function LiveMatches({
   const [failed, setFailed] = useState(false)
   const now = useDeadlineClock(active, [
     ...liveDepartureDeadlines(trip.departureWindow),
+    Date.parse(trip.departureWindow.start) - discoveryLifetimeMs,
     result ? Date.parse(result.validUntil) : Infinity,
   ])
   const [review, setReview] = useState<"create" | PublicMatchCard | null>(null)
@@ -364,6 +368,11 @@ export function LiveMatches({
   }
 
   const awaitingSearch = !result && !busy && !failed && planner && live
+  const openUntilDeparture =
+    liveDiscoveryExpiry(trip.departureWindow, now) > now + discoveryLifetimeMs
+  const hostHelp = openUntilDeparture
+    ? "Invite requests until your pickup window starts. You decide who joins."
+    : "Invite requests for up to 30 minutes. You decide who joins."
   return (
     <section
       className={cn("live-matches", planner && "live-matches--planner")}
@@ -416,7 +425,7 @@ export function LiveMatches({
         </Status>
       ) : null}
       {busy === "search" ? (
-        <MatchesSkeleton label="Checking compatible routes and current capacity…" />
+        <MatchesSkeleton label="Checking compatible routes and current capacity…" hostHelp={hostHelp} />
       ) : null}
       {message && !review ? <Status error>{message}</Status> : null}
       {failed ? (
@@ -509,9 +518,7 @@ export function LiveMatches({
 
             <li className="match-result-card match-result-card--create">
               <h4>Prefer to host?</h4>
-              <p className="field-help">
-                Invite requests for up to 30 minutes. You decide who joins.
-              </p>
+              <p className="field-help">{hostHelp}</p>
               <Button
                 type="button"
                 emphasis="outline"
@@ -537,7 +544,7 @@ export function LiveMatches({
       ) : null}
 
       {awaitingSearch ? (
-        <MatchesSkeleton label="Looking for compatible rides…" />
+        <MatchesSkeleton label="Looking for compatible rides…" hostHelp={hostHelp} />
       ) : null}
 
       {!planner && (result || failed) && onSchedule ? (
@@ -574,9 +581,11 @@ export function LiveMatches({
           </div>
           {review === "create" ? (
             <p>
-              Your listing closes in 30 minutes or at the end of your pickup
-              window, whichever comes first. You decide who joins. Creating a
-              ride doesn’t book a cab or set a fare.
+              {openUntilDeparture
+                ? "Your listing closes when your pickup window starts."
+                : "Your listing closes in 30 minutes or at the end of your pickup window, whichever comes first."}{" "}
+              You decide who joins. Creating a ride doesn’t book a cab or set a
+              fare.
             </p>
           ) : (
             <>

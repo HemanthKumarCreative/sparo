@@ -67,7 +67,7 @@ type TripRequest = {
 }
 ```
 
-**Live trip windows:** departure start within ~30 minutes; window length ≤ 30 minutes.
+**Live trip windows:** departure start within ~45 minutes; window length ≤ 30 minutes.
 
 **Scheduled trip windows:** departure 30 minutes–12 hours ahead; window length ≤ 30 minutes.
 
@@ -468,7 +468,7 @@ Auth + Idempotency-Key. Rate limit: **5 / minute**. Status **201**.
 }
 ```
 
-Server routes via OSRM; clients cannot supply baseline distance/duration. Creates membership, discovery deadline, audit, outbox atomically.
+Server routes via OSRM; clients cannot supply baseline distance/duration. Creates membership, discovery deadline, audit, outbox atomically. The discovery deadline is 30 minutes after creation or the departure start, whichever is later.
 
 ### `GET /api/pools/:id`
 

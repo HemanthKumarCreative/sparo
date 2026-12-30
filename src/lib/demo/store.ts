@@ -1,5 +1,5 @@
 import { createId } from "../id"
-import { publicArea } from "@costride/shared"
+import { liveDiscoveryExpiry, publicArea } from "@costride/shared"
 import type {
   BookingView,
   ChatMessage,
@@ -329,7 +329,7 @@ export const demoStore = {
       booker_id: null,
       departure_start: trip.departureWindow.start,
       departure_end: trip.departureWindow.end,
-      discovery_expires_at: iso(Date.now() + 30 * 60_000),
+      discovery_expires_at: iso(liveDiscoveryExpiry(trip.departureWindow)),
       max_seats: 3,
       max_luggage_units: 4,
       riders: [rider],

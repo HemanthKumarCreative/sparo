@@ -4,6 +4,7 @@ import type { PlaceCaption } from "./location-editor"
 import { PlaceCredits } from "./place-credits"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import {
+  defaultPolicy,
   departureInput,
   departureInstant,
   departureOccurrence,
@@ -83,7 +84,7 @@ const ASK_TITLES: Record<Ask, string> = {
 }
 const SEAT_OPTIONS = [1, 2] as const
 const LUGGAGE_OPTIONS = ["No bags", "Cabin bag", "One suitcase", "Suitcase + bag", "Two suitcases"] as const
-const LEAVE_PRESETS = [10, 15, 20, 25, 30] as const
+const LEAVE_PRESETS = [10, 15, 20, 25, 30, 45] as const
 
 const leaveMinutesFromSettings = (
   departureStart: string,
@@ -315,7 +316,7 @@ export function TripRouteStep({
     delete next.departureEndOccurrence
     const endMs = startMs + 15 * 60_000
     next.departureEnd = departureInput(endMs, zone)
-    next.kind = startMs - Date.now() > 30 * 60_000 ? "SCHEDULED" : "LIVE"
+    next.kind = startMs - Date.now() > defaultPolicy.liveLeadSeconds * 1000 ? "SCHEDULED" : "LIVE"
     const first = departureOccurrence(startMs, zone)
     const last = departureOccurrence(endMs, zone)
     if (first) next.departureStartOccurrence = first

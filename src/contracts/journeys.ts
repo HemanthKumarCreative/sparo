@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultPolicy } from "./config";
 import { roadPointSchema, tripRequestSchema } from "./schemas";
 import { timeZoneSchema, legacyTripTimeZone } from "./time-zones";
 
@@ -34,7 +35,12 @@ export function emptyTripSettings(timeZone?: string): TripSettings {
 export function tripTimeZone(settings: TripSettings): string {
   return settings.timeZone ?? legacyTripTimeZone;
 }
-const liveLeadMs = 1_800_000
+const liveLeadMs = defaultPolicy.liveLeadSeconds * 1000
+
+/** When an unmatched live listing created at `now` stops accepting requests. */
+export function liveDiscoveryExpiry(window: { start: string }, now = Date.now()) {
+  return Math.max(now + defaultPolicy.discoveryLifetimeSeconds * 1000, Date.parse(window.start))
+}
 const liveGraceMs = 60_000
 
 /** Millisecond instants at which the same live window may change eligibility. */

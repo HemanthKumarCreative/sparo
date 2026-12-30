@@ -52,7 +52,7 @@ export function errorText(error: unknown): string {
     SCHEDULE_UNAVAILABLE:
       "This scheduled trip has expired, been cancelled or already activated. Refresh My rides for its latest status.",
     INVALID_DEPARTURE:
-      "Your pickup window is no longer valid. Choose a time within the next 30 minutes and try again.",
+      "Your pickup window is no longer valid. Choose a time within the next 45 minutes and try again.",
     CAPACITY_EXCEEDED:
       "The pilot supports up to 4 luggage units. Reduce the luggage or arrange a suitable cab separately.",
     PREFERENCE_INELIGIBLE:

@@ -53,7 +53,7 @@ export function TripDetails({
       <p className="field-help">
         {value.kind === "SCHEDULED"
           ? "Scheduled trips start 30 minutes to 12 hours ahead."
-          : "Live rides start within 30 minutes."}
+          : "Live rides start within 45 minutes."}
       </p>
       <FormField
         id="trip-timeZone"
