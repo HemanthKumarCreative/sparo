@@ -1,46 +1,30 @@
 import type { IconName } from "../lib/icons"
 
-export const steps: readonly {
-  shortLabel: string
+export type FeatureCard = {
   title: string
   detail: string
   icon: IconName
-  image: string
-  alt: string
-}[] = [
+}
+
+export const steps: readonly FeatureCard[] = [
   {
-    shortLabel: "Route",
     title: "Set your route",
     detail: "Confirm pickup, destination and when you want to leave.",
     icon: "pin",
-    image: "/previews/hero-plan.webp",
-    alt: "Savari demo showing the route planner and destination map",
   },
   {
-    shortLabel: "Matches",
     title: "Review matches",
     detail: "Compare pickup time, extra travel and free seats before you ask to join.",
     icon: "users",
-    image: "/previews/hero-matches.webp",
-    alt: "Savari demo showing a compatible ride and its available seats",
   },
   {
-    shortLabel: "Ride",
     title: "Coordinate together",
     detail: "After the ride is confirmed, use chat to arrange the cab and check your share.",
     icon: "chat",
-    image: "/previews/hero-ride.webp",
-    alt: "Savari demo showing the created ride and its coordination tabs",
   },
-] as const
+]
 
-export const trustPoints: readonly {
-  title: string
-  detail: string
-  icon: IconName
-}[] = [
-
-  {
+export const trustPoints: readonly FeatureCard[] = [  {
     title: "Private by default",
     detail: "Trip drafts stay private until you share a location or family link.",
     icon: "shield",
@@ -55,7 +39,7 @@ export const trustPoints: readonly {
     detail: "After you join, chat with co-riders and review the fare split.",
     icon: "compass",
   },
-] as const
+]
 
 export const heroBeats = [
   {

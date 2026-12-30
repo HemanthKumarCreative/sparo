@@ -1,9 +1,28 @@
 import { BrandMark, BRAND_NAME } from "./brand"
 import { HeroVisual } from "./hero-visual"
-import { questions, steps, trustPoints } from "./marketing-content"
+import { questions, steps, trustPoints, type FeatureCard } from "./marketing-content"
 import { MarketingInstallBinder } from "./marketing-install-binder"
-import { ProductPreview } from "./product-preview"
 import { Icon } from "./icon"
+
+const FeatureCards = ({ items, ordered = false }: { items: readonly FeatureCard[]; ordered?: boolean }) => {
+  const List = ordered ? "ol" : "ul"
+  return (
+    <List className="feature-grid">
+      {items.map((item, index) => (
+        <li key={item.title} className="feature-card">
+          <span className="feature-card-index" aria-hidden="true">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <span className="feature-icon" aria-hidden="true">
+            <Icon name={item.icon} size="lg" />
+          </span>
+          <h3>{item.title}</h3>
+          <p>{item.detail}</p>
+        </li>
+      ))}
+    </List>
+  )
+}
 
 export function MarketingLanding() {
   return (
@@ -56,21 +75,16 @@ export function MarketingLanding() {
         </section>
         <section
           id="how-it-works"
-          className="preview-section"
+          className="public-section public-section-raised"
           aria-labelledby="how-title"
         >
-          <div className="site-shell preview-grid">
+          <div className="site-shell">
             <div className="section-intro">
               <p className="section-label">01 / The journey</p>
               <h2 id="how-title">From route to shared ride.</h2>
               <p>Set your route, compare pickup times and agree on a meeting point with your co-riders.</p>
             </div>
-            <ProductPreview
-              steps={steps.map(step => ({
-                ...step,
-                icon: <Icon name={step.icon} size="lg" />,
-              }))}
-            />
+            <FeatureCards items={steps} ordered />
           </div>
         </section>
         <section
@@ -86,20 +100,7 @@ export function MarketingLanding() {
               handle the cab.
             </p>
           </div>
-          <ul className="trust-grid">
-            {trustPoints.map((point, index) => (
-              <li key={point.title} className="trust-card">
-                <span className="trust-card-index" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="trust-icon" aria-hidden="true">
-                  <Icon name={point.icon} size="lg" />
-                </span>
-                <h3>{point.title}</h3>
-                <p>{point.detail}</p>
-              </li>
-            ))}
-          </ul>
+          <FeatureCards items={trustPoints} />
         </section>
         <section className="faq-section" aria-labelledby="faq-title">
           <div className="site-shell faq-grid">

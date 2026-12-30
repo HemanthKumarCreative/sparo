@@ -100,17 +100,16 @@ test("the family share route stays read-only and hides exact trip data", async (
   await captureViewport(page, "family-share")
 })
 
-test("the public journey shows all three demo steps", async ({ page }) => {
+test("the public journey shows all three steps", async ({ page }) => {
   await page.goto("/welcome")
   const journey = page.locator("#how-it-works")
   await expect(journey.getByRole("heading", { name: "Set your route" })).toBeVisible()
   await expect(journey.getByRole("heading", { name: "Review matches" })).toBeVisible()
   await expect(journey.getByRole("heading", { name: "Coordinate together" })).toBeVisible()
-  await expect(journey.getByRole("img", { name: /route planner and destination map/ })).toBeVisible()
-  await expect(journey.getByRole("img", { name: /compatible ride and its available seats/ })).toBeVisible()
-  await expect(journey.getByRole("img", { name: /created ride and its coordination tabs/ })).toBeVisible()
+  await expect(journey.getByRole("listitem")).toHaveCount(3)
+  await expect(journey.locator("img")).toHaveCount(0)
   await expect(journey.getByRole("button")).toHaveCount(0)
-  await expect(journey.locator(".preview-icon svg")).toHaveCount(3)
+  await expect(journey.locator(".feature-icon svg")).toHaveCount(3)
 })
 
 test("the public trust section shows all three points", async ({ page }) => {
@@ -121,7 +120,7 @@ test("the public trust section shows all three points", async ({ page }) => {
   await expect(trust.getByRole("heading", { name: "Clear about matches" })).toBeVisible()
   await expect(trust.getByRole("heading", { name: "Riders arrange the cab" })).toBeVisible()
   await expect(trust.getByRole("button")).toHaveCount(0)
-  await expect(trust.locator(".trust-icon svg")).toHaveCount(3)
+  await expect(trust.locator(".feature-icon svg")).toHaveCount(3)
 })
 
 test("the public installation callout offers only Install Savari", async ({ page }) => {

@@ -4,7 +4,7 @@
   "locale": "en-IN",
   "canonicalMap": "UX-CONTRACT.md",
   "requiredCapabilities": ["Form", "Scrollbar", "Toast", "CRUD", "Date"],
-  "ownership": { "Date": "native" },
+  "ownership": { "Date": "src/components/departure-picker.tsx" },
   "requiredCommands": ["unit", "e2e"],
   "commands": { "unit": "pnpm check", "e2e": "pnpm test:e2e" },
   "evidence": {

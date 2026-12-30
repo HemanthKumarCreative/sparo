@@ -16,6 +16,7 @@ export type IconName =
   | "users"
   | "pin"
   | "calendar"
+  | "clock"
   | "chat"
   | "shield"
   | "wallet"

@@ -20,9 +20,10 @@
 | Shared implementation | Used for |
 | --- | --- |
 | `components/ui` | Buttons, fields, status messages, selects and confirmation dialogs |
+| `departure-picker` | Every date and time choice for departures, using the ride choice tiles and shared selects |
 | `workspace-ui` | Icons, disclosure and empty states |
 | `route-illustration` | Original route graphic on public and desktop sign-in surfaces |
-| `marketing-landing`, `product-preview` | Server rendered public content and interactive walkthrough |
+| `marketing-landing`, `hero-visual` | Server rendered public content and the looping hero demo |
 | `rider-shell`, `rider-app` | Responsive workspace and navigation |
 | `live-matches`, `ride-dashboard` | Match review and role dependent ride coordination |
 | `pwa-install-provider`, `pwa-install-hint`, `pwa-install.js` | Installation capability, in-place prompt and short browser sheet |
@@ -39,13 +40,13 @@ Keep private coordinates and credentials out of public surfaces. Display the sou
 
 ## Reuse
 
-- `/` and `/welcome` use the same marketing page and walkthrough.
+- `/` and `/welcome` use the same marketing page.
 - Both rider entry points render `RiderWorkspace` and its `RiderShell`. The device gate loads the workspace only for app visitors. The guide and contextual prompts share `PwaInstallProvider`.
 - Shared button, status, field and dialog components keep task screens consistent. The error and missing page views use the public controls so they do not load workspace styles.
 - The two map states share editable stop controls. Pin confirmation stays separate from search and GPS. A rider can add a short label for use in their ride.
 - `riderLabel` and `otherRiders` keep participant numbering consistent across overview, chat, fare, reporting and feedback. `ride-links` is the shared reader for invitation, pool and request parameters.
 - Radio selections show a check mark as well as color. The route line draws once and newly presented results enter with a short transition. Both effects require a preference for normal motion.
-- Public and rider components share the Lucide renderer in `src/components/icon.tsx`. The marketing layout, route artwork and walkthrough icons render on the server. The walkthrough handles step selection on the client. The brand mark imports only the Lucide CarFront glyph and uses the shared stroke and size tokens so the client error page can omit the rider icon registry.
+- Public and rider components share the Lucide renderer in `src/components/icon.tsx`. The marketing layout, route artwork and feature card icons render on the server. The brand mark imports only the Lucide CarFront glyph and uses the shared stroke and size tokens so the client error page can omit the rider icon registry.
 - The shared select wraps long values, shows a visible focus outline on options and keeps menus inside native dialogs when needed. A body portal is outside the browser's active modal layer.
 - `FieldErrorSummary` groups multiple issues above the relevant fields. Its links move directly to the input. A single error focuses the control and keeps the explanation in its accessible description.
 - Copying a guide or family URL uses the same clipboard helper. Failure leaves the text selected for manual copying. A family URL is available only after an explicit creation action.

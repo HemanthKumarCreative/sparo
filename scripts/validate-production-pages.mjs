@@ -90,13 +90,9 @@ try {
     assert.deepEqual(scripts.external, [], "The standalone welcome page should not download a framework bundle")
     assert.ok(scripts.inlineBytes > 0 && scripts.inlineBytes < 10240, "Keep the embedded controls under 10 KiB")
     checks.push({ device, path: "/welcome", scripts })
-    const previewImages = page.locator("#how-it-works .preview-screen img")
-    assert.equal(await previewImages.count(), 3)
+    assert.equal(await page.locator("#how-it-works .feature-card").count(), 3)
+    assert.equal(await page.locator("#how-it-works img").count(), 0)
     assert.equal(await page.locator("#how-it-works button").count(), 0)
-    for (const image of await previewImages.all()) {
-      await image.scrollIntoViewIfNeeded()
-      await image.evaluate(preview => preview.decode())
-    }
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.screenshot({ path: `${dir}/screenshots/after-${device}-marketing.png`, fullPage: true, animations: "disabled" })
     for (const item of await page.locator(".faq-list details").all()) {

@@ -23,6 +23,7 @@ import { errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
+import { presetAt } from "../lib/departure-slots"
 import { readableAddress, selectedStopLabel } from "../lib/place-label"
 import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
@@ -104,7 +105,7 @@ const readableLeave = (value: string) => {
   if (!value) return "Not set"
   const time = new Date(`${value}Z`)
   if (Number.isNaN(time.getTime())) return value.replace("T", " ")
-  return time.toLocaleString(undefined, { timeZone: "UTC", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+  return time.toLocaleString("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
 }
 
 export function TripRouteStep({
@@ -655,7 +656,8 @@ export function TripRouteStep({
                     profile={session.profile}
                     timingOnly
                   />
-                  <Button type="button" emphasis="outline" onClick={() => applyLeaveInMinutes(10)}>
+                  <Button type="button" emphasis="outline" intent="neutral" className="leave-choice-wide" onClick={() => applyLeaveInMinutes(10)}>
+                    <Icon name="arrowLeft" size="md" />
                     Switch to a live ride
                   </Button>
                 </>
@@ -697,7 +699,7 @@ export function TripRouteStep({
                     emphasis="outline"
                     intent="neutral"
                     className="leave-choice-wide"
-                    onClick={() => setExactTime(Date.now() + 60 * 60_000)}
+                    onClick={() => setExactTime(presetAt(60))}
                   >
                     <Icon name="calendar" size="md" />
                     Schedule for later

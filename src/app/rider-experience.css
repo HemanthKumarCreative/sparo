@@ -213,7 +213,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 .location-sheet .place-input-group input::placeholder { color: var(--color-muted); }
 .field:not(.place-combobox) input:not([type="radio"]):not([type="checkbox"]),
 .field select,
-.sparo-field-input,
+.sparo-field-input {
+  border-color: var(--color-control-border);
+}
 .field:not(.place-combobox) input:focus-visible, .field select:focus-visible, .sparo-field-input:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -1291,10 +1293,53 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ride-sheet #planner-contact-preference-help { margin: .25rem 0 0; }
 .ride-sheet .unavailable-preferences { margin-bottom: 0; }
 .ride-sheet .ride-ask-when .trip-details { margin: 0; padding: 0; border: 0; }
-.ride-sheet .ride-ask-when .trip-details > .field-help { margin: 0 0 1rem; }
-.ride-sheet .ride-ask-when .trip-details .field { margin-bottom: 1rem; }
-.ride-sheet .ride-ask-when .departure-fields { row-gap: 0; }
-.ride-sheet .departure-presets { margin-block: 0 1rem; }
+
+/* Departure picker */
+.trip-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; }
+.trip-details :is(.field, .field-errors, fieldset, .disclosure),
+.trip-details .field-help { margin: 0; }
+.trip-details .field-help { line-height: 1.45; }
+.departure-quick, .departure-group, .departure-occurrence { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+.departure-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: .6rem; margin: 0; }
+.departure-presets .button { padding-inline: .75rem; }
+.departure-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.departure-label { display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; color: var(--color-ink); }
+.departure-label svg { flex: none; color: var(--color-primary); }
+.departure-days { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+.departure-windows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr)); }
+.departure-windows .departure-check { display: none; flex: none; color: var(--color-primary); }
+.departure-windows .ride-ask-choice:has(input:checked) .departure-check { display: block; }
+.departure-windows + .field-help[data-error="false"] {
+  padding: .6rem .85rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+.departure-windows:focus { outline: none; }
+.departure-windows:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.departure-windows[aria-invalid="true"] .ride-ask-choice { border-color: var(--color-danger); }
+.departure-picker .ride-ask-choice { transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.departure-picker .ride-ask-choice.ride-ask-tile { min-height: 3.75rem; padding: .5rem; gap: .2rem; }
+.departure-picker .ride-ask-tile strong { font-size: 1.05rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.departure-picker .ride-ask-tile span { font-size: .85rem; }
+.departure-picker .ride-ask-choice:has(input:checked) { box-shadow: inset 0 0 0 1px var(--color-primary); }
+.departure-picker .ride-ask-tile:has(input:checked)::after { top: .3rem; right: .45rem; width: .3rem; height: .55rem; }
+.departure-picker .departure-windows .ride-ask-choice.ride-ask-tile { flex-flow: row wrap; column-gap: .15rem; row-gap: .2rem; padding-inline: .25rem; }
+.departure-picker .departure-windows .ride-ask-tile strong { flex-basis: 100%; }
+.departure-picker .departure-windows .ride-ask-tile:has(input:checked)::after { content: none; }
+.departure-picker .ride-ask-choice:has(input:enabled:not(:checked)):active { background: var(--surface-soft); }
+@media (hover: hover) {
+  .departure-picker .ride-ask-choice:has(input:enabled:not(:checked)):hover { border-color: var(--color-control-border); background: var(--color-background); }
+}
+.departure-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: .6rem; }
+.departure-time { display: grid; gap: .25rem; min-width: 0; }
+.departure-time label { font-size: .85rem; color: var(--color-muted); }
+.departure-time button { font-variant-numeric: tabular-nums; }
+.departure-occurrence legend { margin-bottom: .25rem; }
+.trip-details .departure-flight > summary { padding: .6rem .9rem; font-size: .9rem; min-height: var(--spacing-control-height); }
+.trip-details .departure-flight .disclosure-title { min-width: 0; overflow-wrap: anywhere; }
+.trip-details .departure-flight > .disclosure-body { padding: .25rem .9rem .9rem; }
 .ride-sheet-footer {
   display: flex;
   flex: none;

@@ -1,14 +1,14 @@
 "use client";
 import {
-  departureInput,
-  departureOccurrence,
-  resolveDeparture,
   tripTimeZone,
   type TripSettings,
   type MyProfile,
 } from "@costride/shared";
 import { Button, FieldErrorSummary, FormField } from "./ui";
+import { presetAt, withDepartureAt } from "../lib/departure-slots";
+import { DeparturePicker } from "./departure-picker";
 import { TimeZonePicker } from "./time-zone-picker";
+import { Disclosure } from "./workspace-ui";
 
 export function TripDetails({
   value,
@@ -26,21 +26,10 @@ export function TripDetails({
   timingOnly?: boolean;
 }) {
   const zone = tripTimeZone(value);
-  function preset(minutes: number) {
-    const start = Date.now() + minutes * 60000;
-    const next = {
-      ...value,
-      departureStart: departureInput(start, zone),
-      departureEnd: departureInput(start + 15 * 60000, zone),
-    };
-    delete next.departureStartOccurrence;
-    delete next.departureEndOccurrence;
-    const first = departureOccurrence(start, zone),
-      last = departureOccurrence(start + 15 * 60000, zone);
-    if (first) next.departureStartOccurrence = first;
-    if (last) next.departureEndOccurrence = last;
-    onChange(next);
-  }
+  const scheduled = value.kind === "SCHEDULED";
+  const presets = scheduled
+    ? [[60, "In 1 hour"], [180, "In 3 hours"]] as const
+    : [[2, "Leave soon"], [15, "Leave in 15 minutes"]] as const;
   return (
     <fieldset disabled={disabled} className="trip-details">
       <legend className={timingOnly ? "sr-only" : undefined}>{timingOnly ? "Scheduled pickup" : "Departure and party"}</legend>
@@ -50,11 +39,26 @@ export function TripDetails({
         { id: "trip-departureEnd", label: "Latest pickup", error: errors.departureEnd },
         { id: "trip-flightNumber", label: "Flight number", error: errors.flightNumber },
       ]} />
-      <p className="field-help">
-        {value.kind === "SCHEDULED"
-          ? "Scheduled trips start 30 minutes to 12 hours ahead."
-          : "Live rides start within 45 minutes."}
-      </p>
+      <div className="departure-quick">
+        <p className="field-help">
+          {scheduled
+            ? "Scheduled trips start 30 minutes to 12 hours ahead."
+            : "Live rides start within 45 minutes."}
+        </p>
+        <div className="departure-presets" role="group" aria-label="Quick choices">
+          {presets.map(([minutes, label]) => (
+            <Button
+              key={minutes}
+              type="button"
+              emphasis="outline"
+              onClick={() => onChange(withDepartureAt(value, presetAt(minutes)))}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <DeparturePicker value={value} onChange={onChange} disabled={disabled} errors={errors} />
       <FormField
         id="trip-timeZone"
         label="Pickup timezone"
@@ -77,105 +81,32 @@ export function TripDetails({
           }}
         />
       </FormField>
-      <div className="actions departure-presets">
-        <Button
-          type="button"
-          emphasis="outline"
-          onClick={() => preset(value.kind === "SCHEDULED" ? 60 : 2)}
+      {scheduled && (
+        <Disclosure
+          title={value.flightNumber?.trim() ? `Flight number · ${value.flightNumber.trim()}` : "Add a flight number (optional)"}
+          open={!!value.flightNumber || !!errors.flightNumber}
+          className="departure-flight"
         >
-          {value.kind === "SCHEDULED" ? "In 1 hour" : "Leave soon"}
-        </Button>
-        <Button
-          type="button"
-          emphasis="outline"
-          onClick={() => preset(value.kind === "SCHEDULED" ? 180 : 15)}
-        >
-          {value.kind === "SCHEDULED" ? "In 3 hours" : "Leave in 15 minutes"}
-        </Button>
-      </div>
-      <div className="departure-fields">
-        {(["departureStart", "departureEnd"] as const).map((key) => {
-          const title = key === "departureStart" ? "Earliest" : "Latest";
-          const occurrenceKey =
-            key === "departureStart"
-              ? "departureStartOccurrence"
-              : "departureEndOccurrence";
-          const resolution = resolveDeparture(value[key], zone);
-          return (
-            <div key={key}>
-              <FormField
-                id={`trip-${key}`}
-                label={`${title} pickup`}
-                hint={
-                  key === "departureStart"
-                    ? "When can you be at the pickup point?"
-                    : "Up to 30 minutes after your earliest pickup."
-                }
-                {...(errors[key] ? { error: errors[key] } : {})}
-              >
-                <input
-                  id={`trip-${key}`}
-                  type="datetime-local"
-                  value={value[key]}
-                  required
-                  aria-describedby={`trip-${key}-help`}
-                  aria-invalid={!!errors[key]}
-                  onChange={(event) => {
-                    const next = { ...value, [key]: event.target.value };
-                    delete next[occurrenceKey];
-                    onChange(next);
-                  }}
-                />
-              </FormField>
-              {resolution.kind === "VALID" &&
-                resolution.choices.length === 2 && (
-                  <fieldset aria-describedby={`trip-${key}-help`}>
-                    <legend>Which {title.toLowerCase()} pickup time?</legend>
-                    <p className="field-help">
-                      Clocks repeat this local time. Choose the intended
-                      occurrence.
-                    </p>
-                    {resolution.choices.map((choice, i) => (
-                      <label className="radio-option" key={choice.occurrence}>
-                        <input
-                          type="radio"
-                          name={occurrenceKey}
-                          checked={value[occurrenceKey] === choice.occurrence}
-                          onChange={() =>
-                            onChange({
-                              ...value,
-                              [occurrenceKey]: choice.occurrence,
-                            })
-                          }
-                        />
-                        {i === 0 ? "First" : "Second"} occurrence · UTC
-                        {choice.offset}
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-            </div>
-          );
-        })}
-      </div>
-      {value.kind === "SCHEDULED" && (
-        <FormField
-          id="trip-flightNumber"
-          label="Flight number (optional)"
-          hint="For reference only. Savari doesn’t track delays."
-          {...(errors.flightNumber ? { error: errors.flightNumber } : {})}
-        >
-          <input
+          <FormField
             id="trip-flightNumber"
-            value={value.flightNumber ?? ""}
-            maxLength={16}
-            aria-describedby="trip-flightNumber-help"
-            aria-invalid={!!errors.flightNumber}
-            onChange={(event) =>
-              onChange({ ...value, flightNumber: event.target.value })
-            }
-          />
-        </FormField>
+            label="Flight number (optional)"
+            hint="For reference only. Savari doesn’t track delays."
+            {...(errors.flightNumber ? { error: errors.flightNumber } : {})}
+          >
+            <input
+              id="trip-flightNumber"
+              value={value.flightNumber ?? ""}
+              maxLength={16}
+              autoComplete="off"
+              autoCapitalize="characters"
+              aria-describedby="trip-flightNumber-help"
+              aria-invalid={!!errors.flightNumber}
+              onChange={(event) =>
+                onChange({ ...value, flightNumber: event.target.value })
+              }
+            />
+          </FormField>
+        </Disclosure>
       )}
       {!timingOnly && <>
       <fieldset aria-describedby="party-help">
