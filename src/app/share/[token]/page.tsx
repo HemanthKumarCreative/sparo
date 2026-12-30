@@ -54,7 +54,7 @@ export default async function FamilySharePage({
         <p>
           This link could not be loaded. It may have expired or been revoked.
         </p>
-        <a className="button" data-emphasis="outline" href="/welcome">Visit Sparo home</a>
+        <a className="button" data-emphasis="outline" href="/welcome">Visit Savari home</a>
       </main>
     );
   if (view.stale)
@@ -72,7 +72,7 @@ export default async function FamilySharePage({
             : ""}
           .
         </p>
-        <a className="button" data-emphasis="outline" href="/welcome">Visit Sparo home</a>
+        <a className="button" data-emphasis="outline" href="/welcome">Visit Savari home</a>
       </main>
     );
   return (

@@ -1,4 +1,5 @@
 "use client";
+import { FareSkeleton } from "./screen-skeletons"
 import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -80,6 +81,7 @@ export function FarePanel({
   session,
   active,
   onChanged,
+  expectEntry = false,
 }: {
   poolId: string;
   version: number;
@@ -89,6 +91,8 @@ export function FarePanel({
   session: RiderSession;
   active: boolean;
   onChanged: () => Promise<void>;
+  /** Likely first-time entry, used only to shape the loading state. */
+  expectEntry?: boolean;
 }) {
   const [disputeId, setDisputeId] = useState<string | null>(null);
   const [disputeNote, setDisputeNote] = useState("");
@@ -420,7 +424,7 @@ export function FarePanel({
   }, [showReviseDialog])
 
   if (loading && !ledger) {
-    return <Status>Loading fare details…</Status>
+    return <FareSkeleton entering={isBooker && expectEntry} riders={riders.length} />
   }
   if (!ledger) {
     return (

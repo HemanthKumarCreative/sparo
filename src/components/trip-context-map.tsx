@@ -1,4 +1,5 @@
 "use client"
+import { MapSkeleton, SkeletonText } from "./ui/skeleton"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef, useState } from "react"
 import type { Map as LibreMap, Marker } from "maplibre-gl"
@@ -6,11 +7,11 @@ import type { Point } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import { stitchRouteToPins } from "../lib/route-display"
 import { mapStyle } from "../lib/map-style"
+import { graphicsFailureMessage, watchMapLoad, type MapLoadStatus } from "../lib/map-load"
 import { Button, Status } from "./ui"
-import { MapCredits } from "./map-credits"
 import { Icon } from "./workspace-ui"
 
-type Stop = { point: Point; label: string }
+type Stop = { point: Point; label: string; pending?: boolean }
 type LngLat = [number, number]
 
 /** Ensure the polyline meets both pin markers (road snap can leave a gap). */
@@ -54,31 +55,24 @@ const pin = (kind: "pickup" | "drop") => {
 }
 
 export function TripContextMap({
-  compact = false,
   pickup,
   drop,
   geometry,
   config,
   onEdit,
 }: {
-  compact?: boolean
   pickup: Stop
   drop: Stop
   geometry?: [number, number][]
   config: MapConfig | null
   onEdit: (kind: "pickup" | "drop") => void
 }) {
-  const [showMap, setShowMap] = useState(false)
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
-  useEffect(() => {
-    if (!compact || showMap) map.current?.resize()
-  }, [compact, showMap])
   const markers = useRef<Marker[]>([])
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
-    "loading",
-  )
+  const [status, setStatus] = useState<MapLoadStatus>("loading")
   const [attempt, setAttempt] = useState(0)
+  const [graphicsFailed, setGraphicsFailed] = useState(false)
   const pickupKey = `${pickup.point.lat},${pickup.point.lng}`
   const dropKey = `${drop.point.lat},${drop.point.lng}`
   const geometryKey = geometry?.map((pair) => pair.join(",")).join(";") ?? ""
@@ -86,15 +80,13 @@ export function TripContextMap({
   useEffect(() => {
     if (!config || !element.current) return
     let cancelled = false
-    let failed = false
-    let loaded = false
-    setStatus("loading")
-    const timeout = setTimeout(() => {
-      if (!cancelled) {
-        failed = true
-        setStatus("failed")
-      }
-    }, 12000)
+    setGraphicsFailed(false)
+    const load = watchMapLoad({
+      onStatus: setStatus,
+      onGraphicsFailure: () => setGraphicsFailed(true),
+      retry: () => setAttempt((n) => n + 1),
+      attempt,
+    })
     void import("maplibre-gl").then(
       ({ Map, LngLatBounds, Marker, setWorkerUrl, getVersion }) => {
         if (cancelled || !element.current) return
@@ -133,7 +125,6 @@ export function TripContextMap({
         markers.current = [pickupMarker, dropMarker]
         instance.on("load", () => {
           if (cancelled) return
-          loaded = true
           const color = getComputedStyle(document.documentElement)
             .getPropertyValue("--color-primary")
             .trim()
@@ -150,21 +141,13 @@ export function TripContextMap({
           })
           pickupMarker.addTo(instance)
           dropMarker.addTo(instance)
-          clearTimeout(timeout)
-          if (!failed) setStatus("ready")
         })
-        instance.on("error", () => {
-          if (!cancelled && !loaded) {
-            failed = true
-            clearTimeout(timeout)
-            setStatus("failed")
-          }
-        })
+        load.attach(instance)
       },
-    )
+    ).catch(load.fail)
     return () => {
       cancelled = true
-      clearTimeout(timeout)
+      load.stop()
       markers.current.forEach((marker) => marker.remove())
       markers.current = []
       map.current?.remove()
@@ -194,7 +177,7 @@ export function TripContextMap({
     return () => { cancelled = true }
     // Structurally equal stops are recreated by the planner on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupKey, dropKey, geometryKey, status, compact, showMap])
+  }, [pickupKey, dropKey, geometryKey, status])
 
   useEffect(() => {
     if (status === "ready") map.current?.getCanvas().setAttribute("aria-label",
@@ -205,10 +188,10 @@ export function TripContextMap({
     <div className="route-place-chips">
       {(
         [
-          ["pickup", "Pickup", pickup.label],
-          ["drop", "Destination", drop.label],
+          ["pickup", "Pickup", pickup],
+          ["drop", "Destination", drop],
         ] as const
-      ).map(([kind, title, label]) => (
+      ).map(([kind, title, { label, pending }]) => (
         <Button
           key={kind}
           type="button"
@@ -221,7 +204,9 @@ export function TripContextMap({
           <span className="route-place-mark" data-kind={kind} aria-hidden="true" />
           <span className="route-place-copy">
             <span className="route-place-title">{title}</span>
-            <span className="route-place-label">{label}</span>
+            <span className="route-place-label">
+              {pending ? <><span className="sr-only">{label}</span><SkeletonText>MG Road Metro Station, Bengaluru</SkeletonText></> : label}
+            </span>
           </span>
           <Icon name="pencil" size="sm" />
         </Button>
@@ -237,25 +222,17 @@ export function TripContextMap({
     )
 
   return (
-    <div className="trip-review-map" data-compact={compact || undefined} data-expanded={showMap || undefined}>
-      <Button type="button" className="route-map-toggle" emphasis="ghost"
-        aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
-        <span className="map-caption">{showMap ? "Hide route map" : "Show route map"}</span>
-        <span className="short-screen-caption">{showMap ? "Hide stops and map" : "Show stops and map"}</span>
-      </Button>
+    <div className="trip-review-map">
       {chips}
       <div className="map-frame" aria-busy={status === "loading"}>
         <div ref={element} className="location-map" />
         {status === "loading" && (
-          <div className="map-message" role="status">
-            Loading map…
-          </div>
+          <MapSkeleton />
         )}
-        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
       {status === "failed" && (
         <Status error>
-          The map couldn’t load. Your pickup and drop are unchanged.{" "}
+          {graphicsFailed ? graphicsFailureMessage : "The map couldn’t load."} Your pickup and drop are unchanged.{" "}
           <Button emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
             Retry map
           </Button>

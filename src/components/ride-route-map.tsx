@@ -1,4 +1,5 @@
 "use client"
+import { MapSkeleton } from "./ui/skeleton"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef, useState } from "react"
 import type { Map as LibreMap, Marker } from "maplibre-gl"
@@ -6,8 +7,8 @@ import type { Point } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import { stitchRouteToPins } from "../lib/route-display"
 import { mapStyle } from "../lib/map-style"
+import { graphicsFailureMessage, watchMapLoad, type MapLoadStatus } from "../lib/map-load"
 import { Button, Status } from "./ui"
-import { MapCredits } from "./map-credits"
 
 type RideStop = {
   kind: "PICKUP" | "DROP"
@@ -79,10 +80,9 @@ export function RideRouteMap({
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
   const markers = useRef<Marker[]>([])
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
-    "loading",
-  )
+  const [status, setStatus] = useState<MapLoadStatus>("loading")
   const [attempt, setAttempt] = useState(0)
+  const [graphicsFailed, setGraphicsFailed] = useState(false)
   const stopsKey = stops
     .map(
       (stop) =>
@@ -96,14 +96,13 @@ export function RideRouteMap({
   useEffect(() => {
     if (!config || !element.current || stops.length < 2) return
     let cancelled = false
-    let failed = false
-    setStatus("loading")
-    const timeout = setTimeout(() => {
-      if (!cancelled) {
-        failed = true
-        setStatus("failed")
-      }
-    }, 12000)
+    setGraphicsFailed(false)
+    const load = watchMapLoad({
+      onStatus: setStatus,
+      onGraphicsFailure: () => setGraphicsFailed(true),
+      retry: () => setAttempt((n) => n + 1),
+      attempt,
+    })
     void import("maplibre-gl").then(
       ({ Map, LngLatBounds, Marker, setWorkerUrl, getVersion }) => {
         if (cancelled || !element.current) return
@@ -167,21 +166,13 @@ export function RideRouteMap({
             paint: { "line-color": color || "#0f766e", "line-width": 5 },
           })
           markers.current.forEach((marker) => marker.addTo(instance))
-          clearTimeout(timeout)
-          if (!failed) setStatus("ready")
         })
-        instance.on("error", () => {
-          if (!cancelled) {
-            failed = true
-            clearTimeout(timeout)
-            setStatus("failed")
-          }
-        })
+        load.attach(instance)
       },
-    )
+    ).catch(load.fail)
     return () => {
       cancelled = true
-      clearTimeout(timeout)
+      load.stop()
       markers.current.forEach((marker) => marker.remove())
       markers.current = []
       map.current?.remove()
@@ -239,15 +230,12 @@ export function RideRouteMap({
       >
         <div ref={element} className="location-map" />
         {status === "loading" && (
-          <div className="map-message" role="status">
-            Loading map…
-          </div>
+          <MapSkeleton />
         )}
-        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
       {status === "failed" && (
         <Status error>
-          The map couldn’t load. Your stop order is unchanged.{" "}
+          {graphicsFailed ? graphicsFailureMessage : "The map couldn’t load."} Your stop order is unchanged.{" "}
           <Button emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
             Retry map
           </Button>

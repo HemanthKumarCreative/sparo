@@ -1,14 +1,15 @@
 "use client";
+import { MapSkeleton } from "./ui/skeleton"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { Point } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
-import { Button, Status } from "./ui";
+import { Button } from "./ui";
 import { Icon } from "./workspace-ui";
 import { mapStyle } from "../lib/map-style";
+import { graphicsFailureMessage, watchMapLoad, type MapLoadStatus } from "../lib/map-load";
 import { CityOverview, mapLabel } from "./city-overview"
-import { MapCredits } from "./map-credits";
 import { cn } from "@/lib/utils";
 import { DEMO_CURRENT_LOCATION, isDemoMode } from "../lib/demo/mode";
 import { cityCentre, hasCityOverview } from "../lib/map-overview";
@@ -62,14 +63,15 @@ export function LocationMap({
   blocked.current = disabled;
   const unset = !point;
   const camera = emptyCamera(pinKind, bias);
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
-      "loading",
-    ),
+  const [status, setStatus] = useState<MapLoadStatus>("loading"),
     [attempt, setAttempt] = useState(0);
+  const [graphicsFailed, setGraphicsFailed] = useState(false);
+  const failed = status === "failed";
   const [overview, setOverview] = useState(() =>
     !point && !bias && pinKind === "drop" &&
     hasCityOverview(config)
   );
+  const [moving, setMoving] = useState(false);
   const [requested, setRequested] = useState(false);
   const requestMap = useCallback(() => setRequested(true), []);
   const zoomBy = useRef<((amount: number) => void) | null>(null);
@@ -86,16 +88,14 @@ export function LocationMap({
   }, [showOverview]);
   useEffect(() => {
     if (!interactive || !config || !element.current) return;
-    let cancelled = false,
-      failed = false,
-      loaded = false;
-    setStatus("loading");
-    const timeout = setTimeout(() => {
-      if (!cancelled) {
-        failed = true;
-        setStatus("failed");
-      }
-    }, 12000);
+    let cancelled = false;
+    setGraphicsFailed(false);
+    const load = watchMapLoad({
+      onStatus: setStatus,
+      onGraphicsFailure: () => setGraphicsFailed(true),
+      retry: () => setAttempt((n) => n + 1),
+      attempt,
+    });
     void import("maplibre-gl")
       .then(({ Map, setWorkerUrl, getVersion }) => {
         if (cancelled || !element.current) return;
@@ -126,29 +126,16 @@ export function LocationMap({
             "aria-label",
             mapLabel,
           );
-        instance.on("load", () => {
-          if (!cancelled) {
-            loaded = true;
-            clearTimeout(timeout);
-            if (!failed) setStatus("ready");
-          }
-        });
-        instance.on("error", () => {
-          // A tile or sprite can fail after the map has loaded. Keep the
-          // remaining map usable and retain its attribution in that case.
-          if (!cancelled && !loaded) {
-            failed = true;
-            clearTimeout(timeout);
-            setStatus("failed");
-          }
-        });
+        load.attach(instance);
         let userMovement = false;
         instance.on("movestart", (event) => {
           userMovement = !!event.originalEvent && !syncing.current;
+          if (userMovement && !cancelled) setMoving(true);
         });
         instance.on("moveend", (event) => {
           const intentional = userMovement || !!event.originalEvent;
           userMovement = false;
+          if (!cancelled) setMoving(false);
           // Resize, initial loading and camera synchronization also emit
           // moveend. Only a rider gesture may choose a different pickup.
           if (!intentional || syncing.current || blocked.current || cancelled)
@@ -167,12 +154,10 @@ export function LocationMap({
           });
         });
       })
-      .catch(() => {
-        if (!cancelled) setStatus("failed");
-      });
+      .catch(load.fail);
     return () => {
       cancelled = true;
-      clearTimeout(timeout);
+      load.stop();
       map.current?.remove();
       map.current = null;
     };
@@ -221,12 +206,13 @@ export function LocationMap({
   if (!config)
     return (
       <p className="map-fallback">
-        The map is unavailable. Search for a place or enter coordinates.
+        The map is unavailable. Search for a place.
       </p>
     );
   return (
     <div
       className="map-section"
+      data-failed={failed || undefined}
       onPointerDownCapture={onInteraction}
       onKeyDownCapture={onInteraction}
       onWheelCapture={onInteraction}
@@ -244,14 +230,17 @@ export function LocationMap({
           className="centre-pin"
           data-kind={pinKind}
           data-unset={unset || undefined}
+          data-moving={moving || undefined}
           aria-hidden="true"
         >
           <span className="centre-pin-label">
-            {pinKind === "pickup"
-              ? "Pickup point"
-              : unset
-                ? "Set destination"
-                : "Destination"}
+            {moving
+              ? "Move the pin"
+              : pinKind === "pickup"
+                ? "Pickup point"
+                : unset
+                  ? "Set destination"
+                  : "Destination"}
           </span>
           <span className="centre-pin-stem" />
           <span className="centre-pin-head">
@@ -268,7 +257,7 @@ export function LocationMap({
             <p className="map-place-chip-text">{placeLabel}</p>
           </div>
         ) : null}
-        <div className="map-controls map-controls-zoom" aria-label="Zoom">
+        {!failed && <div className="map-controls map-controls-zoom" aria-label="Zoom">
           <Button
             emphasis="outline"
             className="map-control-btn"
@@ -287,8 +276,8 @@ export function LocationMap({
           >
             <Icon name="minus" size="md" />
           </Button>
-        </div>
-        <div className="map-controls map-controls-actions" aria-label="Map actions">
+        </div>}
+        {!failed && <div className="map-controls map-controls-actions" aria-label="Map actions">
           {onLocate ? (
             <Button
               emphasis="outline"
@@ -308,6 +297,7 @@ export function LocationMap({
           <Button
             emphasis="outline"
             className="map-control-btn map-control-centre"
+            aria-label="Use map centre"
             disabled={disabled || (!showOverview && status !== "ready")}
             onClick={() => {
               const at = showOverview ? cityCentre : map.current?.getCenter().wrap()
@@ -318,30 +308,48 @@ export function LocationMap({
                 })
             }}
           >
-            Use map centre
+            <Icon name="pin" size="md" />
           </Button>
-        </div>
+        </div>}
         {!showOverview && status === "loading" && (
-          <div className="map-message" role="status">
-            Loading map. Place search is available.
-          </div>
+          <MapSkeleton label="Loading map. Place search is available." />
         )}
-        {status === "failed" && <div className="map-message">Map unavailable</div>}
-        <div className="map-attribution"><MapCredits config={config} /></div>
       </div>
-      <p className="field-help max-md:hidden">
-        Drag the map under the pin with one finger, or use zoom and arrow keys.
-      </p>
-      {status === "failed" && (
-        <>
-          <Status error>
-            The map couldn’t load. Your selected pin is unchanged. Search for a
-            place instead.
-          </Status>
-          <Button emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
-            Retry map
-          </Button>
-        </>
+      {failed ? (
+        <div className="map-failure">
+          <div className="map-failure-copy" role="alert">
+            <p className="map-failure-title">Map unavailable</p>
+            <p>
+              {graphicsFailed
+                ? graphicsFailureMessage
+                : "The map couldn’t load."}{" "}
+              {point
+                ? "Your selected pin is unchanged."
+                : "You can still search for a place."}
+            </p>
+          </div>
+          <div className="map-failure-actions">
+            {onLocate && (
+              <Button
+                type="button"
+                emphasis="outline"
+                intent="neutral"
+                disabled={disabled || locateDisabled || locateBusy}
+                busy={locateBusy}
+                onClick={() => onLocate()}
+              >
+                Use current location
+              </Button>
+            )}
+            <Button type="button" emphasis="outline" onClick={() => setAttempt((n) => n + 1)}>
+              Retry map
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="field-help max-md:hidden">
+          Drag the map under the pin with one finger, or use zoom and arrow keys.
+        </p>
       )}
     </div>
   );

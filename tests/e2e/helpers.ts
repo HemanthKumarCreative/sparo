@@ -26,31 +26,30 @@ export async function completeDemoOnboarding(page: Page, path = "/") {
   await page.getByRole("textbox", { name: "Display name" }).fill("Demo Rider")
   await page.getByRole("button", { name: "Continue" }).click()
   await page.getByRole("button", { name: "Get started" }).click()
-  await expect(page.getByRole("heading", { name: "Where do you want to go?" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
 }
 
-export async function confirmDemoLocations(page: Page, nameStops = false) {
-  const destination = page.getByRole("combobox", { name: "Search destination" })
+export async function confirmDemoLocations(page: Page) {
+  const destination = page.getByRole("combobox", { name: "Where do you want to go?" })
   await destination.fill("MG Road")
   await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
-  if (nameStops) {
-    await page.getByText("Add a short name for this stop").click()
-    await page.getByLabel("Stop name (optional)").fill("Metro station, gate A")
-  }
+  await expect(page.locator(".location-pin-title")).toHaveText("MG Road Metro Station")
   await page.getByRole("button", { name: "Confirm destination" }).click()
   const pickup = page.getByRole("combobox", { name: "Search pickup" })
   await pickup.fill("Kempegowda")
   await page.getByRole("option", { name: /Kempegowda International Airport/ }).click()
-  if (nameStops) {
-    await page.getByText("Add a short name for this stop").click()
-    await page.getByLabel("Stop name (optional)").fill("Airport, terminal 1")
-  }
+  await expect(page.locator(".location-pin-title")).toHaveText("Kempegowda International Airport")
   await page.getByRole("button", { name: "Confirm pickup" }).click()
+  await expect(page.getByRole("dialog", { name: "When are you leaving?" })).toBeVisible()
+}
+
+export async function closeRideSheet(page: Page) {
+  await page.getByRole("button", { name: "Close ride details" }).click()
   await expect(page.getByRole("heading", { name: "Review your ride" })).toBeVisible()
 }
 
-export async function findDemoMatches(page: Page, nameStops = false) {
-  await confirmDemoLocations(page, nameStops)
+export async function findDemoMatches(page: Page) {
+  await confirmDemoLocations(page)
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click()
   await page.getByRole("button", { name: "Find matching rides" }).click()
   await expect(page.getByRole("heading", { name: "Matching rides" })).toBeVisible()

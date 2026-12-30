@@ -1,4 +1,5 @@
 "use client"
+import { TrustSkeleton } from "./screen-skeletons"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TrustSummary } from "@costride/shared"
 import type { RiderSession } from "../lib/use-rider-session"
@@ -59,6 +60,7 @@ export function TrustSummaryPanel({
         {isDemoMode() && "Demo data only. "}
         Based on completed trips. This does not verify identity or background.
       </p>
+      {!summary && (busy || (!message && active && state === "ready")) && <TrustSkeleton />}
       {summary && (
         <dl className="trust-stats">
           <div>

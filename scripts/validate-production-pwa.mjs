@@ -63,7 +63,7 @@ try {
   await context.setOffline(true)
   await page.goto(`${origin}/share/LOCALDEMO12345678`)
   await page.getByRole("heading", { name: "Connection needed" }).waitFor()
-  const retryPath = "/install?source=retry"
+  const retryPath = "/app?source=retry"
   await page.goto(origin + retryPath)
   await page.getByRole("heading", { name: "Connection needed" }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
@@ -71,15 +71,14 @@ try {
   await page.screenshot({ path: "docs/ui-ux-redesign/screenshots/production-mobile-offline.png" })
   await context.setOffline(false)
   await page.getByRole("button", { name: "Try again", exact: true }).click()
-  await page.getByRole("heading", { name: "Keep Sparo close." }).waitFor()
-  await page.getByRole("progressbar", { name: "Installation steps" }).waitFor()
+  await page.getByRole("heading", { name: "Welcome to Savari" }).waitFor()
   assert.equal(page.url(), origin + retryPath)
   assert.deepEqual(await readCache(), cacheEntries)
   // In this disposable browser profile, change the worker script URL to
   // exercise an actual update without changing any files in the app.
   const other = await context.newPage()
-  await other.goto(origin + "/install")
-  await other.getByRole("progressbar").waitFor()
+  await other.goto(origin + "/welcome")
+  await other.getByRole("heading", { name: "Share a cab with people going your way." }).waitFor()
   const welcome = await context.newPage()
   await welcome.goto(origin + "/welcome")
   await welcome.evaluate(() => navigator.serviceWorker.ready.then(() => true))
@@ -95,11 +94,11 @@ try {
   await other.getByRole("button", { name: "Update and reload" }).waitFor()
   await welcome.getByRole("button", { name: "Update and reload" }).waitFor()
   await welcome.getByRole("button", { name: "Later", exact: true }).press("Enter")
-  await welcome.getByRole("complementary", { name: "Sparo update" }).waitFor({ state: "hidden" })
+  await welcome.getByRole("complementary", { name: "Savari update" }).waitFor({ state: "hidden" })
   const later = other.getByRole("button", { name: "Later", exact: true })
   await later.press("Enter")
-  await other.getByRole("complementary", { name: "Sparo update" }).waitFor({ state: "hidden" })
-  const banner = page.getByRole("complementary", { name: "Sparo update" })
+  await other.getByRole("complementary", { name: "Savari update" }).waitFor({ state: "hidden" })
+  const banner = page.getByRole("complementary", { name: "Savari update" })
   const targets = await banner.getByRole("button").evaluateAll((buttons) =>
     buttons.map((button) => {
       const { width, height, left, right, top, bottom } = button.getBoundingClientRect()
@@ -112,7 +111,7 @@ try {
   await page.screenshot({ path: "docs/ui-ux-redesign/screenshots/production-mobile-update.png" })
   assert.equal(await page.evaluate(() => performance.timeOrigin), original)
   await Promise.all([page.waitForEvent("load"), update.click()])
-  await page.getByRole("progressbar").waitFor()
+  await page.getByRole("heading", { name: "Welcome to Savari" }).waitFor()
   assert.notEqual(await page.evaluate(() => performance.timeOrigin), original)
   assert.equal(page.url(), origin + retryPath)
   assert.equal(await other.evaluate(() => performance.timeOrigin), untouched)

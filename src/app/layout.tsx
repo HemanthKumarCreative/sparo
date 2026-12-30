@@ -1,19 +1,20 @@
 import type { Metadata, Viewport } from "next"
 import type { ReactNode } from "react"
 import { outfit, workSans } from "../lib/site-fonts"
+import { BRAND_NAME, BRAND_TAGLINE } from "../components/brand"
 import "./base.css"
 import "./public-site.css"
 import { ServiceWorkerRegister } from "../components/service-worker-register"
 
 export const metadata: Metadata = {
-  title: "Sparo · Share a Spare, Save Every Mile",
+  title: `${BRAND_NAME} · ${BRAND_TAGLINE}`,
   description:
-    "Plan your route, review compatible rides and coordinate a shared cab with Sparo.",
+    `Plan your route, review compatible rides and coordinate a shared cab with ${BRAND_NAME}.`,
   robots: { index: false, follow: false },
-  applicationName: "Sparo",
+  applicationName: BRAND_NAME,
   appleWebApp: {
     capable: true,
-    title: "Sparo",
+    title: BRAND_NAME,
     statusBarStyle: "default",
   },
   manifest: "/manifest.webmanifest",
@@ -24,6 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: "#08665C",
 }
 

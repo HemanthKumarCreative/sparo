@@ -1,4 +1,5 @@
 "use client"
+import { TravelSkeleton } from "./screen-skeletons"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TravelAction, TravelView } from "@costride/shared"
@@ -166,18 +167,21 @@ export function TravelControls({
   version,
   session,
   active,
+  underway,
   onChanged,
 }: {
   poolId: string
   version: number
   session: RiderSession
   active: boolean
+  underway: boolean
   onChanged: () => Promise<void>
 }) {
   const { api, fail, state } = session
   const [travel, setTravel] = useState<TravelView | null>(null)
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
+  const [checked, setChecked] = useState(false)
   const [interruptOpen, setInterruptOpen] = useState(false)
   const [interruptReason, setInterruptReason] = useState("")
   const [activePrompt, setActivePrompt] = useState<PromptDef | null>(null)
@@ -209,6 +213,7 @@ export function TravelControls({
       if (read.current === controller) {
         read.current = null
         setBusy(false)
+        setChecked(true)
       }
     }
   }, [active, state, api, poolId, fail])
@@ -313,7 +318,10 @@ export function TravelControls({
     setActivePrompt(prompt)
   }
 
-  if (!travel && !message) return null
+  if (!travel && !message) {
+    const waiting = underway && active && state === "ready" && (!checked || busy)
+    return waiting ? <TravelSkeleton /> : null
+  }
   if (!travel) return message ? (
     <section aria-label="Travel progress">
       <Status error>{message}</Status>

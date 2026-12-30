@@ -1,15 +1,16 @@
 "use client"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { PlannerSkeleton, ProfileSkeleton, RidesSkeleton, SessionSkeleton, SkeletonMapProvider } from "./screen-skeletons"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { MapConfig } from "../../map-config.mjs"
 import { cn } from "@/lib/utils"
 import { useRiderSession } from "../lib/use-rider-session"
 import { Button, Status } from "./ui"
-import { MapCredits } from "./map-credits"
 import { hasCityOverview, overviewUrl } from "../lib/map-overview"
 import dynamic from "next/dynamic"
 import { Onboarding } from "./onboarding"
 import { PwaInstallHint } from "./pwa-install-hint"
 import { NetworkNotice } from "./network-notice"
+import { ScreenLoading } from "./screen-loading"
 import { Icon } from "./workspace-ui"
 import { BrandMark, BRAND_NAME } from "./brand"
 import { needsOnboarding } from "../lib/onboarding"
@@ -21,16 +22,17 @@ import {
   readPoolDeepLink,
 } from "../lib/ride-links"
 
-// Select the existing recovery message before hydration. The flag is only a
+// Select the matching app skeleton before hydration. The flag is only a
 // rendering hint. Do not expose session data, fetch a profile here or skip
 // validation in useRiderSession.
 const sessionHint = `try {
-  const saved = JSON.parse(localStorage.getItem("costride.auth.session"))
+  const saved = JSON.parse(document.currentScript.dataset.demo ? sessionStorage.getItem("sparo.demo.session") : localStorage.getItem("costride.auth.session"))
   if (saved?.v === 1 && saved.expiresAt > Date.now() && typeof saved.token === "string") {
     const script = document.currentScript
     const link = /[?&](invite|pool|request)=[0-9a-f-]{36}(?:&|$)/i.test(location.search)
-    script.dataset.restoring = link ? "rides" : "trip"
-    if (script.dataset.overview && !link && innerWidth <= 488) {
+    const rides = link || !!saved.profile?.pool_id
+    script.dataset.restoring = rides ? "rides" : "trip"
+    if (script.dataset.overview && !rides && innerWidth <= 488) {
       const image = document.createElement("link")
       image.rel = "preload"
       image.as = "image"
@@ -41,15 +43,17 @@ const sessionHint = `try {
   }
 } catch {}`
 
-const loading = () => <p role="status">Loading…</p>
-const ProfileForm = dynamic(() => import("./profile-form").then(m => m.ProfileForm), { loading })
+const ProfileForm = dynamic(() => import("./profile-form").then(m => m.ProfileForm), {
+  loading: () => <ScreenLoading><ProfileSkeleton /></ScreenLoading>,
+})
 const loadPlanner = () => import("./trip-planner").then(m => m.TripPlanner)
 const loadRides = () => import("./my-rides").then(m => m.MyRides)
-const TripPlanner = dynamic(loadPlanner, { loading })
-const MyRides = dynamic(loadRides, { loading })
+const TripPlanner = dynamic(loadPlanner, { loading: () => <ScreenLoading><PlannerSkeleton /></ScreenLoading> })
+const MyRides = dynamic(loadRides, { loading: () => <ScreenLoading><RidesSkeleton /></ScreenLoading> })
 const InviteRecovery = dynamic(() => import("./invite-recovery").then(m => m.InviteRecovery))
 
 const tabButton = "rider-nav-button";
+const noSubscription = () => () => {}
 
 export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const session = useRiderSession();
@@ -69,6 +73,9 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
     [deepLinkNote, setDeepLinkNote] = useState(""),
     [rideDetailOpen, setRideDetailOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  // Inline scripts only run from server HTML.
+  const hydrating = useSyncExternalStore(noSubscription, () => false, () => true)
+  const [serverRendered] = useState(hydrating)
   const entryRouted = useRef(false)
   const openProfile = () => {
     setProfileOpened(true)
@@ -109,10 +116,11 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
   const handleRideDetailOpenChange = useCallback((open: boolean) => {
     setRideDetailOpen(open)
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (screen !== "rides") setRideDetailOpen(false)
   }, [screen])
-  useEffect(() => {
+  // Route before paint so the first frame already shows the entry screen.
+  useLayoutEffect(() => {
     if (!session.profile || needsOnboarding(session.profile)) {
       if (entryRouted.current) {
         setProfileOpened(false)
@@ -163,7 +171,12 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         : BRAND_NAME
   }, [inApp, session.profile?.id, screen, showOnboarding, hideAppTabs])
 
+  const awaitingProfile = !!session.booting || (session.state === "ready" && !session.profile)
+  const recoveryFailed = awaitingProfile && !!session.message && !retrying
+  const restoring = !inApp && !recoveryFailed && (session.booting === null || awaitingProfile)
+
   return (
+    <SkeletonMapProvider value={mapConfig}>
     <div
       className={cn(
         "rider-app flex min-h-0 flex-1 flex-col bg-background",
@@ -173,11 +186,26 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
       <a className="sparo-skip-link" href="#main">
         Skip to main content
       </a>
+      {restoring && (
+        <>
+          {session.booting === null ? serverRendered && (
+            <script
+              suppressHydrationWarning
+              data-demo={isDemoMode() || undefined}
+              data-overview={hasCityOverview(mapConfig) ? overviewUrl : undefined}
+              dangerouslySetInnerHTML={{ __html: sessionHint }}
+            />
+          ) : (
+            <span hidden data-restoring={hasRideDeepLink() ? "rides" : "trip"} />
+          )}
+          <SessionSkeleton />
+        </>
+      )}
       <header
         className={cn(
           "rider-app-header relative z-20 shrink-0 border-b border-border bg-surface",
           inApp
-            ? "mx-auto flex min-h-14 w-full items-center justify-between gap-4 px-4 py-2"
+            ? "mx-auto flex min-h-12 w-full items-center justify-between gap-3 px-3 py-1"
             : "flex min-h-14 w-full items-center px-4 py-3",
         )}
       >
@@ -187,7 +215,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             !inApp && "mx-auto max-w-md",
           )}
         >
-          <span className="flex items-center gap-3 font-display text-[1.35rem] font-bold tracking-tight text-primary">
+          <span className="flex items-center gap-2 font-display text-[1.125rem] font-bold tracking-tight text-primary">
             <BrandMark />
             {BRAND_NAME}
           </span>
@@ -204,9 +232,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               </span>
               <span className="rider-account-name">{activeProfile.display_name}</span>
             </button>
-          ) : (
-            <a className="auth-guide-link ms-auto" href="/install" target="_blank" rel="noopener noreferrer">Install guide <span className="sr-only">(new tab)</span></a>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -225,7 +251,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
             data-ride-detail={hideAppTabs ? "open" : undefined}
             tabIndex={-1}
           >
-            <section className="min-w-0 w-full" aria-label={BRAND_NAME}>
+            <section className={cn("min-w-0 w-full", screen === "trip" && "flex min-h-0 flex-1 flex-col")} aria-label={BRAND_NAME}>
               <NetworkNotice />
               {session.message && session.state !== "ready" && (
                 <div className="reconnect mb-4">
@@ -246,7 +272,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                 </div>
               )}
               {tripOpened && (
-                <div hidden={screen !== "trip"}>
+                <div hidden={screen !== "trip"} className="trip-planner-mount">
                   <TripPlanner
                     key={activeProfile!.id}
                     session={session}
@@ -282,7 +308,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
           </main>
           {!hideAppTabs ? (
             <footer className="rider-app-footer relative z-40 shrink-0 border-t border-border bg-surface">
-              <div className="mx-auto w-full px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+              <div className="mx-auto w-full px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom,0px))]">
                 <p className="rider-nav-label">Workspace</p>
                 <nav
                   className="grid grid-cols-3 gap-1"
@@ -324,7 +350,6 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
                     <span>Your profile</span>
                   </Button>
                 </nav>
-                <a className="rider-install-link" href="/install" target="_blank" rel="noopener noreferrer">Install guide <span className="sr-only">(new tab)</span></a>
               </div>
             </footer>
           ) : null}
@@ -336,7 +361,7 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
           tabIndex={-1}
         >
           <div className="auth-layout relative z-10 m-auto w-full">
-            <aside className="auth-story" aria-label="About Sparo">
+            <aside className="auth-story" aria-label="About Savari">
               <p className="site-kicker"><span aria-hidden="true" /> Shared travel coordination</p>
               <h2>One route. More ways to share.</h2>
               <p>Plan your journey and review compatible rides before you decide to join.</p>
@@ -347,45 +372,15 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
               aria-label="Get started"
               aria-busy={session.booting || undefined}
             >
-              {!isDemoMode() && (session.booting === null || session.booting ||
-                (session.state === "ready" && !session.profile && !session.message)) && (
-                <>
-                  <script
-                    suppressHydrationWarning
-                    data-restoring={session.booting === null ? undefined : hasRideDeepLink() ? "rides" : "trip"}
-                    data-overview={hasCityOverview(mapConfig) ? overviewUrl : undefined}
-                    dangerouslySetInnerHTML={{ __html: sessionHint }}
-                  />
-                  <div className="session-recovery preflight">
-                    <div className="resume-trip">
-                      <p role="status">Checking your session…</p>
-                      {mapConfig && hasCityOverview(mapConfig) && (
-                        <div className="resume-overview">
-                          <div className="resume-city" role="img" aria-label="Bengaluru overview" />
-                          <MapCredits config={mapConfig} />
-                        </div>
-                      )}
-                    </div>
-                    <div className="resume-rides">
-                      <Status>Checking your session before opening this link. You can review the ride and any pending requests in My rides.</Status>
-                      <h1 className="rider-page-title">My rides</h1>
-                    </div>
-                  </div>
-                </>
-              )}
-              {session.booting || (session.state === "ready" && !session.profile) ? (
+              {awaitingProfile ? recoveryFailed && (
                 <div className="session-recovery">
-                  {session.message && !retrying ? (
-                    <>
-                      <h1>We couldn’t load your profile</h1>
-                      <Status error>{session.message}</Status>
-                      <Button type="button" onClick={async () => {
-                        setRetrying(true)
-                        try { await (session.api ? session.refresh(true) : session.bootstrap()) } catch { /* The session supplies the error. */ }
-                        finally { setRetrying(false) }
-                      }}>Retry loading profile</Button>
-                    </>
-                  ) : <p role="status">Checking your session…</p>}
+                  <h1>We couldn’t load your profile</h1>
+                  <Status error>{session.message}</Status>
+                  <Button type="button" onClick={async () => {
+                    setRetrying(true)
+                    try { await (session.api ? session.refresh(true) : session.bootstrap()) } catch { /* The session supplies the error. */ }
+                    finally { setRetrying(false) }
+                  }}>Retry loading profile</Button>
                 </div>
               ) : showOnboarding ? (
                 <Onboarding session={session} />
@@ -396,5 +391,6 @@ export function RiderApp({ mapConfig }: { mapConfig: MapConfig | null }) {
         </main>
       )}
     </div>
+    </SkeletonMapProvider>
   );
 }

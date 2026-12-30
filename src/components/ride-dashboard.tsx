@@ -1,4 +1,5 @@
 "use client"
+import { bookingShape } from "./screen-skeletons"
 import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
@@ -179,6 +180,7 @@ export function RideDashboard({
       active={ready && !updatingRiders}
       timeZone={zone}
       departureEnd={pool.departure_end}
+      shape={bookingShape(pool, profile?.id)}
       onChanged={onChanged}
     />
   ) : null
@@ -402,6 +404,7 @@ export function RideDashboard({
               version={pool.version}
               session={session}
               active={ready && section === "route"}
+              underway={pool.status !== "COMPLETED"}
               onChanged={onChanged}
             />
           ) : null}
@@ -439,6 +442,7 @@ export function RideDashboard({
               routeVersion={pool.route_version}
               riders={pool.riders}
               bookerId={pool.booker_id}
+              expectEntry={pool.status === "CAB_CONFIRMED"}
               session={session}
               active={ready}
               onChanged={onChanged}

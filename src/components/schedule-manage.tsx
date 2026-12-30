@@ -1,4 +1,5 @@
 "use client";
+import { ScheduleMatchesSkeleton, ScheduleReviewSkeleton } from "./screen-skeletons"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -53,6 +54,7 @@ export function ScheduleManage({
   >([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [seatsNeeded, setSeatsNeeded] = useState<1 | 2>(
     listing.trip.seatsNeeded,
@@ -97,7 +99,10 @@ export function ScheduleManage({
         setMessage(errorText(error));
       }
     } finally {
-      if (mounted.current) setBusy(false);
+      if (mounted.current) {
+        setBusy(false);
+        setLoaded(true);
+      }
     }
   }, [api, fail, listing.id, state, status]);
 
@@ -438,14 +443,15 @@ export function ScheduleManage({
         {["OPEN", "RECONFIRMED"].includes(status) && (
           <>
             <h3>Compatible scheduled matches</h3>
-            {!matches.length && !busy && !message && (
+            {!loaded && state === "ready" && <ScheduleMatchesSkeleton />}
+            {loaded && !matches.length && !message && (
               <p>
                 No compatible future listings right now. Keep this schedule open or
                 activate alone when ready.
               </p>
             )}
             {truncated && <p>Results were truncated; refine timing if needed.</p>}
-            <ul className="request-list">
+            {loaded && <ul className="request-list">
               {matches.map((match) => (
                 <li className="match-card" key={match.listingId}>
                   <strong>{match.fitPercent}% fit · {Math.ceil(match.addedSeconds / 60)} min extra</strong>
@@ -467,7 +473,7 @@ export function ScheduleManage({
                   </Button>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </>
         )}
         {proposals.length > 0 && <h3>Activation proposals</h3>}
@@ -489,6 +495,7 @@ export function ScheduleManage({
             </li>
           ))}
         </ul>
+        {reviewId && !review && <ScheduleReviewSkeleton />}
         {review && (
           <div className="activation-review" role="region" aria-label="Activation review">
             <h4>Shared activation review</h4>

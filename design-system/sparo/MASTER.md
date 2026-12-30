@@ -1,4 +1,4 @@
-# Sparo design system
+# Savari design system
 
 The source of tokens is [DESIGN.md](../../DESIGN.md). Run `pnpm ui:tokens` after changing its front matter. The generated CSS feeds Tailwind and shared components.
 
@@ -10,10 +10,10 @@ Route signal pairs deep pine and off white with a limited lime accent for public
 
 | Surface | Layout |
 | --- | --- |
-| Public | `/welcome` and desktop root; responsive hero, walkthrough, trust information and installation link |
+| Public | `/welcome` and desktop root; responsive hero, walkthrough, trust information and in-place Install Savari |
 | Rider | `/app` on any screen; root on phones and touch devices. Bottom navigation on smaller screens, sidebar from 900px |
 | Location | Search and map together from 600px; search and map with confirmation on smaller screens |
-| Installation | `/install` with browser selection, steps and a link for another device |
+| Installation | Install Savari on the marketing page and in the rider app; `/install` redirects to `/app` |
 | Shared progress | Read only, with a separate unavailable state |
 
 ## System

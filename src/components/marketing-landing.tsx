@@ -1,6 +1,7 @@
 import { BrandMark, BRAND_NAME } from "./brand"
-import { RouteIllustration } from "./route-illustration"
-import { questions, steps } from "./marketing-content"
+import { HeroVisual } from "./hero-visual"
+import { questions, steps, trustPoints } from "./marketing-content"
+import { MarketingInstallBinder } from "./marketing-install-binder"
 import { ProductPreview } from "./product-preview"
 import { Icon } from "./icon"
 
@@ -12,20 +13,20 @@ export function MarketingLanding() {
       </a>
       <header className="site-header-public">
         <div className="site-shell public-header-inner">
-          <a className="public-brand" href="/welcome" aria-label="Sparo home">
+          <a className="public-brand" href="/welcome" aria-label="Savari home">
             <BrandMark />
             {BRAND_NAME}
           </a>
           <nav className="public-nav" aria-label="Website navigation">
             <a href="#how-it-works">How it works</a>
             <a href="#trust">Trust &amp; privacy</a>
-            <a href="/install">Install guide</a>
+            <a href="#install">Install</a>
           </nav>
           <a
             className="site-button site-button-primary public-header-action"
             href="/app"
           >
-            Open Sparo <Icon name="arrow" size="sm" />
+            Open Savari <Icon name="arrow" size="sm" />
           </a>
         </div>
       </header>
@@ -50,7 +51,7 @@ export function MarketingLanding() {
                 </a>
               </div>
             </div>
-            <RouteIllustration />
+            <HeroVisual />
           </div>
         </section>
         <section
@@ -62,7 +63,7 @@ export function MarketingLanding() {
             <div className="section-intro">
               <p className="section-label">01 / The journey</p>
               <h2 id="how-title">From route to shared ride.</h2>
-              <p>Choose a step to see how Sparo works.</p>
+              <p>Set your route, compare pickup times and agree on a meeting point with your co-riders.</p>
             </div>
             <ProductPreview
               steps={steps.map(step => ({
@@ -70,9 +71,6 @@ export function MarketingLanding() {
                 icon: <Icon name={step.icon} size="lg" />,
               }))}
             />
-            <a className="site-button site-button-primary" href="/app">
-              Open Sparo <Icon name="arrow" size="sm" />
-            </a>
           </div>
         </section>
         <section
@@ -83,39 +81,31 @@ export function MarketingLanding() {
           <div className="section-intro">
             <p className="section-label">02 / Trust &amp; privacy</p>
             <h2 id="trust-title">You control what you share.</h2>
+            <p>
+              See what stays private, what a match score means, and how riders
+              handle the cab.
+            </p>
           </div>
-          <div className="trust-grid">
-            <article>
-              <Icon name="shield" size="lg" />
-              <h3>Private by default</h3>
-              <p>
-                Planning drafts are private. Share a location or family link only
-                when you choose to.
-              </p>
-            </article>
-            <article>
-              <Icon name="route" size="lg" />
-              <h3>Clear about matches</h3>
-              <p>
-                Compatibility helps you review options. It does not verify
-                identity or guarantee a seat.
-              </p>
-            </article>
-            <article>
-              <Icon name="compass" size="lg" />
-              <h3>Coordination, explained</h3>
-              <p>
-                Riders arrange the cab together and review the fare split in the
-                ride workspace.
-              </p>
-            </article>
-          </div>
+          <ul className="trust-grid">
+            {trustPoints.map((point, index) => (
+              <li key={point.title} className="trust-card">
+                <span className="trust-card-index" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="trust-icon" aria-hidden="true">
+                  <Icon name={point.icon} size="lg" />
+                </span>
+                <h3>{point.title}</h3>
+                <p>{point.detail}</p>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="faq-section" aria-labelledby="faq-title">
           <div className="site-shell faq-grid">
             <div className="section-intro">
               <p className="section-label">03 / Questions</p>
-              <h2 id="faq-title">Good to know.</h2>
+              <h2 id="faq-title">Before you ride.</h2>
             </div>
             <div className="faq-list">
               {questions.map(([question, answer]) => (
@@ -127,22 +117,40 @@ export function MarketingLanding() {
             </div>
           </div>
         </section>
-        <section className="install-callout">
+        <section
+          className="install-callout"
+          id="install"
+          aria-labelledby="install-title"
+        >
           <div className="site-shell install-callout-inner">
-            <div>
-              <p className="section-label">Keep Sparo close</p>
-              <h2>Get the app on your device.</h2>
-              <p>Choose your browser for the right installation steps.</p>
+            <div className="install-callout-copy">
+              <p className="section-label">Installation</p>
+              <h2 id="install-title">Add Savari to your home screen.</h2>
+              <p>Install Savari on this device, or keep using it in the browser.</p>
+              <p className="install-callout-status" data-install-status role="status" hidden />
             </div>
-            <div className="callout-actions">
-              <a className="site-button site-button-signal" href="/app">
-                Find co-riders <Icon name="arrow" size="sm" />
-              </a>
-              <a className="hero-text-link" href="/install">
-                View install guide
-              </a>
-            </div>
+            <button className="site-button site-button-signal" type="button" data-install-button>
+              Install Savari <Icon name="arrow" size="sm" />
+            </button>
           </div>
+          <dialog
+            className="install-sheet"
+            data-install-sheet
+            aria-labelledby="install-sheet-title"
+          >
+            <h2 id="install-sheet-title" data-install-sheet-title>
+              Add Savari to your home screen
+            </h2>
+            <ol data-install-sheet-steps />
+            <button
+              className="site-button site-button-primary"
+              type="button"
+              data-install-sheet-close
+            >
+              Close
+            </button>
+          </dialog>
+          <MarketingInstallBinder />
         </section>
       </main>
       <footer className="public-footer">
@@ -151,11 +159,9 @@ export function MarketingLanding() {
             <BrandMark />
             {BRAND_NAME}
           </a>
-          <p>Shared travel coordination</p>
           <nav aria-label="Footer">
             <a href="#trust">Privacy</a>
-            <a href="/install">Install guide</a>
-            <a href="/app">Open Sparo</a>
+            <a href="/app">Open Savari</a>
           </nav>
         </div>
       </footer>

@@ -50,24 +50,30 @@ export const DeviceGate = ({ children, mapConfig, initialApp }: {
     }
   }, [])
 
-  if (mode === "loading") return <Opening />
-  if (mode === "marketing") return children
-  return <RiderWorkspace mapConfig={mapConfig} />
+  if (mode === "app") return <RiderWorkspace mapConfig={mapConfig} />
+  // Before hydration, CSS in public-site.css picks the side that matches the device.
+  return (
+    <div className="device-gate" data-pending={mode === "loading" || undefined}>
+      {mode === "loading" && <Opening />}
+      <div className="device-gate-site">{children}</div>
+    </div>
+  )
 }
 
-function Opening() {
-    return (
-      <div
-        className="grid min-h-[100dvh] place-items-center gap-3 bg-background px-6"
-        role="status"
-        aria-live="polite"
-      >
-        <span className="inline-grid size-12 place-items-center rounded-2xl bg-primary text-on-primary">
-          <span className="size-6 animate-pulse rounded-full bg-on-primary/30" />
-        </span>
-        <p className="font-display text-sm font-semibold text-muted">
-          Opening Sparo…
-        </p>
-      </div>
-    )
-}
+const openingBar = "block rounded-[var(--radius-control)] bg-border/70 motion-safe:animate-pulse"
+
+// Shown before the workspace stylesheet loads, so it uses utilities only.
+const Opening = () => (
+  <div className="device-gate-app flex min-h-[100dvh] flex-col bg-background" role="status" aria-live="polite">
+    <span className="sr-only">Opening Savari…</span>
+    <div className="flex min-h-15 shrink-0 items-center border-b border-border bg-surface px-4" aria-hidden="true">
+      <span className={`${openingBar} h-7 w-28`} />
+    </div>
+    <div className="mx-auto grid w-full max-w-md flex-1 content-center gap-4 px-4 py-6" aria-hidden="true">
+      <span className={`${openingBar} h-9 w-3/4`} />
+      <span className={`${openingBar} h-5 w-full`} />
+      <span className={`${openingBar} mt-2 h-12 w-full`} />
+      <span className={`${openingBar} h-12 w-full`} />
+    </div>
+  </div>
+)

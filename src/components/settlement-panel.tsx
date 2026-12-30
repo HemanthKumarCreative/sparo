@@ -1,4 +1,5 @@
 "use client";
+import { SettlementSkeleton } from "./screen-skeletons"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SettlementView } from "@costride/shared";
@@ -32,7 +33,7 @@ export function SettlementPanel({
   const { api, fail, state } = session;
   const [view, setView] = useState<SettlementView | null>(null);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [writing, setWriting] = useState(false);
   const [readError, setReadError] = useState("");
   const busy = loading || writing;
@@ -138,7 +139,7 @@ export function SettlementPanel({
     }
   };
   if (!view && !message && !readError && !canCreateObligations) {
-    return loading && active ? <Status>Loading settlement details…</Status> : null;
+    return loading && active ? <SettlementSkeleton /> : null;
   }
   const obligations = view?.obligations ?? [];
   const statusLabel = (status: string) =>

@@ -162,7 +162,7 @@ export function TripDetails({
         <FormField
           id="trip-flightNumber"
           label="Flight number (optional)"
-          hint="For reference only. Sparo doesn’t track delays."
+          hint="For reference only. Savari doesn’t track delays."
           {...(errors.flightNumber ? { error: errors.flightNumber } : {})}
         >
           <input

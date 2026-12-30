@@ -1,34 +1,19 @@
-"use client"
-
-import { useEffect, useRef, type ReactNode } from "react"
-import { bindPreview } from "../lib/site-controls.js"
+import Image from "next/image"
+import type { ReactNode } from "react"
 import type { steps as marketingSteps } from "./marketing-content"
 
 type PreviewStep = Omit<(typeof marketingSteps)[number], "icon"> & { icon: ReactNode }
 
 export function ProductPreview({ steps }: { steps: readonly PreviewStep[] }) {
-  const panel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (panel.current) return bindPreview(panel.current)
-  }, [])
   return (
-    <div className="preview-panel" ref={panel}>
-      <div className="preview-controls" role="group" aria-label="Walkthrough steps">
-        {steps.map((item, index) => (
-          <button
-            key={item.title}
-            type="button"
-            aria-label={`${item.shortLabel} · ${item.title}`}
-            aria-pressed={index === 0}
-          >
-            {item.shortLabel}
-          </button>
-        ))}
-      </div>
-      <div aria-live="polite" aria-atomic="true">
+    <div className="preview-panel">
+      <ol className="journey-steps">
         {steps.map((step, index) => (
-          <div key={step.title} className="preview-content" hidden={index !== 0}>
-            <div>
+          <li key={step.title} className="journey-step">
+            <div className="preview-copy">
+              <span className="journey-step-index" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
               <span className="preview-icon" aria-hidden="true">
                 {step.icon}
               </span>
@@ -36,22 +21,31 @@ export function ProductPreview({ steps }: { steps: readonly PreviewStep[] }) {
               <p>{step.detail}</p>
             </div>
             <figure className="preview-screen">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={step.image}
-                srcSet={`${step.image.replace(".webp", "-small.webp")} 192w, ${step.image.replace(".webp", "-medium.webp")} 256w, ${step.image} 390w`}
-                sizes="(max-width: 480px) 35vw, 185px"
-                alt={step.alt}
-                width={390}
-                height={844}
-                loading="lazy"
-                decoding="async"
-              />
-              <figcaption>Demo preview</figcaption>
+              <div className="preview-phone">
+                <span className="preview-phone-btn preview-phone-btn-action" aria-hidden="true" />
+                <span className="preview-phone-btn preview-phone-btn-vol-up" aria-hidden="true" />
+                <span className="preview-phone-btn preview-phone-btn-vol-down" aria-hidden="true" />
+                <span className="preview-phone-btn preview-phone-btn-side" aria-hidden="true" />
+                <span className="preview-phone-btn preview-phone-btn-camera" aria-hidden="true" />
+                <div className="preview-phone-frame">
+                  <div className="preview-slide">
+                    <Image
+                      src={step.image}
+                      alt={step.alt}
+                      width={390}
+                      height={844}
+                      sizes="(max-width: 650px) 9rem, (max-width: 849px) 8.5rem, 12rem"
+                      loading="lazy"
+                    />
+                  </div>
+                  <span className="preview-island" aria-hidden="true" />
+                  <span className="preview-home" aria-hidden="true" />
+                </div>
+              </div>
             </figure>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   )
 }

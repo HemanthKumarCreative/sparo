@@ -1,4 +1,4 @@
-/** Shared Lucide outline stroke for Sparo UI — one family, one weight. */
+/** Shared Lucide outline stroke for Savari UI — one family, one weight. */
 export const ICON_STROKE = 1.75
 
 /** Matches DESIGN.md icons: small 1rem / medium 1.25rem / large 1.5rem */
@@ -8,7 +8,7 @@ export const ICON_SIZE = {
   lg: 24,
 } as const
 
-/** Canonical Sparo icon names — render only via workspace `Icon`. */
+/** Canonical Savari icon names — render only via workspace `Icon`. */
 export type IconName =
   | "route"
   | "rides"

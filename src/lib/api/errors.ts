@@ -101,5 +101,5 @@ export function errorText(error: unknown): string {
     return "We couldn’t confirm the result. Check your connection and try again."
   if (error.code === "INVALID_INPUT")
     return "Some trip details could not be saved. Check pickup, drop-off and ride options, then try again."
-  return "Sparo is temporarily unavailable. Try again shortly."
+  return "Savari is temporarily unavailable. Try again shortly."
 }

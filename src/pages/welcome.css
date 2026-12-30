@@ -4,5 +4,4 @@
 
 @source "./_document.tsx";
 @source "./welcome.tsx";
-@source "../components/{install-guide,pwa-install-provider,ui/select}.tsx";
-@source "../components/{brand-mark,icon,marketing-landing,product-preview,route-illustration,service-worker-register}.tsx";
+@source "../components/{brand-mark,hero-visual,icon,marketing-install-binder,marketing-landing,product-preview,route-illustration,service-worker-register}.tsx";

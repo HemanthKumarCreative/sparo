@@ -5,17 +5,20 @@ import { PublicHead } from "../components/public-head"
 import { MarketingLanding } from "../components/marketing-landing"
 import { ServiceWorkerRegister } from "../components/service-worker-register"
 
-// A static document with ordinary links, native FAQs and two small controls.
+// A static document with ordinary links, native FAQs, a looping hero, install, and the update banner.
 // Limit the Pages Router's runtime opt-out to this standalone public URL.
 export const config: PageConfig = { unstable_runtimeJS: false }
 
-const title = "Sparo · Shared travel coordination"
+const title = "Savari · Shared travel coordination"
 
 export async function getStaticProps() {
-  // Inline only the checked-in browser module. No request or user content
+  // Inline only the checked-in browser modules. No request or user content
   // enters this script. In development Next hydrates the components for HMR.
   const controls = process.env.NODE_ENV === "production"
-    ? await readFile(join(process.cwd(), "src/lib/site-controls.js"), "utf8")
+    ? [
+        await readFile(join(process.cwd(), "src/lib/site-controls.js"), "utf8"),
+        await readFile(join(process.cwd(), "src/lib/pwa-install.js"), "utf8"),
+      ].join("\n")
     : ""
   return { props: { controls } }
 }
@@ -28,7 +31,8 @@ export default function WelcomePage({ controls }: InferGetStaticPropsType<typeof
       <ServiceWorkerRegister />
       {controls && (
         <script type="module" dangerouslySetInnerHTML={{ __html: `${controls}
-          bindPreview(document.querySelector(".preview-panel"))
+          bindHero(document.querySelector(".hero-visual"))
+          bindInstall(document.querySelector(".install-callout"))
           bindUpdates(document.querySelector(".pwa-update-banner"))
         ` }} />
       )}

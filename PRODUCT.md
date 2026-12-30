@@ -1,6 +1,6 @@
-# Sparo product brief
+# Savari product brief
 
-Sparo helps people coordinate shared cabs with travellers heading along compatible routes. Riders enter and confirm their own pickup, destination and departure window, review advisory matches, then request to join or create a ride where the flow permits it.
+Savari helps people coordinate shared cabs with travellers heading along compatible routes. Riders enter and confirm their own pickup, destination and departure window, review advisory matches, then request to join or create a ride where the flow permits it.
 
 ## People and tasks
 

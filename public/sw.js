@@ -1,5 +1,5 @@
-const CACHE = "sparo-shell-v3"
-const PREFIX = "sparo-shell-"
+const CACHE = "savari-shell-v1"
+const PREFIX = "savari-shell-"
 const ASSETS = [
   "/offline.html",
   "/icons/icon.svg",
@@ -19,7 +19,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith(PREFIX) || key === "costride-shell-v1") && key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith(PREFIX) || key.startsWith("sparo-shell-") || key === "costride-shell-v1") && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   )
 })

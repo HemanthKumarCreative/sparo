@@ -36,7 +36,7 @@ test("renders desktop, tablet, and phone entry points", async ({ browser }) => {
   })
   await mobile.goto("/")
   await expect(
-    mobile.getByRole("heading", { name: "Welcome to Sparo" }),
+    mobile.getByRole("heading", { name: "Welcome to Savari" }),
   ).toBeVisible()
   await capture(mobile, "mobile-onboarding")
   await mobile.close()
@@ -47,7 +47,7 @@ test("renders desktop, tablet, and phone entry points", async ({ browser }) => {
   })
   await tablet.goto("/")
   await expect(
-    tablet.getByRole("heading", { name: "Welcome to Sparo" }),
+    tablet.getByRole("heading", { name: "Welcome to Savari" }),
   ).toBeVisible()
   await capture(tablet, "tablet-onboarding")
   await tablet.close()
@@ -58,9 +58,9 @@ test("a demo rider can complete onboarding and reach rides and profile", async (
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await completeDemoOnboarding(page)
-  await expect(page.getByRole("combobox", { name: "Search destination" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
   await expect(page.getByText("Loading map. Place search is available.")).toBeHidden({ timeout: 20_000 })
-  await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toHaveCount(0)
   await capture(page, "mobile-plan")
 
   await page.getByRole("button", { name: "My rides" }).click()
@@ -74,7 +74,7 @@ test("a demo rider can complete onboarding and reach rides and profile", async (
   await expect(
     page.getByRole("heading", { name: "Personal details" }),
   ).toBeVisible()
-  await expect(page.getByRole("link", { name: /View install guide/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Install Savari" })).toBeVisible()
   await capture(page, "mobile-profile")
   const name = page.getByRole("textbox", { name: "Display name" })
   await name.fill("Edited Rider")
@@ -84,7 +84,7 @@ test("a demo rider can complete onboarding and reach rides and profile", async (
   await page.getByRole("button", { name: "Save profile" }).click()
   await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Sign out", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Welcome to Sparo" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Welcome to Savari" })).toBeVisible()
 })
 
 test("the family share route stays read-only and hides exact trip data", async ({
@@ -100,28 +100,43 @@ test("the family share route stays read-only and hides exact trip data", async (
   await captureViewport(page, "family-share")
 })
 
-test("the public walkthrough switches between real demo previews", async ({ page }) => {
+test("the public journey shows all three demo steps", async ({ page }) => {
   await page.goto("/welcome")
-  const icon = page.locator(".preview-content:visible .preview-icon svg")
-  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
-  await expect(icon).toBeVisible()
-  const firstIcon = await icon.innerHTML()
-  await expect(page.getByRole("img", { name: /route planner and destination map/ })).toBeVisible()
-  await page.getByRole("button", { name: "Review matches" }).click()
-  await expect(page.getByRole("button", { name: "Review matches" })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
-  await expect(page.getByRole("img", { name: /compatible ride and its available seats/ })).toBeVisible()
-  const secondIcon = await icon.innerHTML()
-  expect(secondIcon).not.toEqual(firstIcon)
-  await page.getByRole("button", { name: "Coordinate together" }).click()
-  await expect(page.getByRole("button", { name: "Review matches" })).toHaveAttribute("aria-pressed", "false")
-  await expect(page.locator(".preview-content:visible")).toHaveCount(1)
-  await expect(page.getByRole("img", { name: /created ride and its coordination tabs/ })).toBeVisible()
-  await expect(icon).toBeVisible()
-  expect(new Set([firstIcon, secondIcon, await icon.innerHTML()]).size).toBe(3)
+  const journey = page.locator("#how-it-works")
+  await expect(journey.getByRole("heading", { name: "Set your route" })).toBeVisible()
+  await expect(journey.getByRole("heading", { name: "Review matches" })).toBeVisible()
+  await expect(journey.getByRole("heading", { name: "Coordinate together" })).toBeVisible()
+  await expect(journey.getByRole("img", { name: /route planner and destination map/ })).toBeVisible()
+  await expect(journey.getByRole("img", { name: /compatible ride and its available seats/ })).toBeVisible()
+  await expect(journey.getByRole("img", { name: /created ride and its coordination tabs/ })).toBeVisible()
+  await expect(journey.getByRole("button")).toHaveCount(0)
+  await expect(journey.locator(".preview-icon svg")).toHaveCount(3)
 })
 
-test("an unknown route offers a working way back to Sparo", async ({ page }) => {
+test("the public trust section shows all three points", async ({ page }) => {
+  await page.goto("/welcome")
+  const trust = page.locator("#trust")
+  await expect(trust.getByRole("heading", { name: "You control what you share." })).toBeVisible()
+  await expect(trust.getByRole("heading", { name: "Private by default" })).toBeVisible()
+  await expect(trust.getByRole("heading", { name: "Clear about matches" })).toBeVisible()
+  await expect(trust.getByRole("heading", { name: "Riders arrange the cab" })).toBeVisible()
+  await expect(trust.getByRole("button")).toHaveCount(0)
+  await expect(trust.locator(".trust-icon svg")).toHaveCount(3)
+})
+
+test("the public installation callout offers only Install Savari", async ({ page }) => {
+  await page.goto("/welcome")
+  const install = page.locator(".install-callout")
+  await expect(install.getByRole("heading", { name: "Add Savari to your home screen." })).toBeVisible()
+  await expect(install.getByRole("button", { name: /Install Savari/ })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Install guide" })).toHaveCount(0)
+  await page.getByRole("navigation", { name: "Website navigation" }).getByRole("link", { name: "Install" }).click()
+  await expect(page).toHaveURL(/#install$/)
+  await expect(install).toBeInViewport()
+  await expect(install.getByRole("link", { name: "Open Savari" })).toHaveCount(0)
+})
+
+test("an unknown route offers a working way back to Savari", async ({ page }) => {
   const response = await page.goto("/unavailable-route")
   expect(response?.status()).toBe(404)
   await expect(page.getByRole("heading", { name: "This page isn’t available." })).toBeVisible()
@@ -133,19 +148,17 @@ test("desktop ride links open the rider workspace", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto("/?invite=10000000-0000-4000-8000-000000000001")
   // The development server compiles the workspace separately from marketing.
-  await expect(page.getByText("Opening Sparo…", { exact: true })).toBeHidden({ timeout: 15_000 })
-  await expect(page.getByRole("heading", { name: "Welcome to Sparo" })).toBeVisible()
+  await expect(page.getByText("Opening Savari…", { exact: true })).toBeHidden({ timeout: 15_000 })
+  await expect(page.getByRole("heading", { name: "Welcome to Savari" })).toBeVisible()
 })
 
-test("captures the installation guide and desktop workspace", async ({ page }) => {
+test("captures the installation callout and desktop workspace", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto("/install")
-  await expect(page.getByRole("heading", { name: "Keep Sparo close." })).toBeVisible()
-  await expect(page.getByRole("progressbar", { name: "Installation steps" })).toBeVisible()
-  await expect(page.getByLabel("Guide link")).toHaveValue(/\/install$/)
+  await page.goto("/welcome")
+  await expect(page.getByRole("button", { name: /Install Savari/ })).toBeVisible()
   await captureViewport(page, "desktop-install")
   await completeDemoOnboarding(page, "/app")
-  await expect(page.getByRole("combobox", { name: "Search destination" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
   await expect(page.getByText("Loading map. Place search is available.")).toBeHidden({ timeout: 20_000 })
   await captureViewport(page, "desktop-plan")
 })

@@ -5,7 +5,6 @@ import type { Map as LibreMap, Marker } from "maplibre-gl";
 import type { LocationPeer } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { mapStyle } from "../lib/map-style";
-import { MapCredits } from "./map-credits";
 
 export function LivePeerMap({
   peers,
@@ -124,7 +123,6 @@ export function LivePeerMap({
         role="region"
         aria-label="Shared positions map"
       />
-      <MapCredits config={config} />
     </div>
   );
 }

@@ -14,7 +14,7 @@ const profile = process.argv.includes("--devtools") ? "devtools" : "simulate"
 const paths = {
   app: "/app",
   root: "/",
-  install: "/install",
+  install: "/welcome",
   welcome: "/welcome",
   share: "/share/LOCALDEMO12345678",
   expired: "/share/EXPIRED1234567890",

@@ -1,4 +1,5 @@
 "use client"
+import { ScheduleSkeleton } from "./screen-skeletons"
 import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -8,12 +9,13 @@ import { errorText, isUncertainMutation } from "../lib/api"
 import { pickupWindow } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import dynamic from "next/dynamic"
+import { ScreenLoading } from "./screen-loading"
 import { scheduleLabels } from "../lib/schedule-labels"
 import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
 
 const ScheduleManage = dynamic(() => import("./schedule-manage").then(m => m.ScheduleManage), {
-  loading: () => <p role="status">Loading schedule…</p>,
+  loading: () => <ScreenLoading><ScheduleSkeleton /></ScreenLoading>,
 })
 
 const listingTone = (
@@ -29,14 +31,18 @@ export function ScheduledListings({
   session,
   active,
   timeZone,
+  onSettled,
 }: {
   session: RiderSession
   active: boolean
   timeZone: string
+  /** Called once the first read succeeds or fails. */
+  onSettled?: () => void
 }) {
   const { api, state, fail } = session
   const [listings, setListings] = useState<ScheduledListing[]>([]),
     [loaded, setLoaded] = useState(false),
+    [retried, setRetried] = useState(false),
     [truncated, setTruncated] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -83,16 +89,20 @@ export function ScheduledListings({
       if (!controller.signal.aborted && mounted.current) {
         fail(error)
         setLoaded(false)
+        setRetried(true)
         setListings([])
         setMessage(errorText(error))
       }
     } finally {
       if (read.current === controller) {
         read.current = null
-        if (mounted.current) setBusy(false)
+        if (mounted.current) {
+          setBusy(false)
+          if (!controller.signal.aborted) onSettled?.()
+        }
       }
     }
-  }, [active, state, api, fail])
+  }, [active, state, api, fail, onSettled])
 
   useEffect(() => {
     mounted.current = true
@@ -198,7 +208,7 @@ export function ScheduledListings({
       />
     )
 
-  if (!loaded && !message && !busy) return null
+  if (!loaded && !message && (!busy || !retried)) return null
   if (loaded && !listings.length && !message) return null
 
   return (

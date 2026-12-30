@@ -117,7 +117,7 @@ export class SettlementApi extends TravelBookingApi {
         throw new ApiError("ABORTED", 0)
       z.uuid().parse(poolId)
       z.uuid().parse(receiptId)
-      const blob = new Blob(["Sparo demo receipt"], { type: "text/plain" })
+      const blob = new Blob(["Savari demo receipt"], { type: "text/plain" })
       return { blob, contentType: "text/plain" }
     }
     const timeout = new AbortController()

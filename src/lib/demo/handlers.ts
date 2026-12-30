@@ -1014,7 +1014,7 @@ export const handleDemoRequest = async (
       vpa,
       payeeName: obligation.payeeName,
       amountRupees,
-      transactionNote: "Sparo demo fare share",
+      transactionNote: "Savari demo fare share",
       transactionRef: `DEMO${obligation.id.slice(0, 8)}`,
       uri: `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(obligation.payeeName)}&am=${amountRupees}&cu=INR`,
       amountPaise: obligation.amountPaise,

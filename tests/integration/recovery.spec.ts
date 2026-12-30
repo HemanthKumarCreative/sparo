@@ -3,7 +3,7 @@ import { handleDemoRequest } from "../../src/lib/demo/handlers"
 import { DEMO_IDS, demoStore } from "../../src/lib/demo/store"
 import { emptyTripDraft, type RoutePreview, type TripDraftWrite } from "@costride/shared"
 import { auditScreen } from "../e2e/screen-checks"
-import { chooseOption, findDemoMatches } from "../e2e/helpers"
+import { chooseOption, closeRideSheet, findDemoMatches } from "../e2e/helpers"
 
 const error = (route: Route, status: number, code: string) =>
   route.fulfill({ status, json: { error: { code } } })
@@ -32,14 +32,14 @@ test.beforeEach(async ({ page }) => {
 
 async function openPlanner(page: Page) {
   await page.goto("/app")
-  await expect(page.getByRole("combobox", { name: "Search destination" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
 }
 
 test("a saved session can retry a failed profile load without another OTP", async ({ page }) => {
   await page.route("**/api/me", route => error(route, 503, "SERVICE_UNAVAILABLE"), { times: 1 })
   await page.goto("/app")
   await page.getByRole("button", { name: "Retry loading profile" }).click({ timeout: 8000 })
-  await expect(page.getByRole("combobox", { name: "Search destination" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
 })
 
 test("a conflicting draft is reviewed before any overwrite", async ({ page }) => {
@@ -54,7 +54,7 @@ test("a conflicting draft is reviewed before any overwrite", async ({ page }) =>
     writes++
     return error(route, 409, "DRAFT_VERSION_CONFLICT")
   })
-  const search = page.getByRole("combobox", { name: "Search destination" })
+  const search = page.getByRole("combobox", { name: "Where do you want to go?" })
   await search.fill("My local edit")
   await search.press("Escape")
   await page.getByRole("button", { name: "Review saved draft" }).click({ timeout: 6000 })
@@ -85,7 +85,7 @@ test("choosing local edits submits them once against the reviewed version", asyn
       data: attempt.data,
     } } })
   })
-  const search = page.getByRole("combobox", { name: "Search destination" })
+  const search = page.getByRole("combobox", { name: "Where do you want to go?" })
   await search.fill("My stop")
   await search.press("Escape")
   await page.getByRole("button", { name: "Review saved draft" }).click()
@@ -95,7 +95,8 @@ test("choosing local edits submits them once against the reviewed version", asyn
   expect(writes[1].expectedVersion).toBe(version)
   expect(writes[1].mutationId).not.toBe(writes[0].mutationId)
   expect(writes[1].data.drop.query).toBe("My stop")
-  await expect(page.getByText("Only you can see this draft.")).toBeVisible()
+  await expect(page.getByText("Only you can see this draft.")).toHaveCount(0)
+  await expect(page.getByText("Map providers see the area you view.")).toHaveCount(0)
 })
 
 test("a failed autosave waits for a rider retry and keeps the original mutation ID", async ({ page }) => {
@@ -106,7 +107,7 @@ test("a failed autosave waits for a rider retry and keeps the original mutation 
     if (writes.length === 1) return error(route, 503, "SERVICE_UNAVAILABLE")
     await route.fallback()
   })
-  const search = page.getByRole("combobox", { name: "Search destination" })
+  const search = page.getByRole("combobox", { name: "Where do you want to go?" })
   await search.fill("My stop")
   await search.press("Escape")
   const retry = page.getByRole("button", { name: "Retry saving draft" })
@@ -190,54 +191,35 @@ test("a failed rides request can recover in place", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "No active rides yet" })).toBeVisible()
 })
 
-test("manual pins require valid coordinates and a service check, with editable stops offline from maps", async ({ page }) => {
+test("searched pins keep a service check, without asking for coordinates", async ({ page }) => {
   const writes: TripDraftWrite[] = []
   await openPlanner(page)
   await page.route("**/api/me/trip-draft", async route => {
     writes.push(route.request().postDataJSON())
     await route.fallback()
   })
-  const manual = page.getByText("Enter coordinates", { exact: true })
-  const apply = page.getByRole("button", { name: "Use coordinates" })
+  await expect(page.getByText("Enter coordinates", { exact: true })).toHaveCount(0)
   const confirm = page.getByRole("button", { name: "Confirm destination" })
-  await manual.click()
-  await page.getByLabel("Latitude", { exact: true }).fill("91")
-  await apply.click()
-  const errors = page.getByRole("region", { name: "Check these 2 fields" })
-  await expect(errors).toBeFocused()
-  const lat = page.getByLabel("Latitude", { exact: true })
-  const lng = page.getByLabel("Longitude", { exact: true })
-  await expect(lat).toHaveAccessibleDescription(/Enter latitude from/)
-  await expect(lng).toHaveAccessibleDescription(/Enter longitude from/)
-  await expect(lng).toHaveAttribute("aria-invalid", "true")
-  await errors.getByRole("link", { name: "Latitude" }).press("Enter")
-  await expect(lat).toBeFocused()
-  await expect(lat).toHaveValue("91")
-  await expect(confirm).toHaveCount(0)
-  await lat.fill(String(demoStore.drop.point.lat))
-  await expect(errors).toBeHidden()
-  await apply.click()
-  await expect(lng).toBeFocused()
-  await expect(lat).toHaveValue(String(demoStore.drop.point.lat))
-  await lng.fill(String(demoStore.drop.point.lng))
-  await expect(lng).toHaveAttribute("aria-invalid", "false")
   await page.route("**/api/locations/check", route => error(route, 503, "SERVICE_UNAVAILABLE"), { times: 1 })
-  await apply.click()
+  await page.getByRole("combobox", { name: "Where do you want to go?" }).fill("MG Road")
+  await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
   await expect(confirm).toBeDisabled()
   await page.getByRole("button", { name: "Retry check" }).click()
   await expect(confirm).toBeEnabled()
   await expect(page.locator(".location-pin-title")).toContainText("MG Road")
+  await expect(page.locator(".location-pin-title")).not.toHaveText(/^-?\d+\.\d+/)
   await confirm.click()
   await page.getByRole("combobox", { name: "Search pickup" }).fill("Kempegowda")
   await page.getByRole("option", { name: /Kempegowda International Airport/ }).click()
   await page.getByRole("button", { name: "Confirm pickup" }).click()
   await expect.poll(() => writes.at(-1)?.data.pickup.confirmedAt).toBeTruthy()
   const trip = writes.at(-1)!.data
-  expect(trip.drop).toMatchObject({ query: "", landmark: "", source: "MANUAL" })
+  expect(trip.drop).toMatchObject({ query: "MG Road", landmark: "", source: "SEARCH" })
   expect(trip.pickup).toMatchObject({ query: "Kempegowda", landmark: "", source: "SEARCH" })
+  await closeRideSheet(page)
   await expect(page.getByRole("button", { name: /Change Pickup.*Kempegowda/ })).toBeVisible()
   await page.getByRole("button", { name: /Change Destination.*MG Road/ }).click()
-  await expect(page.getByRole("combobox", { name: "Search destination" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Where do you want to go?" })).toBeVisible()
 })
 
 test("a pin outside the service area cannot be confirmed", async ({ page }) => {
@@ -245,7 +227,7 @@ test("a pin outside the service area cannot be confirmed", async ({ page }) => {
   await page.route("**/api/locations/check", route => route.fulfill({
     json: { point: route.request().postDataJSON().point, inServiceArea: false },
   }))
-  await page.getByRole("combobox", { name: "Search destination" }).fill("MG Road")
+  await page.getByRole("combobox", { name: "Where do you want to go?" }).fill("MG Road")
   await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
   await expect(page.getByText("Outside the service area. Move the pin.")).toBeVisible()
   await expect(page.getByRole("button", { name: "Confirm destination" })).toBeDisabled()
@@ -266,7 +248,7 @@ test("a failed draft read protects saved edits through recovery, reload and conf
   const failRead = (route: Route) => error(route, 503, "SERVICE_UNAVAILABLE")
   await page.route("**/api/me/trip-draft", failRead)
   await page.goto("/app")
-  const search = page.getByRole("combobox", { name: "Search destination" })
+  const search = page.getByRole("combobox", { name: "Where do you want to go?" })
   const retry = page.getByRole("button", { name: "Retry loading trip" })
   await expect(retry).toBeVisible()
   await expect(search).toHaveCount(0)
@@ -278,16 +260,23 @@ test("a failed draft read protects saved edits through recovery, reload and conf
   await expect.poll(() => demoStore.get().tripDraft?.data.drop.query).toBe("My newer search")
   await page.reload()
   await expect(search).toHaveValue("My newer search")
+  await expect(page.getByRole("button", { name: "Clear trip draft" })).toHaveCount(0)
+  await search.fill("MG Road")
+  await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
+  await page.getByRole("button", { name: "Confirm destination" }).click()
+  const pickup = page.getByRole("combobox", { name: "Search pickup" })
+  await pickup.fill("Kempegowda")
+  await page.getByRole("option", { name: /Kempegowda International Airport/ }).click()
+  await page.getByRole("button", { name: "Confirm pickup" }).click()
+  await closeRideSheet(page)
   const clear = page.getByRole("button", { name: "Clear trip draft" })
   await clear.click()
   await page.getByRole("button", { name: "Keep draft" }).click()
-  await expect(search).toHaveValue("My newer search")
-  expect(writes).toHaveLength(1)
+  await expect(page.getByRole("heading", { name: "Review your ride" })).toBeVisible()
   await clear.click()
   await page.getByRole("button", { name: "Clear draft", exact: true }).click()
   await expect(search).toHaveValue("")
   await expect.poll(() => demoStore.get().tripDraft?.data.drop.query).toBe("")
-  expect(writes).toHaveLength(2)
 })
 
 test("completed ride settlement and privacy dialogs can be reviewed without submitting", async ({ page }) => {

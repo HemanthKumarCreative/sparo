@@ -1,4 +1,5 @@
 "use client"
+import { Loading, SkeletonText } from "./ui/skeleton"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { RiderSession } from "../lib/use-rider-session"
@@ -70,6 +71,7 @@ export function BlocksPanel({
   const [subjectId, setSubjectId] = useState("")
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const mounted = useRef(true)
   const inFlight = useRef(false)
 
@@ -96,7 +98,10 @@ export function BlocksPanel({
       setReadError(errorText(error))
     } finally {
       inFlight.current = false
-      if (mounted.current) setBusy(false)
+      if (mounted.current) {
+        setBusy(false)
+        setLoaded(true)
+      }
     }
   }, [active, state, api])
 
@@ -213,7 +218,10 @@ export function BlocksPanel({
         Refresh list
       </Button>
       {readError && <Status error>{readError}</Status>}
-      {!items.length && !readError && !busy && <p>You have not blocked any riders.</p>}
+      {!loaded && active && state === "ready" && (
+        <Loading label="Loading blocked riders…"><p><SkeletonText>You have not blocked any riders.</SkeletonText></p></Loading>
+      )}
+      {loaded && !items.length && !readError && <p>You have not blocked any riders.</p>}
       <ul className="request-list">
         {items.map((item) => (
           <li className="match-card" key={item.id}>

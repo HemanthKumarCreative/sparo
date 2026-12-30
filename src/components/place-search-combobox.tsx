@@ -1,4 +1,5 @@
 "use client"
+import { Loading, SkeletonText } from "./ui/skeleton"
 import {
   useId,
   useState,
@@ -14,22 +15,22 @@ import { PlaceCredits } from "./place-credits"
 import type { PlaceSearchResult } from "../hooks/use-place-search"
 import { placeLines } from "../lib/place-label"
 
+const pendingRows = [
+  ["MG Road Metro Station", "Ashok Nagar, Bengaluru"],
+  ["Indiranagar", "100 Feet Road, Bengaluru"],
+  ["Kempegowda Airport", "Devanahalli, Bengaluru"],
+  ["Koramangala", "Bengaluru, Karnataka"],
+]
+
 const emptyCopy = ({
-  searching,
   searchError,
   query,
   kind,
 }: {
-  searching: boolean
   searchError: string
   query: string
   kind: "pickup" | "drop"
 }) => {
-  if (searching)
-    return {
-      title: "Searching places…",
-      hint: "Matching nearby names and addresses.",
-    }
   if (searchError)
     return {
       title: searchError,
@@ -53,6 +54,7 @@ const emptyCopy = ({
 // positioning library is needed only when suggestions are actually requested.
 const loadPopover = () => import("react-aria-components/Popover").then(m => m.Popover)
 const Popover = dynamic(loadPopover, { ssr: false })
+const maxListHeight = 400
 
 export function PlaceSearchCombobox({
   label,
@@ -96,7 +98,8 @@ export function PlaceSearchCombobox({
   onCompositionStart?: () => void
 }) {
   const kind = label === "pickup" ? "pickup" : "drop"
-  const empty = emptyCopy({ searching, searchError, query, kind })
+  const searchPrompt = kind === "drop" ? "Where do you want to go?" : `Search ${label}`
+  const empty = emptyCopy({ searchError, query, kind })
   const list = useId()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -123,6 +126,9 @@ export function PlaceSearchCombobox({
     }
   }, [locked, open, onOpenChange])
   useEffect(() => {
+    document.getElementById(list)?.scrollTo({ top: 0 })
+  }, [list, results])
+  useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" })
   }, [activeId])
 
@@ -148,7 +154,7 @@ export function PlaceSearchCombobox({
           <input
             ref={searchInput}
             role="combobox"
-            aria-label={`Search ${label}`}
+            aria-label={searchPrompt}
             aria-autocomplete="list"
             aria-expanded={open}
             aria-controls={open ? list : undefined}
@@ -157,7 +163,8 @@ export function PlaceSearchCombobox({
             maxLength={200}
             autoComplete="off"
             enterKeyHint="search"
-            placeholder={`Search ${label}`}
+            inputMode="search"
+            placeholder={searchPrompt}
             value={selectedPlace?.label ?? query}
             disabled={locked}
             onFocus={() => { void loadPopover().catch(() => {}) }}
@@ -240,6 +247,8 @@ export function PlaceSearchCombobox({
             style={{ width: popupWidth ? Math.max(popupWidth, 280) : undefined }}
             placement="bottom"
             offset={8}
+            // React Aria shrinks this further to fit the visible viewport.
+            maxHeight={maxListHeight}
             containerPadding={12}
             shouldFlip
             shouldCloseOnInteractOutside={target => !searchGroup.current?.contains(target)}
@@ -274,26 +283,35 @@ export function PlaceSearchCombobox({
                           </span>
                         ) : null}
                       </span>
-                      <span className="place-option-check" aria-hidden="true">
-                        <Icon name="check" size="sm" />
-                      </span>
+                      {item.placeId === selectedPlace?.placeId && (
+                        <span className="place-option-check" aria-hidden="true">
+                          <Icon name="check" size="sm" />
+                        </span>
+                      )}
                     </div>
                   </div>
                 )
               })}
             </div>
-            {!results.length && (
+            {!results.length && searching && (
+              <Loading label="Searching places…" className="place-options">
+                {pendingRows.map(([title, meta]) => (
+                  <div key={title} className="place-option" data-kind={kind}>
+                    <div className="place-option-row">
+                      <span className="place-option-mark skeleton-solid" />
+                      <span className="place-option-copy">
+                        <span className="place-option-title"><SkeletonText>{title}</SkeletonText></span>
+                        <span className="place-option-meta"><SkeletonText>{meta}</SkeletonText></span>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </Loading>
+            )}
+            {!results.length && !searching && (
               <div className="place-empty" role="status" aria-live="polite">
-                <span
-                  className="place-empty-mark"
-                  data-busy={searching || undefined}
-                  aria-hidden="true"
-                >
-                  <Icon
-                    name={searching ? "refresh" : "pin"}
-                    size="md"
-                    className={searching ? "place-leading-spin" : undefined}
-                  />
+                <span className="place-empty-mark" aria-hidden="true">
+                  <Icon name="pin" size="md" />
                 </span>
                 <div className="place-empty-copy">
                   <p className="place-empty-title">{empty.title}</p>
@@ -305,7 +323,7 @@ export function PlaceSearchCombobox({
           </Popover>
         )}
       </div>
-      <div className="max-md:hidden">
+      <div className="place-selected-credits max-md:hidden">
         <PlaceCredits html={selectedCredits} />
       </div>
     </>

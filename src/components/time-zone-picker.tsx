@@ -34,7 +34,7 @@ export function TimeZonePicker({ zone, disabled, invalid, onChange }: {
         className={selectTriggerClasses}
         aria-invalid={invalid}
       >
-        <SelectValue data-slot="select-value" />
+        <SelectValue data-slot="select-value">{({ selectedText }) => selectedText}</SelectValue>
         <span className="opacity-70"><Icon name="chevronDown" size="md" /></span>
       </Button>
       <Popover

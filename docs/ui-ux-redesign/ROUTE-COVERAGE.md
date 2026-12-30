@@ -3,9 +3,9 @@
 | Route | Surface and behavior | Verification |
 | --- | --- | --- |
 | `/` | Desktop public site; phone, touch, standalone and ride links open the rider workspace. Invite links continue into the rider app. | Browser entry tests at desktop, tablet and phone sizes |
-| `/welcome` | Public site on any screen; walkthrough, questions, trust and installation links | Responsive, axe, visual and walkthrough tests |
+| `/welcome` | Public site on any screen; walkthrough, questions, trust and in-place Install Savari | Responsive, axe, visual and walkthrough tests |
 | `/app` | Sign in, onboarding, private planning, match review, ride management and profile on any screen | Demo journeys, responsive, axe, local HTTP error recovery and visual tests |
-| `/install` | Browser selection, step navigation, session progress, QR, native prompt when offered and manual guidance | Guide, prompt event, responsive, axe and visual tests |
+| `/install` | Redirects to `/app` | Install redirect test |
 | `/share/[token]` | Server rendered read only progress; unavailable, expired and revoked links have a recovery path | Demo share, axe and five server-rendering tests with controlled responses |
 | `/manifest.webmanifest` | PWA identity, scope, start URL and icons | Production browser validation |
 | Error and not found | Retry or return to the public site | Source review. Missing route status, recovery link and accessibility checked in browser |

@@ -1,7 +1,8 @@
 "use client"
+import { RideSkeleton, RidesListSkeleton, SkeletonRideProvider } from "./screen-skeletons"
 import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { MemberPool, OwnJoinRequest } from "@costride/shared"
 import type { MapConfig } from "../../map-config.mjs"
 import type { RiderSession } from "../lib/use-rider-session"
@@ -10,12 +11,13 @@ import { deviceTimeZone, localTimeCompact } from "../lib/time-zone"
 import { Button, ConfirmDialog, Status } from "./ui"
 import { ScheduledListings } from "./scheduled-listings"
 import dynamic from "next/dynamic"
+import { ScreenLoading } from "./screen-loading"
 import { EmptyState, Icon } from "./workspace-ui"
 import { activityRealtime } from "../lib/activity-realtime"
 import { cn } from "@/lib/utils"
 
 const RideDashboard = dynamic(() => import("./ride-dashboard").then(m => m.RideDashboard), {
-  loading: () => <p role="status">Loading ride…</p>,
+  loading: () => <ScreenLoading><RideSkeleton /></ScreenLoading>,
 })
 
 const ARCHIVED_PREVIEW_COUNT = 3
@@ -133,6 +135,7 @@ export function MyRides({
     [uncertain, setUncertain] = useState(false),
     [selectedRideId, setSelectedRideId] = useState<string | null>(null),
     [showAllArchived, setShowAllArchived] = useState(false),
+    [schedulesSettled, setSchedulesSettled] = useState(false),
     [zone] = useState(deviceTimeZone)
   const now = useDeadlineClock(active && state === "ready", [
     ...pools.flatMap(pool => [
@@ -321,6 +324,9 @@ export function MyRides({
   }
 
   const fresh = !!checkedAt && state === "ready"
+  // Cover the frame before the first request starts, too.
+  const loadingRides = !checkedAt && (busy || (!message && active && state === "ready"))
+  const handleSchedulesSettled = useCallback(() => setSchedulesSettled(true), [])
   const activePools = pools
     .filter((item) => !isArchivedRide(item, now))
     .sort(
@@ -343,7 +349,7 @@ export function MyRides({
   const selectedPool =
     pools.find((item) => item.id === selectedRideId && (!isArchivedRide(item, now) || isTerminalRide(item))) ?? null
   const showingDetail = !!selectedPool
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDetailOpenChange?.(active && showingDetail)
     return () => onDetailOpenChange?.(false)
   }, [active, showingDetail, onDetailOpenChange])
@@ -435,13 +441,13 @@ export function MyRides({
       {!showingDetail ? (
         <div className="my-rides-heading">
           <h1 ref={title} tabIndex={-1} className="rider-page-title">My rides</h1>
-          {!!checkedAt && (
+          {(!!checkedAt || loadingRides) && (
             <Button
               type="button"
               emphasis="ghost"
               className="ride-detail-icon-btn"
               busy={busy}
-              disabled={state !== "ready" || cancelBusy}
+              disabled={state !== "ready" || cancelBusy || !checkedAt}
               onClick={() => void refresh()}
               aria-label={busy ? "Refreshing rides" : "Refresh rides"}
             >
@@ -468,6 +474,7 @@ export function MyRides({
         ) : null}
         {showingDetail && selectedPool ? (
           <div className="my-rides-detail">
+            <SkeletonRideProvider value={{ pool: selectedPool, riderId: session.profile?.id }}>
             <RideDashboard
               key={selectedPool.id}
               pool={selectedPool}
@@ -484,9 +491,12 @@ export function MyRides({
               onRefresh={() => void refresh()}
               onCancel={() => { setCancelMessage(""); setCancelOpen(true) }}
             />
+            </SkeletonRideProvider>
           </div>
-        ) : checkedAt ? (
-          <div className="my-rides-stack">
+        ) : checkedAt || loadingRides ? (
+          // Load schedules alongside rides and reveal both together.
+          <div className="my-rides-stack" data-pending={!checkedAt || !schedulesSettled || undefined}>
+            {(!checkedAt || !schedulesSettled) && <RidesListSkeleton />}
             {orderedRequests.length > 0 ? (
               <section
                 className="my-rides-section"
@@ -598,9 +608,10 @@ export function MyRides({
               session={session}
               active={active}
               timeZone={zone}
+              onSettled={handleSchedulesSettled}
             />
 
-            {!activePools.length && !orderedRequests.length && !archivedPools.length && (
+            {!!checkedAt && !activePools.length && !orderedRequests.length && !archivedPools.length && (
               <EmptyState
                 className="my-rides-empty"
                 heading="h2"
@@ -669,11 +680,7 @@ export function MyRides({
               </section>
             )}
           </div>
-        ) : (
-          <p className="my-rides-loading" aria-live="polite">
-            {busy ? "Checking your rides…" : null}
-          </p>
-        )}
+        ) : null}
       </div>
 
       <ConfirmDialog

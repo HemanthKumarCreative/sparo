@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { expectTouchLayout } from "./screen-checks"
-import { captureViewport, completeDemoOnboarding, confirmDemoLocations, findDemoMatches } from "./helpers"
+import { captureViewport, closeRideSheet, completeDemoOnboarding, confirmDemoLocations, findDemoMatches } from "./helpers"
 
 const widths = [320, 360, 375, 390, 393, 412, 430, 480, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920, 2560]
 test.use({ reducedMotion: "reduce" })
@@ -36,7 +36,7 @@ async function expectReachable(target: Locator) {
   await expect(target).toBeInViewport({ ratio: 0.95 })
 }
 
-for (const path of ["/welcome", "/install", "/app", "/share/LOCALDEMO12345678"]) {
+for (const path of ["/welcome", "/app", "/share/LOCALDEMO12345678"]) {
   test(`responsive layouts: ${path}`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible()
@@ -59,7 +59,7 @@ for (const { width, height, textSize } of [
     await page.setViewportSize({ width, height })
     await page.goto("/app")
     await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` })
-    await expect(page.getByRole("heading", { name: "Welcome to Sparo" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Welcome to Savari" })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     await expectNoOverflow(page)
     const next = page.getByRole("button", { name: "Continue", exact: true })
@@ -113,7 +113,7 @@ for (const [width, height] of [[320, 640], [375, 740]]) {
       })).toBe(true)
     }
 
-    await page.getByRole("combobox", { name: "Search destination" }).fill("MG Road")
+    await page.getByRole("combobox", { name: "Where do you want to go?" }).fill("MG Road")
     await page.getByRole("option", { name: /MG Road Metro Station/ }).click()
     await inView(button("Confirm destination"))
     await button("Confirm destination").click()
@@ -127,12 +127,13 @@ for (const [width, height] of [[320, 640], [375, 740]]) {
     await expect(frame).toHaveAttribute("aria-busy", "false", { timeout: 20_000 })
     await inView(button("Continue"))
     await button("Continue").click()
-    await expect(frame).toBeHidden()
-    const disclosure = height < 700 ? "stops and map" : "route map"
-    await button(`Show ${disclosure}`).click()
+    await closeRideSheet(page)
     await expect(frame).toBeVisible()
     await expect(page.getByRole("button", { name: /Change Pickup/i })).toBeVisible()
-    await button(`Hide ${disclosure}`).click()
+    await expectNoOverflow(page)
+    await expectTouchLayout(page, "ride summary")
+    await button("Continue planning").click()
+    await expect(page.getByRole("dialog", { name: "How many seats?" })).toBeVisible()
     for (const label of ["Continue", "Continue", "Find matching rides"]) {
       await inView(button(label))
       await button(label).click()
@@ -158,12 +159,13 @@ test("a short phone can reach the ride setup choices and review a match", async 
   await completeDemoOnboarding(page, "/app")
   await confirmDemoLocations(page)
   await page.setViewportSize({ width: 568, height: 320 })
-  const next = page.getByRole("button", { name: /^(Continue|Find matching rides)$/ })
+  const sheet = page.getByRole("dialog")
+  const next = sheet.getByRole("button", { name: /^(Continue|Find matching rides)$/ })
   for (const choice of [
-    page.getByLabel("Leave in how many minutes"),
-    page.getByText("Just me", { exact: true }),
-    page.getByText("Cabin bag", { exact: true }),
-    page.getByText("Anyone", { exact: true }),
+    sheet.getByLabel("Leave in how many minutes"),
+    sheet.getByText("Just me", { exact: true }),
+    sheet.getByText("Cabin bag", { exact: true }),
+    sheet.getByText("Anyone", { exact: true }),
   ]) {
     await expectReachable(choice)
     await expectReachable(next)

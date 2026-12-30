@@ -1,4 +1,5 @@
 "use client"
+import { MatchesSkeleton } from "./screen-skeletons"
 import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -362,6 +363,7 @@ export function LiveMatches({
     setReview(choice)
   }
 
+  const awaitingSearch = !result && !busy && !failed && planner && live
   return (
     <section
       className={cn("live-matches", planner && "live-matches--planner")}
@@ -394,12 +396,11 @@ export function LiveMatches({
         <header className="live-matches-head">
           <h3>Matching rides</h3>
 
-          {(result || failed) && (
+          {(result || failed || busy === "search" || awaitingSearch) && (
             <Button
               type="button"
               emphasis="ghost"
               className="live-matches-refresh"
-              busy={busy === "search"}
               disabled={!ready || !!busy || !!mutation.current || !live}
               onClick={() => void search()}
             >
@@ -415,7 +416,7 @@ export function LiveMatches({
         </Status>
       ) : null}
       {busy === "search" ? (
-        <Status>Checking compatible routes and current capacity…</Status>
+        <MatchesSkeleton label="Checking compatible routes and current capacity…" />
       ) : null}
       {message && !review ? <Status error>{message}</Status> : null}
       {failed ? (
@@ -535,8 +536,8 @@ export function LiveMatches({
         </div>
       ) : null}
 
-      {!result && !busy && !failed && planner && live ? (
-        <Status>Looking for compatible rides…</Status>
+      {awaitingSearch ? (
+        <MatchesSkeleton label="Looking for compatible rides…" />
       ) : null}
 
       {!planner && (result || failed) && onSchedule ? (

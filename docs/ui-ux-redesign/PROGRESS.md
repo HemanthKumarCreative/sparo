@@ -28,7 +28,7 @@ The first implementation checklist is preserved below. The follow-up checked ren
 The fresh check found that older tests targeted native dropdowns. The current app uses custom comboboxes. The corrected checks exposed a fare menu behind its dialog, a focused chat action hidden on rotation and stale data after blocking a rider.
 
 - [x] Reconcile all routes and existing APIs with the [coverage inventory](ROUTE-COVERAGE.md).
-- [x] Check form recovery, keyboard handling, dropdowns, touch targets and labels against the existing Sparo system. Inspect phone, tablet and desktop captures.
+- [x] Check form recovery, keyboard handling, dropdowns, touch targets and labels against the existing Savari system. Inspect phone, tablet and desktop captures.
 - [x] Verify controlled failures for maps, session restore, drafts, joining, settlement and reporting. Check read-only sharing with active, expired and revoked data.
 - [x] Confirm decline, stay and leave actions using demo rides. Verify missing route recovery and consent against a local HTTP fixture.
 - [x] Keep API changes made outside this review intact. The frontend uses the existing contracts for pins, departure, schedules, fares and account actions.

@@ -1,4 +1,5 @@
 "use client";
+import { InviteSkeleton } from "./screen-skeletons"
 import { useEffect, useState } from "react";
 import type { OwnJoinRequest } from "@costride/shared";
 import type { RiderSession } from "../lib/use-rider-session";
@@ -81,6 +82,7 @@ export function InviteRecovery({
         you become a member.
       </p>
       {message && <Status error>{message}</Status>}
+      {!message && !preview && !joinRequest && state === "ready" && <InviteSkeleton request={!!requestId} />}
       {preview && (
         <>
           <p>

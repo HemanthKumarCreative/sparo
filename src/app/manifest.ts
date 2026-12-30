@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Sparo",
-    short_name: "Sparo",
+    name: "Savari",
+    short_name: "Savari",
     description:
-      "Plan routes and coordinate shared cabs with Sparo.",
+      "Plan routes and coordinate shared cabs with Savari.",
     id: "/",
     scope: "/",
     start_url: "/app",

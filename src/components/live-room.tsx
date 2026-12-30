@@ -1,4 +1,6 @@
 "use client"
+import { SkeletonText } from "./ui/skeleton"
+import { ChatSkeleton } from "./screen-skeletons"
 import { copyText } from "../lib/clipboard"
 import { riderLabel } from "../lib/rider-label"
 import { createId } from "@/lib/id"
@@ -57,7 +59,7 @@ export function LiveRoom({
   const [, setTick] = useState(0)
   const [message, setMessage] = useState("")
   const [draft, setDraft] = useState("")
-  const [historyBusy, setHistoryBusy] = useState(false)
+  const [historyBusy, setHistoryBusy] = useState(true)
   const [shareBusy, setShareBusy] = useState(false)
   const [sendBusy, setSendBusy] = useState(false)
   const [liveSharing, setLiveSharing] = useState(false)
@@ -400,7 +402,7 @@ export function LiveRoom({
             )}
             aria-hidden="true"
           />
-          <span className="live-room-bar-status">{statusLabel}</span>
+          <span className="live-room-bar-status">{historyBusy ? <SkeletonText>Live</SkeletonText> : statusLabel}</span>
           <span className="live-room-bar-sep" aria-hidden="true">
             ·
           </span>
@@ -420,6 +422,7 @@ export function LiveRoom({
         aria-relevant="additions"
         onScroll={handleStreamScroll}
       >
+        {!timeline.length && historyBusy ? <ChatSkeleton /> : null}
         {!timeline.length && !historyBusy ? (
           <div className="live-room-empty">
             <Icon name="chat" size="lg" />

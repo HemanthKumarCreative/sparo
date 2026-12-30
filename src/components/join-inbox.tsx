@@ -1,4 +1,5 @@
 "use client";
+import { InboxSkeleton } from "./screen-skeletons"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JoinInboxData, JoinReview, MemberPool } from "@costride/shared";
@@ -186,6 +187,7 @@ export function JoinInbox({
     [busy, setBusy] = useState(false),
     [sending, setSending] = useState(false),
     [uncertain, setUncertain] = useState(false),
+    [opening, setOpening] = useState<string | null>(null),
     [now, setNow] = useState(Date.now);
   const request = useRef<AbortController | null>(null),
     write = useRef<AbortController | null>(null),
@@ -295,6 +297,7 @@ export function JoinInbox({
     request.current = controller;
     opener.current = id
     setBusy(true);
+    setOpening(id)
     setReview(null);
     setMessage("");
     setError(false);
@@ -311,6 +314,7 @@ export function JoinInbox({
         setMessage(errorText(e));
       }
     } finally {
+      if (mounted.current) setOpening(current => current === id ? null : current)
       if (request.current === controller) {
         request.current = null;
         if (mounted.current) setBusy(false);
@@ -432,6 +436,8 @@ export function JoinInbox({
   const historyCount = rejectedRequests.length + closedRequests.length
   // Overview: stay mounted for realtime refresh, but show nothing until a request arrives.
   if (hideEmpty && !review && !message && requestCount === 0) return null
+  if (!inbox && !review && !message && active && state === "ready")
+    return <InboxSkeleton history={pool.riders.length > 1} />
 
   const requestMeta = (item: {
     seats: number
@@ -496,6 +502,7 @@ export function JoinInbox({
               </div>
               <Button
                 type="button"
+                busy={opening === item.requestId}
                 disabled={state !== "ready" || !!pending.current}
                 data-request={item.requestId}
                 onClick={() => void open(item.requestId)}

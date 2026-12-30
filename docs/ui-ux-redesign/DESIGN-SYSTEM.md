@@ -25,7 +25,7 @@
 | `marketing-landing`, `product-preview` | Server rendered public content and interactive walkthrough |
 | `rider-shell`, `rider-app` | Responsive workspace and navigation |
 | `live-matches`, `ride-dashboard` | Match review and role dependent ride coordination |
-| `pwa-install-provider`, `install-guide`, `pwa-install-hint` | Installation capability, tutorial and contextual entry |
+| `pwa-install-provider`, `pwa-install-hint`, `pwa-install.js` | Installation capability, in-place prompt and short browser sheet |
 | `network-notice` | Connection feedback in the workspace |
 
 Keep private coordinates and credentials out of public surfaces. Display the source data and permissions provided by the API; a route fit is not a seat reservation or identity check.

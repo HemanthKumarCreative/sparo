@@ -2,7 +2,7 @@
 
 ## Research
 
-Public product guidance informed the interaction patterns: [Uber](https://www.uber.com/tw/en/ride/how-it-works/) separates destination and pickup confirmation; [Bolt](https://bolt.eu/en-th/support/articles/115002296213/) makes the map pin review explicit; [Airbnb](https://www.airbnb.com/help/article/252) separates search and optional filters. [BlaBlaCar](https://blog.blablacar.com/blog/blablalife/travel-tips/ridesharing-meeting-points) emphasizes clear meeting points. These are interaction references only. Sparo keeps its own brand and artwork.
+Public product guidance informed the interaction patterns: [Uber](https://www.uber.com/tw/en/ride/how-it-works/) separates destination and pickup confirmation; [Bolt](https://bolt.eu/en-th/support/articles/115002296213/) makes the map pin review explicit; [Airbnb](https://www.airbnb.com/help/article/252) separates search and optional filters. [BlaBlaCar](https://blog.blablacar.com/blog/blablalife/travel-tips/ridesharing-meeting-points) emphasizes clear meeting points. These are interaction references only. Savari keeps its own brand and artwork.
 
 ## Directions
 

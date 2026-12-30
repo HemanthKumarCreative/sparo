@@ -27,12 +27,14 @@ export function usePlaceSearch({
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState("")
   const [searchAttempt, setSearchAttempt] = useState(0)
+  const [settled, setSettled] = useState("")
   const resultQuery = useRef(query)
   const biasKey = bias
     ? `${bias.lat.toFixed(5)},${bias.lng.toFixed(5)}`
     : ""
   const biasRef = useRef(bias)
   biasRef.current = bias
+  const searchKey = `${query}|${searchAttempt}|${biasKey}`
 
   useEffect(() => {
     if (resultQuery.current !== query) {
@@ -65,24 +67,28 @@ export function usePlaceSearch({
           fail(caught)
           setSearchError(
             caught instanceof ApiError && caught.status === 429
-              ? "Search is busy. Wait a moment and retry, or enter coordinates."
-              : "Place search is unavailable. Your pin is unchanged. Enter coordinates or try again.",
+              ? "Search is busy. Wait a moment and retry."
+              : "Place search is unavailable. Your pin is unchanged. Try again.",
           )
         })
         .finally(() => {
-          if (!controller.signal.aborted) setSearching(false)
+          if (controller.signal.aborted) return
+          setSearching(false)
+          setSettled(searchKey)
         })
     }, 300)
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, searchAttempt, composing, api, fail, disabled, biasKey])
+  }, [query, searchAttempt, composing, api, fail, disabled, biasKey, searchKey])
 
   return {
     results,
     searchCredits,
-    searching,
+    // Pending from the first render of a new query, before the effect starts.
+    searching: searching || (!disabled && !composing && searchActive.current &&
+      query.trim().length >= 2 && settled !== searchKey),
     searchError,
     searchAttempt,
     setSearchAttempt,

@@ -33,7 +33,7 @@ test.each(["EXPIRED", "REVOKED", "UNAVAILABLE"])("inactive %s links hide previou
 test("an unavailable response offers a public recovery link", async () => {
   const html = await renderShare({}, 503)
   expect(html).toContain("Trip share unavailable")
-  expect(html).toContain("Visit Sparo home")
+  expect(html).toContain("Visit Savari home")
 })
 
 test("a status-only share displays progress without extra journey details", async () => {

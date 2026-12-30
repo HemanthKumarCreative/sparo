@@ -10,7 +10,7 @@ if (!primary || !foreground) throw new Error("Missing brand colors in DESIGN.md"
 const car = await readFile(new URL("public/icons/car-front.svg", root), "utf8")
 const glyph = car.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i)?.[1]
 if (!glyph) throw new Error("Missing CarFront artwork")
-const icon = (maskable) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Sparo">
+const icon = (maskable) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Savari">
   <rect width="512" height="512" rx="${maskable ? 0 : 112}" fill="${primary}"/>
   <g fill="none" stroke="${foreground}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" transform="translate(128 128) scale(10.6667)">${glyph}</g>
 </svg>\n`
@@ -37,4 +37,4 @@ header.writeUInt16LE(32, 12)
 header.writeUInt32LE(favicon.length, 14)
 header.writeUInt32LE(22, 18)
 await writeFile(new URL("src/app/favicon.ico", root), Buffer.concat([header, favicon]))
-console.log("Generated Sparo app icons")
+console.log("Generated Savari app icons")

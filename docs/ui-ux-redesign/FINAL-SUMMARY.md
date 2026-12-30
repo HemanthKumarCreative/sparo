@@ -1,4 +1,4 @@
-# Sparo redesign summary
+# Savari redesign summary
 
 ## Delivered
 
@@ -27,7 +27,7 @@
 
 ## UI/UX Pro Max follow-up
 
-- Preserved Sparo's light palette, typography, route artwork and existing navigation. Sign-in and first-time profile setup have separate progress labels. Public and rider icons share the same renderer.
+- Preserved Savari's light palette, typography, route artwork and existing navigation. Sign-in and first-time profile setup have separate progress labels. Public and rider icons share the same renderer.
 - Added linked multi-field errors to [scheduled pickup](screenshots/after-mobile-schedule-errors.png), schedule editing, coordinates and fares. Kept the amount and quote controls reachable in the [fare dialog](screenshots/after-mobile-fare-revision.png).
 - Improved attachments after rotation, added a copy action for the read-only family link and kept a manual fallback. A failed rider block can be retried independently. Profile data refreshes when the rider opens the screen.
 - Removed a duplicate departure dropdown arrow and an unreachable second leave form. The existing confirmation dialog handles leaving. Consent controls explain how to recover when route data is unavailable.

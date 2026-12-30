@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Sparo
+name: Savari
 description: Route signal design for shared cab coordination.
 colors:
   primary: "#08665C"
@@ -79,13 +79,13 @@ components:
   dialog: {}
 ---
 
-# Sparo design
+# Savari design
 
 Canonical decisions: [`design-system/sparo/MASTER.md`](design-system/sparo/MASTER.md).
 
 ## Overview
 
-Sparo helps travellers coordinate shared cabs along compatible routes. The visual language is **Route signal**: pine, soft surfaces and a sparing lime signal. Route artwork gives public pages personality; task screens stay quiet.
+Savari helps travellers coordinate shared cabs along compatible routes. The visual language is **Route signal**: pine, soft surfaces and a sparing lime signal. Route artwork gives public pages personality; task screens stay quiet.
 
 Audience: cost-conscious travellers. Auth job: understand the brand, enter a phone, continue. Locale `en-IN`.
 
@@ -141,8 +141,8 @@ CSS only: `--motion-fast` 150ms, `--motion-base` 220ms, `--motion-enter` 380ms, 
 
 ## Brand
 
-- **Name:** Sparo  
-- **Tagline:** Share a Spare, Save Every Mile  
+- **Name:** Savari  
+- **Tagline:** Share a Savari, Save Every Mile  
 - **Mark:** Lucide `CarFront`
 
 ## Do's and Don'ts

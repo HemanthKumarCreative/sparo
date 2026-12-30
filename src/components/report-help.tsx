@@ -79,7 +79,7 @@ export function ReportHelp({
   return (
     <section aria-label="Safety and reporting" className="safety-section">
       <p className="field-help">
-        Sparo does not provide staffed emergency response. For immediate
+        Savari does not provide staffed emergency response. For immediate
         danger, use your device&apos;s emergency call (for example 112 in
         India) or local emergency services.
       </p>

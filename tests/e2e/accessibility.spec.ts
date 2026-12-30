@@ -9,8 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const [path, heading] of [
   ["/welcome", "Share a cab with people going your way."],
-  ["/install", "Keep Sparo close."],
-  ["/app", "Welcome to Sparo"],
+  ["/app", "Welcome to Savari"],
   ["/share/LOCALDEMO12345678", "Shared trip progress"],
   ["/unavailable-route", "This page isn’t available."],
 ] as const) {

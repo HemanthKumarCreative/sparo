@@ -1,4 +1,5 @@
 "use client"
+import { BookingSkeleton, type BookingShape } from "./screen-skeletons"
 import { createId } from "@/lib/id"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { BookingView } from "@costride/shared"
@@ -14,6 +15,7 @@ export function BookingPanel({
   active,
   timeZone,
   departureEnd,
+  shape,
   onChanged,
 }: {
   poolId: string
@@ -22,6 +24,7 @@ export function BookingPanel({
   active: boolean
   timeZone: string
   departureEnd: string
+  shape: BookingShape
   onChanged: () => Promise<void>
 }) {
   const { api, fail, state, profile } = session
@@ -140,12 +143,8 @@ export function BookingPanel({
     }
   }
 
-  if (!booking && busy) {
-    return (
-      <section className="overview-section booking-panel" aria-label="Cab booking">
-        <Status>Loading booking details…</Status>
-      </section>
-    )
+  if (!booking && (busy || (!message && state === "ready"))) {
+    return <BookingSkeleton shape={shape} />
   }
 
   if (!booking) {
@@ -183,9 +182,9 @@ export function BookingPanel({
   const sectionMeta = booking.cab
     ? null
     : booking.canManage
-      ? "Book outside Sparo, then share the cab details here."
+      ? "Book outside Savari, then share the cab details here."
       : booking.canClaim
-        ? "Choose who will book the cab outside Sparo."
+        ? "Choose who will book the cab outside Savari."
         : booking.bookerId
           ? "Waiting for the booking lead"
           : "Booking lead not assigned yet"

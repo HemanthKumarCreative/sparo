@@ -1,7 +1,8 @@
 "use client"
+import { CreditSkeleton, RouteEstimateSkeleton } from "./screen-skeletons"
 import type { PlaceCaption } from "./location-editor"
 import { PlaceCredits } from "./place-credits"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import {
   departureInput,
   departureInstant,
@@ -21,19 +22,14 @@ import { errorText } from "../lib/api"
 import { tripFromDraft } from "../lib/trip"
 import { routeDisplay } from "../lib/route-display"
 import { deviceTimeZone } from "../lib/time-zone"
+import { readableAddress, selectedStopLabel } from "../lib/place-label"
 import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
-import { Disclosure } from "./workspace-ui"
+import { Disclosure, Icon } from "./workspace-ui"
+import { RideAskSheet } from "./ride-ask-sheet"
 import { TripDetails } from "./trip-details"
 import { SchedulePublish } from "./schedule-publish"
 import { Button, focusFormErrors, Status } from "./ui"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./ui/select"
 import { createId } from "@/lib/id"
 import { cn } from "@/lib/utils"
 
@@ -79,6 +75,12 @@ const tripForMapPreview = (
 type Ask = "when" | "seats" | "bags" | "people"
 
 const ASKS: Ask[] = ["when", "seats", "bags", "people"]
+const ASK_TITLES: Record<Ask, string> = {
+  when: "When are you leaving?",
+  seats: "How many seats?",
+  bags: "Any luggage?",
+  people: "Who can ride with you?",
+}
 const SEAT_OPTIONS = [1, 2] as const
 const LUGGAGE_OPTIONS = ["No bags", "Cabin bag", "One suitcase", "Suitcase + bag", "Two suitcases"] as const
 const LEAVE_PRESETS = [10, 15, 20, 25, 30] as const
@@ -96,6 +98,14 @@ const leaveMinutesFromSettings = (
   return match ?? "saved"
 }
 
+// Departure inputs are wall-clock times in the pickup zone.
+const readableLeave = (value: string) => {
+  if (!value) return "Not set"
+  const time = new Date(`${value}Z`)
+  if (Number.isNaN(time.getTime())) return value.replace("T", " ")
+  return time.toLocaleString(undefined, { timeZone: "UTC", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+}
+
 export function TripRouteStep({
   data,
   captions,
@@ -107,6 +117,7 @@ export function TripRouteStep({
   active,
   edit,
   conflict,
+  draftNotice,
   onOpenRides,
   onConfirmed,
 }: {
@@ -120,6 +131,7 @@ export function TripRouteStep({
   active: boolean
   edit: (kind: "pickup" | "drop") => void
   conflict: boolean
+  draftNotice?: ReactNode
   onOpenRides: (poolId?: string) => void
   onConfirmed: () => Promise<void>
 }) {
@@ -137,6 +149,9 @@ export function TripRouteStep({
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(false)
   const [ask, setAsk] = useState<Ask>("when")
+  const [sheetOpen, setSheetOpen] = useState(true)
+  const reopen = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
   const [phase, setPhase] = useState<"asks" | "matches" | "scheduled">("asks")
   const [preview, setPreview] = useState<RoutePreview | null>(null)
   const [previewError, setPreviewError] = useState("")
@@ -149,6 +164,7 @@ export function TripRouteStep({
     pickup?: PlaceCaption
     drop?: PlaceCaption
   }>({})
+  const [namedKey, setNamedKey] = useState("")
   const askIndex = ASKS.indexOf(ask)
   const pickupDropKey = [
     data.pickup.point?.lat,
@@ -253,6 +269,7 @@ export function TripRouteStep({
 
   useEffect(() => {
     setResolvedLabels({})
+    setNamedKey("")
     if (!active || session.state !== "ready") return
     const stops = (
       [
@@ -270,7 +287,7 @@ export function TripRouteStep({
             controller.signal,
           )
           if (controller.signal.aborted) return
-          const label = response.results[0]?.label?.trim()
+          const label = response.results.map((place) => readableAddress(place.label)).find(Boolean)
           if (!label) return
           const clipped = label.slice(0, 200)
           setResolvedLabels((prior) => ({ ...prior, [kind]: { label: clipped, credits: response.attributionHtml } }))
@@ -278,7 +295,9 @@ export function TripRouteStep({
           /* Keep map usable if reverse naming fails. */
         }
       }),
-    )
+    ).then(() => {
+      if (!controller.signal.aborted) setNamedKey(pickupDropKey)
+    })
     return () => controller.abort()
     // Nearby names are only used for display.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -312,24 +331,25 @@ export function TripRouteStep({
   }
 
   useEffect(() => {
-    if (phase !== "asks" || !active) return
-    const heading = setup.current?.querySelector<HTMLElement>(".ride-ask-heading")
-    if (heading && (ask !== "when" || settings.kind === "SCHEDULED")) {
-      heading.tabIndex = -1
-      heading.focus({ preventScroll: true })
-      const main = heading.closest(".rider-app-main")
-      const footer = heading.closest(".trip-review-panel")?.querySelector(".ride-ask-footer")
-      if (main && footer) {
-        // Keep the whole question in view when space permits. On very short
-        // screens, prioritise the question over its submit button.
-        const viewport = main.getBoundingClientRect()
-        const overflow = footer.getBoundingClientRect().bottom - viewport.bottom
-        const limit = heading.getBoundingClientRect().top - viewport.top - 12
-        const top = main.scrollTop + Math.min(overflow, limit)
-        main.scrollTo({ top: Math.max(0, top), behavior: "instant" })
-      } else heading.scrollIntoView({ block: "start", behavior: "instant" })
-    }
-  }, [ask, phase, active, settings.kind])
+    if (sheetOpen || !restoreFocus.current) return
+    restoreFocus.current = false
+    reopen.current?.focus({ preventScroll: true })
+  }, [sheetOpen])
+
+  const results = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // The sheet took focus with it, so hand focus to the results.
+    if (phase !== "asks" && document.activeElement === document.body) results.current?.focus({ preventScroll: true })
+  }, [phase])
+
+  const openSheet = (next: Ask = ask) => {
+    setAsk(next)
+    setSheetOpen(true)
+  }
+  const handleCloseSheet = () => {
+    restoreFocus.current = true
+    setSheetOpen(false)
+  }
 
   const handleContinue = () => {
     if (ask === "when") {
@@ -353,7 +373,7 @@ export function TripRouteStep({
     setMessage("")
     if (phase !== "asks") {
       setPhase("asks")
-      setAsk("people")
+      openSheet("people")
       return
     }
     setAsk(ASKS[Math.max(askIndex - 1, 0)]!)
@@ -439,10 +459,16 @@ export function TripRouteStep({
       ""
     ).trim()
     if (named) return named
-    if (stop.source === "BROWSER") return "Current location"
-    if (stop.point) return `${stop.point.lat.toFixed(5)}, ${stop.point.lng.toFixed(5)}`
+    if (stop.point) return selectedStopLabel(kind, stop.source)
     return "Not set"
   }
+  const stopPending = (kind: "pickup" | "drop") =>
+    active && session.state === "ready" && namedKey !== pickupDropKey && !!data[kind].point &&
+    !data[kind].landmark.trim() && !captions[kind] && !resolvedLabels[kind]
+  const credits = Array.from(new Set([
+    ...((captions.pickup ?? resolvedLabels.pickup)?.credits ?? []),
+    ...((captions.drop ?? resolvedLabels.drop)?.credits ?? []),
+  ]))
   const company =
     settings.womenOnly ? "women" : settings.menOnly ? "men" : "anyone"
   const womenAvailable = session.profile?.gender === "WOMAN"
@@ -455,6 +481,24 @@ export function TripRouteStep({
   )
   const leaveError = errors.departureStart || errors.departureEnd || ""
   const scheduleTime = phase === "asks" && ask === "when" && settings.kind === "SCHEDULED"
+  const blocked = busy || created || conflict || session.state !== "ready"
+  const showSheet = phase === "asks" && sheetOpen && active && !conflict && session.state === "ready"
+  const savedLeave = readableLeave(settings.departureStart)
+  const summary: [Ask, string, string][] = [
+    ["when", "Leaving", settings.kind !== "SCHEDULED" && leaveMinutes !== "saved" ? `In ${leaveMinutes} min` : savedLeave],
+    ["seats", "Seats", settings.seatsNeeded === 1 ? "Just me" : "Me + 1"],
+    ["bags", "Luggage", LUGGAGE_OPTIONS[Number(settings.luggageUnits || NaN)] ?? "Not set"],
+    ["people", "Co-riders", company === "women" ? "Women only" : company === "men" ? "Men only" : "Anyone"],
+  ]
+  const submitLabel = settings.kind === "SCHEDULED" ? "Review schedule" : "Find matching rides"
+  const routeWarnings = preview
+    ? preview.route.waypoints.flatMap((point, i) => point.distanceM > preview.snapWarningM ? [
+        <Status key={i}>The road is {Math.round(point.distanceM)} m from your {i === 0 ? "pickup" : "destination"} pin. Check access and edit the pin if needed.</Status>,
+      ] : [])
+    : []
+  const routeError = !preview && previewError
+    ? <Status error>{previewError} The line only connects your pins. <Button type="button" emphasis="outline" onClick={() => setAttempt(n => n + 1)}>Retry route</Button></Status>
+    : null
 
   useEffect(() => {
     if (!active || ask !== "when" || actionsDisabled || settings.kind === "SCHEDULED") return
@@ -465,19 +509,18 @@ export function TripRouteStep({
   }, [active, ask, actionsDisabled, settings.departureStart, zone])
 
   return (
-    <div data-question={phase === "asks" ? ask : undefined} className={cn("trip-review", phase === "matches" && "trip-review--matches", phase === "scheduled" && "trip-review--scheduled", scheduleTime && "trip-review--schedule-time")}>
-      {(phase !== "asks" || scheduleTime) && (
+    <div className={cn("trip-review", `trip-review--${phase}`)}>
+      {phase !== "asks" && (
         <p className="match-route-summary">
           <span><span>From</span>{stopLabel("pickup")}</span>
           <span><span>To</span>{stopLabel("drop")}</span>
         </p>
       )}
-      {phase === "asks" && !scheduleTime && (data.pickup.point && data.drop.point ? (
+      {phase === "asks" && (data.pickup.point && data.drop.point ? (
         <TripContextMap
-          compact={ask !== "when"}
           config={config}
-          pickup={{ point: data.pickup.point, label: stopLabel("pickup") }}
-          drop={{ point: data.drop.point, label: stopLabel("drop") }}
+          pickup={{ point: data.pickup.point, label: stopLabel("pickup"), pending: stopPending("pickup") }}
+          drop={{ point: data.drop.point, label: stopLabel("drop"), pending: stopPending("drop") }}
           {...(routeGeometry ? { geometry: routeGeometry } : {})}
           onEdit={edit}
         />
@@ -486,12 +529,41 @@ export function TripRouteStep({
           Set a destination and a pickup before confirming the ride.
         </p>
       ))}
-      <PlaceCredits html={Array.from(new Set([
-        ...((captions.pickup ?? resolvedLabels.pickup)?.credits ?? []),
-        ...((captions.drop ?? resolvedLabels.drop)?.credits ?? []),
-      ]))} />
+      {!credits.length && (stopPending("pickup") || stopPending("drop"))
+        ? <CreditSkeleton />
+        : <PlaceCredits html={credits} />}
+      {phase === "asks" ? (
+        <div className="ride-summary">
+          <div className="route-estimate">
+            {preview ? (
+              <p>{(preview.route.distanceM / 1000).toFixed(1)} km · about {Math.ceil(preview.route.durationS / 60)} min without traffic</p>
+            ) : !previewError && !conflict && session.state === "ready" && data.pickup.point && data.drop.point && <RouteEstimateSkeleton />}
+            {routeWarnings}
+            {!showSheet && routeError}
+          </div>
+          <ul className="ride-summary-list" aria-label="Ride details">
+            {summary.map(([key, name, value]) => (
+              <li key={key}>
+                <button type="button" className="ride-summary-row" disabled={actionsDisabled} onClick={() => openSheet(key)}>
+                  <span>{name}</span>
+                  <strong>{value}</strong>
+                  <Icon name="pencil" size="sm" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {conflict && (
+            <Status error>
+              Review the saved draft conflict before confirming the ride.
+            </Status>
+          )}
+          <Button ref={reopen} type="button" className="ride-summary-action" disabled={blocked} onClick={() => openSheet()}>
+            Continue planning
+          </Button>
+        </div>
+      ) : (
       <div className="trip-review-panel">
-        <div className="trip-review-sheet">
+        <div ref={results} tabIndex={-1} className="trip-review-sheet">
           {phase === "matches" && matchTrip ? (
             <LiveMatches
               trip={matchTrip}
@@ -522,107 +594,124 @@ export function TripRouteStep({
               return <Status error>Confirm both pins and a pickup window, then go back to continue.</Status>
             }
           })()}
-          {phase === "asks" ? (
-          <div className="ride-ask" aria-live="polite" ref={setup}>
-            {ask === "when" && !scheduleTime && (
-              <div className="route-estimate">
-                {preview ? <>
-                  <p>{(preview.route.distanceM / 1000).toFixed(1)} km · about {Math.ceil(preview.route.durationS / 60)} min without traffic</p>
-                  {preview.route.waypoints.map((point, i) => point.distanceM > preview.snapWarningM ? (
-                    <Status key={i}>The road is {Math.round(point.distanceM)} m from your {i === 0 ? "pickup" : "destination"} pin. Check access and edit the pin if needed.</Status>
-                  ) : null)}
-                </> : previewError ? (
-                  <Status error>{previewError} The line only connects your pins. <Button type="button" emphasis="outline" onClick={() => setAttempt(n => n + 1)}>Retry route</Button></Status>
-                ) : <p role="status">Checking the driving route…</p>}
-              </div>
+          {phase === "matches" && !matchTrip ? (
+            <Status error>
+              Confirm both pins and a leave time, then go back to continue.
+            </Status>
+          ) : null}
+          {phase === "matches" && message ? (
+            <Status error={!created}>{message}</Status>
+          ) : null}
+        </div>
+        <div className="ride-ask-footer" role="group" aria-label="Ride setup">
+          <Button
+            type="button"
+            emphasis="outline"
+            disabled={busy || created || commandPending}
+            onClick={handleBack}
+          >
+            Back
+          </Button>
+          <span className="ride-ask-footer-spacer" aria-hidden="true" />
+        </div>
+      </div>
+      )}
+      {showSheet && (
+        <RideAskSheet
+          title={ASK_TITLES[ask]}
+          step={askIndex + 1}
+          total={ASKS.length}
+          question={scheduleTime ? "schedule" : ask}
+          bodyRef={setup}
+          onClose={handleCloseSheet}
+          footer={<>
+            {askIndex > 0 && (
+              <Button type="button" emphasis="outline" disabled={busy || created || commandPending} onClick={handleBack}>
+                Back
+              </Button>
             )}
-            {ask === "when" && (
-              <fieldset disabled={actionsDisabled} className="ride-ask-when">
-                <legend className="ride-ask-heading">
-                  <span>When are you leaving?</span>
-                  <span className="ride-ask-progress">
-                    {askIndex + 1} of {ASKS.length}
-                  </span>
-                </legend>
-                {settings.kind === "SCHEDULED" && session.profile ? (
-                  <>
-                    <TripDetails
-                      value={settings}
-                      onChange={next => {
-                        if (Object.keys(errors).length) setErrors(tripSettingsErrors(next))
-                        update(next)
-                      }}
-                      disabled={actionsDisabled}
-                      errors={errors}
-                      profile={session.profile}
-                      timingOnly
-                    />
-                    <Button type="button" emphasis="outline" onClick={() => applyLeaveInMinutes(10)}>
-                      Switch to a live ride
-                    </Button>
-                  </>
-                ) : (
-                  <Select
-                    value={
-                      leaveMinutes === "saved"
-                        ? "saved"
-                        : String(leaveMinutes)
-                    }
-                    disabled={actionsDisabled}
-                    onValueChange={(value) => {
-                      if (value === "scheduled") {
-                        setExactTime(Date.now() + 60 * 60_000)
-                      } else {
-                        applyLeaveInMinutes(Number(value))
-                      }
+            {ask === "people" ? (
+              <Button type="button" disabled={blocked} onClick={handleFindMatches}>{submitLabel}</Button>
+            ) : (
+              <Button type="button" disabled={blocked} onClick={handleContinue}>Continue</Button>
+            )}
+          </>}
+        >
+          {draftNotice}
+          {ask === "when" && !scheduleTime && routeError}
+          {ask === "when" && (
+            <fieldset disabled={actionsDisabled} className="ride-ask-when" aria-label={ASK_TITLES.when}>
+              {scheduleTime && session.profile ? (
+                <>
+                  <TripDetails
+                    value={settings}
+                    onChange={next => {
+                      if (Object.keys(errors).length) setErrors(tripSettingsErrors(next))
+                      update(next)
                     }}
+                    disabled={actionsDisabled}
+                    errors={errors}
+                    profile={session.profile}
+                    timingOnly
+                  />
+                  <Button type="button" emphasis="outline" onClick={() => applyLeaveInMinutes(10)}>
+                    Switch to a live ride
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div
+                    className="ride-ask-choices leave-choices"
+                    role="radiogroup"
+                    aria-label="Leave in how many minutes"
+                    aria-invalid={!!leaveError}
+                    aria-describedby={leaveError ? `${timeField}-error` : undefined}
+                    tabIndex={leaveError ? -1 : undefined}
                   >
-                    <SelectTrigger
-                      id={timeField}
-                      className="font-semibold"
-                      aria-label="Leave in how many minutes"
-                      aria-invalid={!!leaveError}
-                      aria-describedby={
-                        leaveError ? `${timeField}-error` : undefined
-                      }
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {leaveMinutes === "saved" ? (
-                        <SelectItem value="saved" disabled>
-                          Saved time ·{" "}
-                          {settings.departureStart.replace("T", " ")}
-                        </SelectItem>
-                      ) : null}
-                      {LEAVE_PRESETS.map((minutes) => (
-                        <SelectItem key={minutes} value={String(minutes)}>
-                          {minutes} minutes
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="scheduled">Schedule for later</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-                {!scheduleTime && leaveError ? (
-                  <p
-                    id={`${timeField}-error`}
-                    className="field-help"
-                    data-error="true"
+                    {leaveMinutes === "saved" && settings.departureStart ? (
+                      <label className="ride-ask-choice leave-choice-wide is-selected is-disabled">
+                        <input type="radio" name="leave-in" checked disabled readOnly />
+                        <strong>Saved time · {savedLeave}</strong>
+                      </label>
+                    ) : null}
+                    {LEAVE_PRESETS.map((minutes) => (
+                      <label
+                        className={cn("ride-ask-choice ride-ask-tile", leaveMinutes === minutes && "is-selected")}
+                        key={minutes}
+                      >
+                        <input
+                          type="radio"
+                          name="leave-in"
+                          aria-label={`${minutes} minutes`}
+                          checked={leaveMinutes === minutes}
+                          onChange={() => applyLeaveInMinutes(minutes)}
+                        />
+                        <strong>{minutes}</strong>
+                        <span>min</span>
+                      </label>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    emphasis="outline"
+                    intent="neutral"
+                    className="leave-choice-wide"
+                    onClick={() => setExactTime(Date.now() + 60 * 60_000)}
                   >
-                    {leaveError}
-                  </p>
-                ) : null}
-              </fieldset>
-            )}
+                    <Icon name="calendar" size="md" />
+                    Schedule for later
+                  </Button>
+                  {leaveError ? (
+                    <p id={`${timeField}-error`} className="field-help" data-error="true" role="alert">
+                      {leaveError}
+                    </p>
+                  ) : null}
+                </>
+              )}
+            </fieldset>
+          )}
           {ask === "seats" && (
-            <fieldset disabled={actionsDisabled}>
-              <legend className="ride-ask-heading">
-                <span>How many seats?</span>
-                <span className="ride-ask-progress">
-                  {askIndex + 1} of {ASKS.length}
-                </span>
-              </legend>
+            <fieldset disabled={actionsDisabled} aria-label="How many seats?">
               <div
                 className="ride-ask-choices ride-ask-grid-2"
                 role="radiogroup"
@@ -652,13 +741,7 @@ export function TripRouteStep({
             </fieldset>
           )}
           {ask === "bags" && (
-            <fieldset disabled={actionsDisabled}>
-              <legend className="ride-ask-heading">
-                <span>Any luggage?</span>
-                <span className="ride-ask-progress">
-                  {askIndex + 1} of {ASKS.length}
-                </span>
-              </legend>
+            <fieldset disabled={actionsDisabled} aria-label="Any luggage?">
               <div
                 className="ride-ask-choices luggage-choices"
                 role="radiogroup"
@@ -688,16 +771,11 @@ export function TripRouteStep({
                   )
                 })}
               </div>
+              {errors.luggageUnits ? <Status error>{errors.luggageUnits}</Status> : null}
             </fieldset>
           )}
           {ask === "people" && session.profile && (
-            <fieldset disabled={actionsDisabled}>
-              <legend className="ride-ask-heading">
-                <span>Who can ride with you?</span>
-                <span className="ride-ask-progress">
-                  {askIndex + 1} of {ASKS.length}
-                </span>
-              </legend>
+            <fieldset disabled={actionsDisabled} aria-label="Who can ride with you?">
               <div
                 className="ride-ask-choices"
                 role="radiogroup"
@@ -779,59 +857,11 @@ export function TripRouteStep({
               ) : null}
             </fieldset>
           )}
-          {conflict && (
-            <Status error>
-              Review the saved draft conflict before confirming the ride.
-            </Status>
-          )}
           {message ? (
             <Status error={!created}>{message}</Status>
           ) : null}
-          </div>
-          ) : null}
-          {phase === "matches" && !matchTrip ? (
-            <Status error>
-              Confirm both pins and a leave time, then go back to continue.
-            </Status>
-          ) : null}
-          {phase === "matches" && message ? (
-            <Status error={!created}>{message}</Status>
-          ) : null}
-        </div>
-        <div className="ride-ask-footer" role="group" aria-label="Ride setup">
-          {phase !== "asks" || askIndex > 0 ? (
-            <Button
-              type="button"
-              emphasis="outline"
-              disabled={busy || created || commandPending}
-              onClick={handleBack}
-            >
-              Back
-            </Button>
-          ) : (
-            <span className="ride-ask-footer-spacer" aria-hidden="true" />
-          )}
-          {phase !== "asks" ? (
-            <span className="ride-ask-footer-spacer" aria-hidden="true" />
-          ) : ask === "people" ? (
-            <Button
-              type="button"
-              disabled={busy || created || conflict || session.state !== "ready"}
-              onClick={handleFindMatches}
-            >
-              {settings.kind === "SCHEDULED" ? "Review schedule" : "Find matching rides"}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              disabled={busy || created || conflict || session.state !== "ready"}
-              onClick={handleContinue}
-            >
-              Continue
-            </Button>
-          )}
-        </div>
-      </div>
+        </RideAskSheet>
+      )}
     </div>
   )
 }

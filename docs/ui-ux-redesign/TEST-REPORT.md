@@ -31,7 +31,7 @@ The full Chrome, Edge, API and HTTP results below predate the static welcome pag
 
 The browser suite uses the local demo adapter. It covers entry points, onboarding, location confirmation, live matching, join and host review, creation, cancellation, cab coordination, chat, fare, scheduled publishing and cancellation, offline retry, family sharing and the install guide. It checks public, app and share accessibility and runs three visual comparisons against Windows Chrome baselines. Responsive checks cover 18 widths from 320 to 2560px plus landscape.
 
-The twelve HTTP checks run with the demo switch and map renderer disabled. They cover recovery of a saved session, both choices for a conflicting draft, write serialization, the original requested pin after road snapping, a rejected and an interrupted join, reloading rides, manual coordinates and map-free editing, service-area refusal, draft restore and clearing, route changes, and settlement and privacy actions on a completed ride. All requests use local fixtures. No backend database is involved.
+The twelve HTTP checks run with the demo switch and map renderer disabled. They cover recovery of a saved session, both choices for a conflicting draft, write serialization, the original requested pin after road snapping, a rejected and an interrupted join, reloading rides, searched pins and map-free editing, service-area refusal, draft restore and clearing, route changes, and settlement and privacy actions on a completed ride. All requests use local fixtures. No backend database is involved.
 
 ## Mobile regression review on 18 December
 

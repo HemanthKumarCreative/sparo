@@ -1,35 +1,47 @@
-// The static welcome page and hydrated app share the same interactions.
+// Static welcome page and hydrated app share these interactions.
 
 /** @param {HTMLElement} panel */
-export function bindPreview(panel) {
-  const controls = panel.querySelectorAll(".preview-controls button")
-  const slides = panel.querySelectorAll(".preview-content")
-  const listeners = new AbortController()
-  controls.forEach((button, index) => {
-    button.addEventListener("click", () => {
-      // A hidden lazy image may still be waiting for an intersection.
-      // A user selection should start the request immediately.
-      const image = slides[index].querySelector("img")
-      image.loading = "eager"
-      controls.forEach((item, i) => item.setAttribute("aria-pressed", String(i === index)))
-      slides.forEach((slide, i) => slide.toggleAttribute("hidden", i !== index))
-    }, { signal: listeners.signal })
-  })
-  return () => listeners.abort()
+export function bindHero(panel) {
+  if (!panel) return
+  const slides = panel.querySelectorAll("[data-hero-slide]")
+  const caption = panel.querySelector("[data-hero-caption]")
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)")
+  const ac = new AbortController()
+  let i = 0, timer = 0
+  const show = n => {
+    i = n
+    slides.forEach((s, k) => {
+      s.setAttribute("data-active", String(k === i))
+      s.setAttribute("aria-hidden", String(k !== i))
+    })
+    if (caption) caption.textContent = slides[i].dataset.caption
+  }
+  const stop = () => { clearInterval(timer); timer = 0 }
+  const play = () => {
+    stop()
+    if (!reduce.matches && !document.hidden)
+      timer = setInterval(() => show((i + 1) % slides.length), 3200)
+  }
+  document.addEventListener("visibilitychange", play, { signal: ac.signal })
+  reduce.addEventListener("change", () => {
+    if (reduce.matches) show(1)
+    play()
+  }, { signal: ac.signal })
+  const io = new IntersectionObserver(([e]) => e.isIntersecting ? play() : stop())
+  io.observe(panel)
+  panel.setAttribute("data-hero-ready", "")
+  show(reduce.matches ? 1 : 0)
+  play()
+  return () => { stop(); io.disconnect(); ac.abort() }
 }
 
 /** @param {HTMLElement} banner */
 export function bindUpdates(banner) {
   if (!("serviceWorker" in navigator)) return
-
-  const listeners = new AbortController()
-  const { signal } = listeners
-  let updating = false
-  let waiting
-  const show = worker => {
-    waiting = worker
-    banner.hidden = false
-  }
+  const ac = new AbortController()
+  const { signal } = ac
+  let updating = false, waiting
+  const show = w => { waiting = w; banner.hidden = false }
   banner.querySelector("[data-activate]").addEventListener("click", () => {
     if (!waiting) return
     updating = true
@@ -40,26 +52,19 @@ export function bindUpdates(banner) {
   }, { signal })
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     banner.hidden = true
-    if (updating) window.location.reload()
+    if (updating) location.reload()
   }, { signal })
-
-  navigator.serviceWorker.register("/sw.js", { scope: "/" })
-    .then(registration => {
-      if (signal.aborted) return
-      if (registration.waiting) show(registration.waiting)
-      const observe = () => {
-        const worker = registration.installing
-        worker?.addEventListener("statechange", () => {
-          if (worker.state === "installed" && navigator.serviceWorker.controller) {
-            show(registration.waiting ?? worker)
-          }
-        }, { signal })
-      }
-      registration.addEventListener("updatefound", observe, { signal })
-      if (registration.installing) observe()
-    })
-    .catch(() => {
-      // The site and the manual install guide still work without a worker.
-    })
-  return () => listeners.abort()
+  navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(reg => {
+    if (signal.aborted) return
+    if (reg.waiting) show(reg.waiting)
+    const watch = () => {
+      const w = reg.installing
+      w?.addEventListener("statechange", () => {
+        if (w.state === "installed" && navigator.serviceWorker.controller) show(reg.waiting ?? w)
+      }, { signal })
+    }
+    reg.addEventListener("updatefound", watch, { signal })
+    if (reg.installing) watch()
+  }).catch(() => {})
+  return () => ac.abort()
 }

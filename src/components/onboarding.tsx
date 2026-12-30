@@ -1,6 +1,8 @@
 "use client"
+import { OnboardingProfileSkeleton } from "./screen-skeletons"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import dynamic from "next/dynamic"
+import { ScreenLoading } from "./screen-loading"
 import { cn } from "@/lib/utils"
 import { needsOnboarding } from "../lib/onboarding"
 import { OTP_SENT_MESSAGE, type useRiderSession } from "../lib/use-rider-session"
@@ -11,7 +13,7 @@ import { Button, FormField, Status } from "./ui"
 import { Icon } from "./workspace-ui"
 const OnboardingProfile = dynamic(
   () => import("./onboarding-profile").then(m => m.OnboardingProfile),
-  { loading: () => <p role="status">Loading profile…</p> },
+  { loading: () => <ScreenLoading><OnboardingProfileSkeleton /></ScreenLoading> },
 )
 
 type Session = ReturnType<typeof useRiderSession>
@@ -294,7 +296,7 @@ export const Onboarding = ({ session }: { session: Session }) => {
             >
               Continue
             </Button>
-            <a className="onboarding-about" href="/welcome#how-it-works">See how Sparo works</a>
+            <a className="onboarding-about" href="/welcome#how-it-works">See how Savari works</a>
           </div>
         ) : null}
 

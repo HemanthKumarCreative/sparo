@@ -1,0 +1,130 @@
+/* Layout-preserving loading states. */
+:root {
+  --skeleton-base: color-mix(in srgb, var(--color-border) 75%, var(--color-surface));
+  --skeleton-shine: color-mix(in srgb, var(--color-border) 25%, var(--color-surface));
+  --skeleton-sweep: linear-gradient(100deg, var(--skeleton-base) 35%, var(--skeleton-shine) 50%, var(--skeleton-base) 65%);
+}
+.skeleton-contents { display: contents; }
+.skeleton-scope, .skeleton-scope * { pointer-events: none; user-select: none; }
+
+.skeleton-text, .skeleton-fill, .skeleton-copy { font-style: normal; }
+:is(.skeleton-text, .skeleton-fill, .skeleton-copy)::before { content: attr(data-text); }
+.skeleton-fill { color: transparent; }
+
+.skeleton-text,
+.skeleton-scope .skeleton-solid.skeleton-solid.skeleton-solid.skeleton-solid {
+  color: transparent;
+  background-color: var(--skeleton-base);
+  background-image: var(--skeleton-sweep);
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+.skeleton-text {
+  border-radius: var(--radius-detail);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.skeleton-scope .skeleton-solid.skeleton-solid.skeleton-solid.skeleton-solid {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+  opacity: 1;
+}
+.skeleton-scope .skeleton-solid :is(.skeleton-text, svg) { visibility: hidden; }
+.skeleton-scope .match-result-card { animation: none; }
+.skeleton-scope .ride-card { box-shadow: inset 3px 0 0 var(--color-border); }
+.skeleton-scope .ride-pin { color: var(--color-border); background: var(--color-border); }
+.skeleton-scope .route-place-mark { background: var(--color-border); }
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+.map-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: var(--color-surface-raised);
+  background-image:
+    linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-surface) 75%, transparent) 50%, transparent 70%),
+    linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+  background-size: 300% 100%, 2.5rem 2.5rem, 2.5rem 2.5rem;
+  animation: map-skeleton-sweep 1.8s ease-in-out infinite;
+}
+@keyframes map-skeleton-sweep {
+  from { background-position: 100% 0, 0 0, 0 0; }
+  to { background-position: 0 0, 0 0, 0 0; }
+}
+/* The overview image only covers small frames, as in LocationMap. */
+.skeleton-overview { display: none; }
+@container skeleton-map (max-width: 488px) and (max-height: 512px) {
+  .skeleton-overview {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--color-surface) url("/bengaluru-z11.webp") center no-repeat;
+  }
+}
+.map-frame:has(> .skeleton-overview) { container: skeleton-map / size; }
+
+.screen-loading-slow {
+  position: fixed;
+  z-index: 90;
+  inset: auto 1rem calc(5rem + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: .75rem;
+  justify-items: start;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+}
+.screen-loading-slow .status { margin: 0; }
+.trip-load-error { display: grid; gap: .75rem; justify-items: start; padding: 1rem; }
+.trip-load-error .status { margin: 0; }
+
+.skeleton-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: .55rem .35rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.skeleton-chat { margin-top: auto; }
+.skeleton-chat .live-room-bubble { box-shadow: none; }
+.skeleton-scope .fare-allocations b { font-weight: 600; }
+
+/* Reserve the action row so headings do not grow when data arrives. */
+.my-rides-heading, .live-matches-head { min-height: var(--spacing-control-height); }
+.location-address[data-status="loading"] .location-pin-summary { overflow: hidden; white-space: nowrap; }
+.location-confirm-sheet > .button[aria-busy="true"] .button-label { opacity: .6; }
+.location-confirm-sheet > .button[aria-busy="true"] .spinner { inset-inline-end: 1rem; }
+.my-rides-stack[data-pending] > :not(.skeleton-scope, .sr-only) { display: none; }
+
+/* App chrome shown while a saved session is restored. */
+.rider-app.session-preflight,
+[data-restoring] ~ :is(.rider-app-header, .sparo-auth-shell) { display: none; }
+[data-restoring="trip"] ~ .resume-trip,
+[data-restoring="rides"] ~ .resume-rides { display: flex; }
+.session-preflight .rider-app-main { overflow: hidden; }
+@media (min-width: 900px) {
+  [data-restoring="trip"] ~ .resume-trip,
+  [data-restoring="rides"] ~ .resume-rides { display: grid; }
+  .rider-main--trip:has(.trip-locating-shell[data-step="drop"], .trip-locating-shell[data-step="pickup"]) > section { max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-text, .skeleton-scope .skeleton-solid.skeleton-solid.skeleton-solid.skeleton-solid, .map-skeleton { animation: none; }
+  .skeleton-text, .skeleton-scope .skeleton-solid.skeleton-solid.skeleton-solid.skeleton-solid { background-image: none; }
+}
+@media (forced-colors: active) {
+  .skeleton-text, .skeleton-scope .skeleton-solid.skeleton-solid.skeleton-solid.skeleton-solid { outline: 1px solid GrayText; }
+}

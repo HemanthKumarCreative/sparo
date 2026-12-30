@@ -1,11 +1,12 @@
 "use client";
+import { MapSkeleton } from "./ui/skeleton"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { useEffect, useRef, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { RoutePreview } from "@costride/shared";
 import type { MapConfig } from "../../map-config.mjs";
 import { mapStyle } from "../lib/map-style";
-import { MapCredits } from "./map-credits";
+import { graphicsFailureMessage, watchMapLoad, type MapLoadStatus } from "../lib/map-load";
 import { routeDisplay } from "../lib/route-display";
 import { Button, Status } from "./ui";
 
@@ -18,19 +19,19 @@ export function RouteMap({
 }) {
   const element = useRef<HTMLDivElement>(null),
     map = useRef<LibreMap | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading"),
+  const [state, setState] = useState<MapLoadStatus>("loading"),
     [attempt, setAttempt] = useState(0);
+  const [graphicsFailed, setGraphicsFailed] = useState(false);
   useEffect(() => {
     if (!config) return;
-    let stopped = false,
-      failed = false;
-    setState("loading");
-    const timeout = setTimeout(() => {
-      if (!stopped) {
-        failed = true;
-        setState("failed");
-      }
-    }, 12000);
+    let stopped = false;
+    setGraphicsFailed(false);
+    const load = watchMapLoad({
+      onStatus: setState,
+      onGraphicsFailure: () => setGraphicsFailed(true),
+      retry: () => setAttempt((n) => n + 1),
+      attempt,
+    });
     void import("maplibre-gl")
       .then(({ Map, LngLatBounds, setWorkerUrl, getVersion }) => {
         if (stopped || !element.current) return;
@@ -134,26 +135,13 @@ export function RouteMap({
               });
             }
           }
-          clearTimeout(timeout);
-          if (!failed) setState("ready");
         });
-        instance.on("error", () => {
-          if (!stopped) {
-            failed = true;
-            clearTimeout(timeout);
-            setState("failed");
-          }
-        });
+        load.attach(instance);
       })
-      .catch(() => {
-        if (!stopped) {
-          clearTimeout(timeout);
-          setState("failed");
-        }
-      });
+      .catch(load.fail);
     return () => {
       stopped = true;
-      clearTimeout(timeout);
+      load.stop();
       map.current?.remove();
       map.current = null;
     };
@@ -170,9 +158,7 @@ export function RouteMap({
       <div className="map-frame" aria-busy={state === "loading"}>
         <div className="location-map" ref={element} />
         {state === "loading" && (
-          <div className="map-message" role="status">
-            Loading route map…
-          </div>
+          <MapSkeleton label="Loading route map…" />
         )}
       </div>
       <p className="field-help">
@@ -180,11 +166,10 @@ export function RouteMap({
         circles: road points. Dotted connectors show a distance, not a walking
         route.
       </p>
-      <MapCredits config={config} />
       {state === "failed" && (
         <>
           <Status error>
-            The route map couldn’t load. Your route details remain below.
+            {graphicsFailed ? graphicsFailureMessage : "The route map couldn’t load."} Your route details remain below.
           </Status>
           <Button
             type="button"

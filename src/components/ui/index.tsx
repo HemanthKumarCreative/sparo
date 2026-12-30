@@ -134,7 +134,7 @@ export function ConfirmDialog({
   busy,
   message,
   title = "Discard changes and sign out?",
-  description = "Unsaved profile or trip edits will be lost. Your rides, saved profile and saved trip draft stay in Sparo.",
+  description = "Unsaved profile or trip edits will be lost. Your rides, saved profile and saved trip draft stay in Savari.",
   confirmLabel = "Discard and sign out",
   cancelLabel = "Keep editing",
   children,

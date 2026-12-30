@@ -12,8 +12,8 @@ export function ServiceWorkerRegister() {
   }, [])
 
   return (
-    <aside ref={banner} className="pwa-update-banner" aria-label="Sparo update" hidden>
-      <span>A Sparo update is ready. Save your work before reloading.</span>
+    <aside ref={banner} className="pwa-update-banner" aria-label="Savari update" hidden>
+      <span>A Savari update is ready. Save your work before reloading.</span>
       <button type="button" className="site-button site-button-primary" data-activate>
         Update and reload
       </button>
