@@ -506,9 +506,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 .match-result-card > .field-help { margin: 0; }
 .review-booking { display: grid; gap: .25rem; padding-block: .75rem; border-block: 1px solid var(--color-border); font-size: .925rem; }
 .trip-review-panel:has(.match-review-sheet) .ride-ask-footer { display: none; }
-.ride-ask .unavailable-preferences { margin-top: .75rem; color: var(--color-muted); }
-.ride-ask .unavailable-preferences > summary { font-size: .9rem; }
-.ride-ask .unavailable-preferences p { font-size: .9rem; }
 .location-map-shell .map-frame:has(.map-message) .centre-pin { visibility: hidden; }
 .schedule-manage .trip-details-fields, .schedule-manage .schedule-options:not([hidden]) {
   display: grid;
@@ -1291,7 +1288,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ride-sheet .leave-choice-wide .button-label { display: inline-flex; align-items: center; gap: .5rem; }
 .ride-sheet .ride-verification { margin-block: .5rem 0; }
 .ride-sheet #planner-contact-preference-help { margin: .25rem 0 0; }
-.ride-sheet .unavailable-preferences { margin-bottom: 0; }
 .ride-sheet .ride-ask-when .trip-details { margin: 0; padding: 0; border: 0; }
 
 /* Departure picker */

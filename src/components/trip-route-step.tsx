@@ -28,7 +28,7 @@ import { presetAt } from "../lib/departure-slots"
 import { readableAddress, selectedStopLabel } from "../lib/place-label"
 import { TripContextMap } from "./trip-context-map"
 import { LiveMatches } from "./live-matches"
-import { Disclosure, Icon } from "./workspace-ui"
+import { Icon } from "./workspace-ui"
 import { RideAskSheet } from "./ride-ask-sheet"
 import { FlightNumberField, TripDetails } from "./trip-details"
 import { SchedulePublish, type ScheduleEdit, type ScheduleReturn } from "./schedule-publish"
@@ -1004,11 +1004,6 @@ export function TripRouteStep({
                   </p>
                 </>
               )}
-              <Disclosure title="Unavailable preferences" className="unavailable-preferences">
-                {!womenAvailable && <p>Women-only rides are available to riders who identify as women in their profile.</p>}
-                <p>Men-only matching is unavailable.</p>
-                {!phoneAvailable && !settings.verifiedOnly && <p>Filtering by verified phone number is unavailable for your account.</p>}
-              </Disclosure>
               {errors.womenOnly || errors.menOnly || errors.verifiedOnly ? (
                 <Status error>{errors.womenOnly || errors.menOnly || errors.verifiedOnly}</Status>
               ) : null}

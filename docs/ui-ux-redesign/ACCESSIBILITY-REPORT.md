@@ -34,7 +34,7 @@ Playwright runs axe with WCAG 2 A/AA, 2.1 A/AA and 2.2 AA tags on the public sit
 
 ## Mobile follow-up
 
-The [small-screen review](MOBILE-REVIEW.md) checks that map and ride setup buttons receive a tap near both vertical edges, including when credits wrap. Unavailable preferences have a keyboard-accessible explanation. The current option remains selectable, with an accessible name and checked state. The match review returns focus to its opener. The schedule editor hides unrelated actions until editing ends.
+The [small-screen review](MOBILE-REVIEW.md) checks that map and ride setup buttons receive a tap near both vertical edges, including when credits wrap. Unavailable preferences are hidden. The current option remains selectable, with an accessible name and checked state. The match review returns focus to its opener. The schedule editor hides unrelated actions until editing ends.
 
 ## Limits
 

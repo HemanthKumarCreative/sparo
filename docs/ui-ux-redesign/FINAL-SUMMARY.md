@@ -50,7 +50,7 @@ Additional views include [ride setup](screenshots/after-mobile-setup.png), [matc
 
 The web app continues to use the existing API contracts, permissions, matching, fare calculations and authentication. This pass preserved seven pre-existing API changes and made no backend edits. Public sharing remains read only and approximate. Tests use local fixtures. The production build was checked with demo mode disabled.
 
-See [Feature inventory](FEATURE-INVENTORY.md) and [Route coverage](ROUTE-COVERAGE.md) for supported actions and boundaries. The API does not currently enforce phone verification in matching or support men-only matching. The UI explains unavailable options.
+See [Feature inventory](FEATURE-INVENTORY.md) and [Route coverage](ROUTE-COVERAGE.md) for supported actions and boundaries. The API does not currently enforce phone verification in matching or support men-only matching. The UI hides unavailable options.
 
 ## Evidence
 

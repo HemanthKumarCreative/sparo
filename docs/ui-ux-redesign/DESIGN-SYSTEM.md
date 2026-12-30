@@ -34,7 +34,7 @@ Keep private coordinates and credentials out of public surfaces. Display the sou
 ## Small screens
 
 - Group one question with its choices, its position in the sequence and its action. Use an explicit verb on the last action, such as “Find matching rides”.
-- Keep location sharing, consent and the effect of submitting visible at the point of decision. Put secondary explanations and unavailable options in a disclosure. Keep a way to clear a saved preference that is no longer available.
+- Keep location sharing, consent and the effect of submitting visible at the point of decision. Put secondary explanations in a disclosure and hide unavailable preferences. Keep a way to clear a saved preference that is no longer available.
 - Give attribution enough height to wrap. Keep the selected place readable below the pin even when an input truncates it. Show pickup windows with their time zone and enough date information for midnight or a change of offset.
 - Use a scrollable form for fare revisions on portrait phones, with actions outside the scrolling region. Very short screens can scroll the complete dialog. The [mobile examples](MOBILE-REVIEW.md) show how these choices affect each step.
 
