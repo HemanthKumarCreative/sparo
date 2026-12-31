@@ -1,4 +1,3 @@
-@import "./hero-ecosystem.css";
 .pwa-update-banner[hidden] { display: none; }
 .site-shell {
   width: min(100% - 2 * var(--space-gutter), var(--layout-content-max));
@@ -85,7 +84,7 @@ html:has(.public-site) {
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
   align-items: center;
   gap: clamp(2rem, 5vw, 4.5rem);
-  padding-block: clamp(1.5rem, 3vw, 2.75rem);
+  padding-block: clamp(2.25rem, 5vw, 4rem);
 }
 .hero-copy {
   min-width: 0;
@@ -93,6 +92,19 @@ html:has(.public-site) {
   flex-direction: column;
   justify-content: center;
   align-self: stretch;
+}
+.hero-taxi {
+  min-width: 0;
+  margin: 0;
+  justify-self: end;
+  width: min(100%, 34rem);
+}
+.hero-taxi img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: center;
 }
 .site-kicker, .section-label {
   margin: 0 0 1rem;
@@ -335,7 +347,8 @@ html:has(.public-site) {
 .footer-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 2rem; padding-block: 1.5rem; }
 .footer-inner nav { margin-inline-start: auto; }
 @media (max-width: 850px) {
-  .hero-grid { grid-template-columns: 1fr 1fr; gap: 1.75rem; }
+  .hero-grid { grid-template-columns: 1fr; gap: 1.75rem; padding-block: 2.5rem; }
+  .hero-taxi { justify-self: start; width: min(100%, 28rem); }
   .public-hero h1 { font-size: clamp(2.35rem, 5.4vw, 3.4rem); }
   .public-nav { gap: .25rem .9rem; }
   .install-callout-inner { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.25rem; }
@@ -349,8 +362,9 @@ html:has(.public-site) {
   .public-header-action { margin-inline-start: auto; }
   .public-nav { order: 3; width: 100%; justify-content: space-between; }
   .public-nav a { font-size: .85rem; }
-  .hero-grid, .faq-grid, .install-callout-inner { grid-template-columns: 1fr; }
-  .hero-grid { padding-block: 2rem; gap: 1.75rem; }
+  .faq-grid, .install-callout-inner { grid-template-columns: 1fr; }
+  .hero-grid { padding-block: 2rem; gap: 1.5rem; }
+  .hero-taxi { width: min(100%, 22rem); }
   .hero-copy .site-kicker { display: none; }
   .public-nav { gap: .5rem; }
   .public-hero .hero-copy h1 { margin-top: 0; text-wrap: balance; }

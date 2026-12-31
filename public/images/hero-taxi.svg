@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" fill="none" role="img" aria-labelledby="hero-taxi-title">
+  <title id="hero-taxi-title">Yellow taxi cab</title>
+  <ellipse cx="360" cy="352" rx="268" ry="22" fill="#0E2C2A" opacity=".45"/>
+  <path d="M92 248c8-52 46-96 118-114 28-50 78-86 168-86 78 0 128 28 164 78 52 8 96 34 118 78 10 18 14 38 12 56H78c-4-18 2-36 14-52Z" fill="#F0C419"/>
+  <path d="M214 136c28-46 74-78 158-78 70 0 116 26 148 72H214Z" fill="#E2B40E"/>
+  <path d="M232 142c24-40 64-66 140-66 62 0 102 22 128 62H232Z" fill="#1B3F3C"/>
+  <path d="M246 148c20-32 54-52 118-52 54 0 90 18 112 50H246Z" fill="#D7F1E9"/>
+  <path d="M248 150h92v46H232c4-16 10-32 16-46Z" fill="#C5E8DF"/>
+  <path d="M348 150h128c8 14 14 30 18 46H348v-46Z" fill="#B7E0D6"/>
+  <path d="M236 198h250" stroke="#C9A10C" stroke-width="6"/>
+  <rect x="318" y="78" width="86" height="28" rx="6" fill="#153B38"/>
+  <rect x="328" y="84" width="66" height="16" rx="3" fill="#D6F36B"/>
+  <circle cx="214" cy="292" r="52" fill="#102A2A"/>
+  <circle cx="214" cy="292" r="28" fill="#D7F1E9"/>
+  <circle cx="214" cy="292" r="12" fill="#153B38"/>
+  <circle cx="512" cy="292" r="52" fill="#102A2A"/>
+  <circle cx="512" cy="292" r="28" fill="#D7F1E9"/>
+  <circle cx="512" cy="292" r="12" fill="#153B38"/>
+  <path d="M86 236c10-8 24-12 40-12h18v28H92c-8 0-12-6-6-16Z" fill="#FFF4C2"/>
+  <path d="M628 230h28c10 0 16 8 12 18l-8 16h-32v-34Z" fill="#E24B4B"/>
+  <rect x="300" y="214" width="54" height="10" rx="5" fill="#C9A10C"/>
+</svg>

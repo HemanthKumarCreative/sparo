@@ -1,5 +1,4 @@
 import { BrandMark, BRAND_NAME } from "./brand"
-import { HeroVisual } from "./hero-visual"
 import { questions, steps, trustPoints, type FeatureCard } from "./marketing-content"
 import { MarketingInstallBinder } from "./marketing-install-binder"
 import { Icon } from "./icon"
@@ -70,7 +69,14 @@ export function MarketingLanding() {
                 </a>
               </div>
             </div>
-            <HeroVisual />
+            <figure className="hero-taxi">
+              <img
+                src="/images/hero-taxi.svg"
+                width={720}
+                height={420}
+                alt="Yellow taxi cab"
+              />
+            </figure>
           </div>
         </section>
         <section
