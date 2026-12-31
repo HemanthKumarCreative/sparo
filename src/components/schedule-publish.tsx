@@ -268,6 +268,7 @@ export function SchedulePublish({
             <Icon name="arrowLeft" size="md" />
           </Button>
           <h2 ref={title} tabIndex={-1}>Review your scheduled trip</h2>
+          {draftActions}
         </div>
 
         <div className="schedule-when" data-invalid={tooSoon || undefined}>
@@ -412,7 +413,6 @@ export function SchedulePublish({
           <p>The trip expires if it isn’t activated by {when.expiresAt}. You can see compatible matches and cancel in My rides.</p>
         </div>
 
-        {draftActions}
       </div>
 
       <div ref={bar} className="schedule-bar">

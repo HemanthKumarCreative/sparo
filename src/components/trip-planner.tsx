@@ -10,7 +10,6 @@ import { Button, ConfirmDialog, Status } from "./ui";
 import { LocationEditor, type PlaceCaption } from "./location-editor";
 import dynamic from "next/dynamic"
 import { ScreenLoading } from "./screen-loading"
-import { Icon } from "./workspace-ui";
 import type { TripDraftData } from "@costride/shared"
 import { selectedStopLabel } from "../lib/place-label"
 import type { ScheduleReturn } from "./schedule-publish"
@@ -72,6 +71,7 @@ export function TripPlanner({
     [returnTo, setReturnTo] = useState<ScheduleReturn | null>(null),
     [discarding, setDiscarding] = useState(false),
     [reviewing, setReviewing] = useState(false),
+    [matches, setMatches] = useState(false),
     title = useRef<HTMLHeadingElement>(null),
     automaticLocationAttempted = useRef(false);
   // Choose the step during render so a restored draft never flashes the first step.
@@ -151,21 +151,24 @@ export function TripPlanner({
       current === "drop" ? "pickup" : current === "pickup" ? "review" : current,
     )
   }
+  const draftStatus = draft.conflict || draft.error
+    ? "Not saved"
+    : draft.busy || (draft.dirty && canEdit) ? "Saving…" : draft.dirty ? "Not saved" : ""
+  // Sits in each screen's heading row. Clearing queues behind a save in flight.
   const draftActions = (
-    <div className="draft-actions order-3">
-      {(draft.busy || draft.conflict || draft.error || draft.dirty) && (
-        <p className="field-help">
-          <span role="status">{draft.busy ? "Saving your draft…" : "Unsaved changes."}</span>
-        </p>
-      )}
+    <div className="draft-actions" data-pending={draftStatus ? true : undefined}>
       <Button
+        type="button"
         emphasis="ghost"
         intent="danger"
-        disabled={!canEdit || draft.busy || draft.conflict || !!draft.error || commandPending}
+        aria-label="Clear trip draft"
+        title="Clear trip draft"
+        disabled={!canEdit || draft.conflict || !!draft.error || commandPending}
         onClick={() => setClearing(true)}
       >
-        Clear trip draft
+        Clear
       </Button>
+      <span className="draft-save-state" role="status">{draftStatus}</span>
     </div>
   )
   return (
@@ -176,6 +179,7 @@ export function TripPlanner({
         step === "review" && "trip-review-shell",
       )}
       data-step={step}
+      data-matches={matches || undefined}
     >
       <header className="trip-planner-heading">
         <div className="min-w-0">
@@ -202,15 +206,7 @@ export function TripPlanner({
           Confirm your locations and departure details before reviewing matches.
           </p>
         </div>
-        <span
-          className={cn(
-            "grid size-[4.5rem] shrink-0 place-items-center rounded-[1.25rem] bg-[var(--color-accent)] text-[var(--color-primary)] max-md:size-12 max-md:rounded-[0.85rem] [&_.icon]:size-8 max-md:[&_.icon]:size-6",
-            locating && "max-md:hidden",
-          )}
-          aria-hidden="true"
-        >
-          <Icon name="route" />
-        </span>
+        {step === "review" && draft.loaded && !reviewing && !matches && draftActions}
       </header>
       {!draft.loaded ? draft.error ? (
         <div className="trip-load-error">
@@ -300,6 +296,7 @@ export function TripPlanner({
                   returnTo={returnTo}
                   draftActions={draftActions}
                   onReviewChange={setReviewing}
+                  onMatchesChange={setMatches}
                   conflict={draft.conflict}
                   draftNotice={!draft.conflict && draft.error ? (
                     <Status error>
@@ -323,7 +320,6 @@ export function TripPlanner({
                 />
               )}
             </div>
-            {step === "review" && !reviewing && draftActions}
           </div>
           <ConfirmDialog
             open={discarding}

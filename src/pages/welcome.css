@@ -4,4 +4,4 @@
 
 @source "./_document.tsx";
 @source "./welcome.tsx";
-@source "../components/{brand-mark,hero-visual,icon,marketing-install-binder,marketing-landing,route-illustration,service-worker-register}.tsx";
+@source "../components/{brand-mark,hero-ecosystem-scene,hero-visual,icon,marketing-install-binder,marketing-landing,route-illustration,service-worker-register}.tsx";

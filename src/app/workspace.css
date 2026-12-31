@@ -675,14 +675,6 @@ label:has(> select) {
 .coordinate-fields .field {
   margin: 0;
 }
-.draft-actions {
-  margin-top: 1rem;
-  border: 0;
-  padding: 0;
-}
-.draft-actions .button {
-  font-size: 0.8rem;
-}
 .route-summary {
   display: grid;
   grid-template-columns: 1fr 1fr;

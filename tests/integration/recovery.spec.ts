@@ -166,9 +166,10 @@ test("unconfirmed join survives a screen change and sends only the original comm
   await expect(retry).toBeVisible()
   // Review replaces the setup footer. Even the hidden Back action must stay
   // disabled while the result of this specific join request is unknown.
-  const back = page.locator(".ride-ask-footer button").filter({ hasText: /^Back$/ })
+  const back = page.getByRole("button", { name: "Back to ride setup" })
   await expect(back).toBeDisabled()
   await expect(back).toBeHidden()
+  await expect(page.getByRole("button", { name: "Back to matching rides" })).toBeHidden()
   await expect(page.getByRole("button", { name: "Keep reviewing" })).toBeHidden()
   await expect(page.getByRole("button", { name: "Search again" })).toBeHidden()
   await expect(page.getByRole("button", { name: "Clear trip draft" })).toBeDisabled()

@@ -2,7 +2,7 @@
 import { MatchesSkeleton } from "./screen-skeletons"
 import { useDeadlineClock } from "../lib/use-deadline-clock"
 import { createId } from "@/lib/id"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   publicAreaCenter,
   defaultPolicy,
@@ -15,71 +15,65 @@ import {
 } from "@costride/shared"
 import type { RiderSession } from "../lib/use-rider-session"
 import { ApiError, errorText, isUncertainMutation } from "../lib/api"
-import { localTimestamp, localTimeCompact, pickupWindow } from "../lib/time-zone"
+import { zoneLabel } from "../lib/schedule-review"
+import { countOf, departureGap, MatchHeadline, MatchStats, partyLabel, windowLabel } from "./match-parts"
 import { Button, Status } from "./ui"
-import { Disclosure } from "./workspace-ui"
+import { Disclosure, Icon, type IconName } from "./workspace-ui"
 import { cn } from "@/lib/utils"
 
-const minutes = (seconds: number) => Math.ceil(seconds / 60)
 const discoveryLifetimeMs = defaultPolicy.discoveryLifetimeSeconds * 1000
-
-const leaveSkewMinutes = (
-  match: PublicMatchCard,
-  trip: TripRequestData,
-) =>
-  Math.round(
-    Math.abs(
-      Date.parse(match.departureWindow.start) -
-        Date.parse(trip.departureWindow.start),
-    ) / 60_000,
-  )
 
 function areaLabel(area: PublicMatchCard["pickupArea"]) {
   const point = publicAreaCenter(area)
   return `${Math.abs(point.lat).toFixed(2)}° ${point.lat < 0 ? "S" : "N"}, ${Math.abs(point.lng).toFixed(2)}° ${point.lng < 0 ? "W" : "E"}`
 }
 
+const ReviewNote = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
+  <p className="match-note"><Icon name={icon} size="sm" /><span>{children}</span></p>
+)
+
 export function MatchDetails({
   match,
   timeZone,
   trip,
   expanded,
+  children,
 }: {
   match: PublicMatchCard
   timeZone: string
   trip?: TripRequestData
   expanded: boolean
+  /** The rider's own booking, shown between the summary and the breakdown. */
+  children?: ReactNode
 }) {
-  const skew = trip ? leaveSkewMinutes(match, trip) : null
+  const gap = trip ? departureGap(match.departureWindow, trip.departureWindow) : null
   return (
     <div className="match-details-body">
-      <p><strong>Estimated pickup</strong> · {localTimeCompact(match.estimatedPickupAt, timeZone)}</p>
-      <p>{match.fitPercent}% fit · {minutes(match.addedSeconds)} min extra · {match.participantCount} {match.participantCount === 1 ? "rider account" : "rider accounts"}</p>
+      <div className="match-review-card">
+        <MatchHeadline
+          at={match.estimatedPickupAt}
+          timeZone={timeZone}
+          percent={match.fitPercent}
+          note={gap ?? "estimated"}
+        />
+        <MatchStats match={match} />
+        {children}
+      </div>
       <Disclosure title="Route, seats and luggage" open={expanded} className="match-breakdown">
         <dl className="match-details-grid">
           <div>
-            <dt>Ride leave window</dt>
-            <dd>
-              {pickupWindow(match.departureWindow.start, match.departureWindow.end, timeZone)}
-              {skew === null
-                ? ""
-                : skew === 0
-                  ? " · aligned with yours"
-                  : ` · ${skew} min from yours`}
-            </dd>
-          </div>
-          <div>
-            <dt>Time and distance</dt>
-            <dd>
-              {minutes(match.addedSeconds)} min extra ·{" "}
-              {(match.inVehicleDistanceM / 1000).toFixed(1)} km in the cab
-            </dd>
+            <dt>Ride’s pickup window</dt>
+            <dd>{windowLabel(match.departureWindow, timeZone)}</dd>
           </div>
           <div>
             <dt>Room on your part of the route</dt>
             <dd>
-              {match.capacity.seatsAvailableOnYourLeg} seats · {match.capacity.luggageUnitsAvailableOnYourLeg} luggage units available
+              {countOf(match.capacity.seatsAvailableOnYourLeg, "seat")} · {countOf(match.capacity.luggageUnitsAvailableOnYourLeg, "luggage unit")} available
             </dd>
+          </div>
+          <div>
+            <dt>Already on this ride</dt>
+            <dd>{countOf(match.participantCount, "rider account")}</dd>
           </div>
           <div>
             <dt>Approximate route areas</dt>
@@ -94,20 +88,6 @@ export function MatchDetails({
         </p>
         <p className="field-help">Route fit does not verify a rider’s identity or phone number.</p>
       </Disclosure>
-      {(match.preferences.womenOnly ||
-        match.preferences.verifiedContactOnly) && (
-        <p>
-          {match.preferences.womenOnly ? "Women-only journey. " : ""}
-          {match.preferences.verifiedContactOnly
-            ? "A phone preference was requested. Verification is unavailable."
-            : ""}
-        </p>
-      )}
-      <p>
-        {match.requiresMemberConsent
-          ? "The host and existing co-rider must agree before you can join."
-          : "The host must approve your request."}
-      </p>
     </div>
   )
 }
@@ -124,6 +104,10 @@ export function LiveMatches({
   onSchedule,
   autoSearch = false,
   variant = "standalone",
+  back,
+  actions,
+  context,
+  onChangeTime,
 }: {
   trip: TripRequestData
   timeZone: string
@@ -140,6 +124,11 @@ export function LiveMatches({
   onSchedule?: () => void
   autoSearch?: boolean
   variant?: "standalone" | "planner"
+  /** Planner chrome: controls around the heading and the rider's trip below it. */
+  back?: ReactNode
+  actions?: ReactNode
+  context?: ReactNode
+  onChangeTime?: () => void
 }) {
   const [result, setResult] = useState<LiveSearchResult | null>(null)
   const [busy, setBusy] = useState<"search" | "create" | "join" | null>(null)
@@ -167,6 +156,7 @@ export function LiveMatches({
   const planner = variant === "planner"
   const [showBreakdown, setShowBreakdown] = useState(false)
   const opener = useRef<HTMLButtonElement | null>(null)
+  const listScroll = useRef(0)
   const reviewTitle = useRef<HTMLHeadingElement>(null)
   const tripKey = [
     trip.pickup.lat,
@@ -362,6 +352,7 @@ export function LiveMatches({
 
   const openReview = (button: HTMLButtonElement, choice: "create" | PublicMatchCard, showDetails = false) => {
     opener.current = button
+    listScroll.current = button.closest(".rider-app-main")?.scrollTop ?? 0
     setShowBreakdown(showDetails)
     setMessage("")
     setReview(choice)
@@ -373,6 +364,48 @@ export function LiveMatches({
   const hostHelp = openUntilDeparture
     ? "Invite requests until your pickup window starts. You decide who joins."
     : "Invite requests for up to 30 minutes. You decide who joins."
+  const count = result?.matches.length ?? 0
+  const empty = !!result && !count && !result.truncated
+  const searchLocked = !ready || !!busy || !!mutation.current || !live
+  const choiceLocked = !ready || !!busy || stale || !!mutation.current
+  const handleSearch = () => void search()
+  const handleKeepReviewing = () => {
+    setReview(null)
+    setMessage("")
+    requestAnimationFrame(() => {
+      summary.current?.closest(".rider-app-main")?.scrollTo({ top: listScroll.current, behavior: "instant" })
+      const button = opener.current
+      if (button?.isConnected && !button.disabled) button.focus({ preventScroll: true })
+      else summary.current?.focus()
+    })
+  }
+  const countLabel = !result
+    ? ""
+    : count
+      ? `${count} compatible ${count === 1 ? "ride" : "rides"}`
+      : result.truncated ? "Search incomplete" : "No compatible rides found right now"
+  const ownBooking = (
+    <dl className="review-booking">
+      <div>
+        <dt>Your pickup window</dt>
+        <dd>{windowLabel(trip.departureWindow, timeZone, now)}<small>{zoneLabel(timeZone)}</small></dd>
+      </div>
+      <div>
+        <dt>Your party</dt>
+        <dd>{partyLabel(trip)}</dd>
+      </div>
+    </dl>
+  )
+  const expiredWindow = !live && (
+    <div className="match-problem">
+      <Status error>
+        {onChangeTime ? "This pickup window has passed. Choose a new time." : "This pickup window has passed. Go back to choose a new time."}
+      </Status>
+      {onChangeTime && !uncertain && (
+        <Button type="button" emphasis="outline" disabled={!!busy} onClick={onChangeTime}>Change time</Button>
+      )}
+    </div>
+  )
   return (
     <section
       className={cn("live-matches", planner && "live-matches--planner")}
@@ -391,8 +424,8 @@ export function LiveMatches({
             <Button
               type="button"
               busy={busy === "search"}
-              disabled={!ready || !!busy || !!mutation.current || !live}
-              onClick={() => void search()}
+              disabled={searchLocked}
+              onClick={handleSearch}
             >
               {result || failed ? "Search again" : "Find live matches"}
             </Button>
@@ -403,143 +436,119 @@ export function LiveMatches({
         </>
       ) : (
         <header className="live-matches-head">
-          <h3>Matching rides</h3>
-
-          {(result || failed || busy === "search" || awaitingSearch) && (
-            <Button
-              type="button"
-              emphasis="ghost"
-              className="live-matches-refresh"
-              disabled={!ready || !!busy || !!mutation.current || !live}
-              onClick={() => void search()}
-            >
-              Search again
-            </Button>
-          )}
+          {back}
+          <div className="live-matches-title">
+            <h2>Matching rides</h2>
+            <p className="live-matches-count" role="status">
+              {countLabel || (busy === "search" || awaitingSearch ? <span aria-hidden="true">Searching…</span> : "")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            emphasis="ghost"
+            className="live-matches-refresh"
+            aria-label="Search again"
+            title="Search again"
+            disabled={searchLocked}
+            onClick={handleSearch}
+          >
+            <Icon name="refresh" size="md" />
+          </Button>
+          {actions}
         </header>
       )}
 
-      {!live ? (
-        <Status error>
-          This pickup window has passed. Go back to choose a new time.
-        </Status>
-      ) : null}
+      {!review && context}
+      {!review && expiredWindow}
       {busy === "search" ? (
         <MatchesSkeleton label="Checking compatible routes and current capacity…" hostHelp={hostHelp} />
       ) : null}
-      {message && !review ? <Status error>{message}</Status> : null}
-      {failed ? (
-        <p className="live-matches-fail">
-          Your confirmed pins and ride details are unchanged.
-        </p>
+      {message && !review ? (
+        <div className="match-problem">
+          <Status error>{message}</Status>
+          {failed && (
+            <p className="live-matches-fail">
+              Your confirmed pins and ride details are unchanged.
+            </p>
+          )}
+          {failed && planner && live && (
+            <Button type="button" disabled={searchLocked} onClick={handleSearch}>Try again</Button>
+          )}
+        </div>
       ) : null}
 
       {result ? (
         <div ref={summary} tabIndex={-1} hidden={!!review} className="live-matches-summary">
-          <p className={cn("live-matches-count", result.matches.length === 1 && "max-md:sr-only")} role="status">
-            {result.matches.length
-              ? `${result.matches.length} compatible ${result.matches.length === 1 ? "ride" : "rides"}`
-              : result.truncated
-                ? "Search incomplete"
-                : "No compatible rides found right now"}
-          </p>
+          {!planner && <p className="live-matches-count" role="status">{countLabel}</p>}
           {result.truncated ? (
             <Status>
               Only part of the available rides could be checked. More matches
               may exist; search again.
             </Status>
           ) : null}
-          {!result.matches.length && !result.truncated ? (
-            <p className="field-help">
-              You can create your own ride below so others can request to join.
-            </p>
-          ) : null}
-          {stale ? (
-            <Status error>
-              These results have expired. Search again before choosing a ride.
-            </Status>
+          {stale && live ? (
+            <div className="match-problem">
+              <Status error>
+                These results have expired. Search again before choosing a ride.
+              </Status>
+              {planner && <Button type="button" disabled={searchLocked} onClick={handleSearch}>Refresh results</Button>}
+            </div>
           ) : null}
 
-          <ul className="match-card-list">
-            {result.matches.map((match, i) => {
-              const skew = leaveSkewMinutes(match, trip)
-              return (
+          <ul className="match-card-list" data-stale={(stale && count > 0) || undefined}>
+            {result.matches.map((match, i) => (
               <li className="match-result-card" key={match.poolId}>
-                <div className="match-result-top">
-                  <span className="match-fit-badge" aria-label={`${match.fitPercent} percent fit`}>
-                    {match.fitPercent}% fit
-                  </span>
-                  <span className="match-result-rank">{result.matches.length > 1 && (i === 0 ? "Best fit" : `#${i + 1}`)}</span>
-                </div>
-                <p className="match-result-when">
-                  Pickup {localTimeCompact(match.estimatedPickupAt, timeZone)}
-                  <span>{timeZone} · {skew === 0 ? "Same departure time" : `${skew} min from your time`}</span>
+                <MatchHeadline
+                  at={match.estimatedPickupAt}
+                  timeZone={timeZone}
+                  percent={match.fitPercent}
+                  note={departureGap(match.departureWindow, trip.departureWindow)}
+                  rank={count > 1 ? (i === 0 ? "Best fit" : `#${i + 1}`) : ""}
+                />
+                <MatchStats match={match} />
+                <p className="match-result-meta">
+                  <span><Icon name="users" size="sm" />{countOf(match.participantCount, "rider account")}</span>
+                  <span><Icon name="luggage" size="sm" />{countOf(match.capacity.luggageUnitsAvailableOnYourLeg, "luggage unit")} free</span>
+                  {match.preferences.womenOnly && <span><Icon name="shield" size="sm" />Women only · based on self-declared profiles</span>}
                 </p>
-                <dl className="match-result-stats">
-                  <div>
-                    <dt>Added drive</dt>
-                    <dd>+{minutes(match.addedSeconds)} min</dd>
-                  </div>
-                  <div>
-                    <dt>Your distance</dt>
-                    <dd>{(match.inVehicleDistanceM / 1000).toFixed(1)} km</dd>
-                  </div>
-                  <div>
-                    <dt>Seats free</dt>
-                    <dd>{match.capacity.seatsAvailableOnYourLeg}</dd>
-                  </div>
-                </dl>
-                <p className="field-help">
-                  {match.participantCount} co-rider{" "}
-                  {match.participantCount === 1 ? "account" : "accounts"} ·{" "}
-                  {match.capacity.luggageUnitsAvailableOnYourLeg} luggage {match.capacity.luggageUnitsAvailableOnYourLeg === 1 ? "unit" : "units"} free
-                </p>
-                {match.preferences.womenOnly && <p className="field-help">Women only · based on self-declared profiles</p>}
                 <div className="match-result-actions">
                   <Button
                     type="button"
                     emphasis="outline"
-                    disabled={!ready || !!busy || stale || !!mutation.current}
+                    disabled={choiceLocked}
                     onClick={event => openReview(event.currentTarget, match, true)}
                   >
                     View details
                   </Button>
                   <Button
                     type="button"
-                    disabled={!ready || !!busy || stale || !!mutation.current}
+                    disabled={choiceLocked}
                     onClick={event => openReview(event.currentTarget, match)}
                   >
                     Request to join
                   </Button>
                 </div>
               </li>
-              )
-            })}
+            ))}
 
-            <li className="match-result-card match-result-card--create">
-              <h4>Prefer to host?</h4>
-              <p className="field-help">{hostHelp}</p>
+            <li className="match-result-card match-result-card--create" data-empty={empty || undefined}>
+              <div className="match-create-copy">
+                <h3>{empty ? "Be the first on this route" : "Prefer to host?"}</h3>
+                <p className="field-help">
+                  {empty && "No compatible rides right now. Create your own so others can request to join. "}
+                  {hostHelp}
+                </p>
+              </div>
               <Button
                 type="button"
-                emphasis="outline"
-                disabled={!ready || !!busy || !!mutation.current || !live}
+                emphasis={empty ? "solid" : "outline"}
+                disabled={searchLocked}
                 onClick={event => openReview(event.currentTarget, "create")}
               >
                 Create your own ride
               </Button>
             </li>
           </ul>
-          <Disclosure title="How ride fit works" className="fit-help">
-            <p>
-              Fit compares extra driving time with your solo drive. A 10%
-              increase gives a 90% fit. The closest fits appear first, then the
-              closest departure times, then the shortest extra drive.
-            </p>
-            <p>
-              Traffic is excluded. A request does not reserve a seat or book a
-              cab. Checked {localTimestamp(result.checkedAt, timeZone)}.
-            </p>
-          </Disclosure>
         </div>
       ) : null}
 
@@ -552,7 +561,7 @@ export function LiveMatches({
           type="button"
           className="live-matches-schedule"
           emphasis="outline"
-          disabled={!ready || !!busy || !!mutation.current}
+          disabled={!ready || !!busy || !!mutation.current || !live}
           onClick={onSchedule}
         >
           Schedule this trip
@@ -568,69 +577,98 @@ export function LiveMatches({
               : "Join request review"
           }
         >
-          <h3 ref={reviewTitle} tabIndex={-1}>
-            {review === "create"
-              ? "Create your own ride?"
-              : "Request to join this ride?"}
-          </h3>
-          {!planner && <p>{trip.pickup.label} → {trip.drop.label}</p>}
-          <div className="review-booking">
-            <strong>Your pickup window</strong>
-            <span>{pickupWindow(trip.departureWindow.start, trip.departureWindow.end, timeZone)}</span>
-            <span>{trip.seatsNeeded} {trip.seatsNeeded === 1 ? "seat" : "seats"} · {trip.luggageUnits} luggage {trip.luggageUnits === 1 ? "unit" : "units"}</span>
-          </div>
-          {review === "create" ? (
-            <p>
-              {openUntilDeparture
-                ? "Your listing closes when your pickup window starts."
-                : "Your listing closes in 30 minutes or at the end of your pickup window, whichever comes first."}{" "}
-              You decide who joins. Creating a ride doesn’t book a cab or set a
-              fare.
-            </p>
-          ) : (
-            <>
-              <MatchDetails match={review} timeZone={timeZone} trip={trip} expanded={showBreakdown} />
-              <p>
-                Sending shares your pickup and destination with the ride’s members.
-                Your request lasts up to two minutes.
-              </p>
-            </>
-          )}
-          {message && <Status error>{message}</Status>}
-          {!uncertain && review !== "create" && stale && (
-            <Status error>This match has expired. Search again to see current rides.</Status>
-          )}
-          <div className="match-review-actions">
-            <Button
-              type="button"
-              busy={busy === "create" || busy === "join"}
-              disabled={
-                !ready ||
-                busy === "search" ||
-                (!uncertain && (!live || (review !== "create" && stale)))
-              }
-              onClick={() => void submit()}
-            >
-              {uncertain
-                ? "Retry the same request"
-                : review === "create"
-                  ? "Create ride"
-                  : "Send join request"}
-            </Button>
-            {!uncertain ? (
+          <header className="live-matches-head">
+            {planner && !uncertain && (
               <Button
                 type="button"
                 emphasis="ghost"
+                intent="neutral"
+                className="live-matches-back"
+                aria-label="Back to matching rides"
                 disabled={!!busy}
-                onClick={() => {
-                  setReview(null)
-                  setMessage("")
-                  requestAnimationFrame(() => {
-                    const button = opener.current
-                    if (button?.isConnected && !button.disabled) button.focus()
-                    else summary.current?.focus()
-                  })
-                }}
+                onClick={handleKeepReviewing}
+              >
+                <Icon name="arrowLeft" size="md" />
+              </Button>
+            )}
+            <div className="live-matches-title">
+              <h2 ref={reviewTitle} tabIndex={-1}>
+                {review === "create"
+                  ? "Create your own ride?"
+                  : "Request to join this ride?"}
+              </h2>
+            </div>
+            {actions}
+          </header>
+          {context}
+          {!planner && <p>{trip.pickup.label} → {trip.drop.label}</p>}
+          {review === "create" ? (
+            <>
+              <div className="match-review-card">{ownBooking}</div>
+              <div className="match-notes">
+                <ReviewNote icon="clock">
+                  {openUntilDeparture
+                    ? "Your listing closes when your pickup window starts."
+                    : "Your listing closes in 30 minutes or at the end of your pickup window, whichever comes first."}
+                </ReviewNote>
+                <ReviewNote icon="users">You decide who joins.</ReviewNote>
+                <ReviewNote icon="info">Creating a ride doesn’t book a cab or set a fare.</ReviewNote>
+              </div>
+            </>
+          ) : (
+            <>
+              <MatchDetails match={review} timeZone={timeZone} trip={trip} expanded={showBreakdown}>
+                {ownBooking}
+              </MatchDetails>
+              <div className="match-notes">
+                {review.preferences.womenOnly && <ReviewNote icon="users">Women-only journey, based on self-declared profiles.</ReviewNote>}
+                {review.preferences.verifiedContactOnly && <ReviewNote icon="warning">A phone preference was requested. Verification is unavailable.</ReviewNote>}
+                <ReviewNote icon="check">
+                  {review.requiresMemberConsent
+                    ? "The host and existing co-rider must agree before you can join."
+                    : "The host must approve your request."}
+                </ReviewNote>
+                <ReviewNote icon="shield">
+                  Sending shares your pickup and destination with the ride’s members.
+                  Your request lasts up to two minutes.
+                </ReviewNote>
+              </div>
+            </>
+          )}
+          {message && <Status error>{message}</Status>}
+          {!uncertain && expiredWindow}
+          {!uncertain && live && review !== "create" && stale && (
+            <div className="match-problem">
+              <Status error>This match has expired. Search again to see current rides.</Status>
+              <Button type="button" disabled={searchLocked} onClick={handleSearch}>Search again</Button>
+            </div>
+          )}
+          <div className="match-review-actions">
+            {(uncertain || busy === "create" || busy === "join" || (live && (review === "create" || !stale))) && (
+              <Button
+                type="button"
+                busy={busy === "create" || busy === "join"}
+                disabled={
+                  !ready ||
+                  busy === "search" ||
+                  (!uncertain && (!live || (review !== "create" && stale)))
+                }
+                onClick={() => void submit()}
+              >
+                {uncertain
+                  ? "Retry the same request"
+                  : review === "create"
+                    ? "Create ride"
+                    : "Send join request"}
+              </Button>
+            )}
+            {!uncertain ? (
+              <Button
+                type="button"
+                emphasis="outline"
+                intent="neutral"
+                disabled={!!busy}
+                onClick={handleKeepReviewing}
               >
                 Keep reviewing
               </Button>

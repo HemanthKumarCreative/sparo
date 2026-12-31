@@ -195,17 +195,17 @@ export const RouteStepSkeleton = () => {
 
 export const MatchesSkeleton = ({ label, hostHelp }: { label: string; hostHelp: string }) => (
   <Loading label={label} className="live-matches-summary">
-    <p className="live-matches-count max-md:sr-only"><SkeletonText>1 compatible ride</SkeletonText></p>
     <ul className="match-card-list">
       <li className="match-result-card">
         <div className="match-result-top">
-          <Chip className="match-fit-badge">90% fit</Chip>
-          <span className="match-result-rank" />
+          <p className="match-result-when">
+            <strong><SkeletonText>10:30 am</SkeletonText></strong>{" "}
+            <span><SkeletonText>Pickup today · same as your time</SkeletonText></span>
+          </p>
+          <p className="match-result-fit">
+            <Chip className="match-fit-badge">90% fit</Chip>
+          </p>
         </div>
-        <p className="match-result-when">
-          <SkeletonText>Pickup Today, 10:30 am</SkeletonText>
-          <span><SkeletonText>Asia/Kolkata · Same departure time</SkeletonText></span>
-        </p>
         <dl className="match-result-stats">
           {[["Added drive", "+5 min"], ["Your distance", "12.4 km"], ["Seats free", "2"]].map(([term, value]) => (
             <div key={term}>
@@ -214,19 +214,20 @@ export const MatchesSkeleton = ({ label, hostHelp }: { label: string; hostHelp: 
             </div>
           ))}
         </dl>
-        <p className="field-help"><SkeletonText>1 co-rider account · 2 luggage units free</SkeletonText></p>
+        <p className="match-result-meta"><span><SkeletonText>1 rider account</SkeletonText></span><span><SkeletonText>2 luggage units free</SkeletonText></span></p>
         <div className="match-result-actions">
           <SkeletonButton emphasis="outline" label="View details" />
           <SkeletonButton label="Request to join" />
         </div>
       </li>
       <li className="match-result-card match-result-card--create">
-        <h4><SkeletonText>Prefer to host?</SkeletonText></h4>
-        <p className="field-help"><SkeletonText>{hostHelp}</SkeletonText></p>
+        <div className="match-create-copy">
+          <h3><SkeletonText>Prefer to host?</SkeletonText></h3>
+          <p className="field-help"><SkeletonText>{hostHelp}</SkeletonText></p>
+        </div>
         <SkeletonButton emphasis="outline" label="Create your own ride" />
       </li>
     </ul>
-    <DisclosureSkeleton title="How ride fit works" className="fit-help" />
   </Loading>
 )
 

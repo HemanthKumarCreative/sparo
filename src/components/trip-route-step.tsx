@@ -147,6 +147,7 @@ export function TripRouteStep({
   returnTo = null,
   draftActions,
   onReviewChange,
+  onMatchesChange,
 }: {
   data: TripDraftData
   captions: { pickup?: PlaceCaption; drop?: PlaceCaption }
@@ -166,6 +167,7 @@ export function TripRouteStep({
   returnTo?: ScheduleReturn | null
   draftActions?: ReactNode
   onReviewChange?: (reviewing: boolean) => void
+  onMatchesChange?: (matches: boolean) => void
 }) {
   const [initialZone] = useState(deviceTimeZone)
   const settings = data.settings ?? emptyTripSettings(initialZone)
@@ -231,6 +233,11 @@ export function TripRouteStep({
     onReviewChange?.(phase === "scheduled")
     return () => onReviewChange?.(false)
   }, [phase, onReviewChange])
+
+  useLayoutEffect(() => {
+    onMatchesChange?.(phase === "matches")
+    return () => onMatchesChange?.(false)
+  }, [phase, onMatchesChange])
 
   useEffect(() => {
     mounted.current = true
@@ -426,6 +433,12 @@ export function TripRouteStep({
       return
     }
     setAsk(ASKS[Math.max(askIndex - 1, 0)]!)
+  }
+
+  const handleChangeTime = () => {
+    setMessage("")
+    setPhase("asks")
+    openSheet("when")
   }
 
   const rideErrors = (candidate: TripSettings): SettingErrors => {
@@ -633,12 +646,6 @@ export function TripRouteStep({
 
   return (
     <div className={cn("trip-review", `trip-review--${phase}`)}>
-      {phase === "matches" && (
-        <p className="match-route-summary">
-          <span><span>From</span>{stopLabel("pickup")}</span>
-          <span><span>To</span>{stopLabel("drop")}</span>
-        </p>
-      )}
       {phase === "asks" && (data.pickup.point && data.drop.point ? (
         <TripContextMap
           config={config}
@@ -652,7 +659,7 @@ export function TripRouteStep({
           Set a destination and a pickup before confirming the ride.
         </p>
       ))}
-      {!reviewDetails && creditLine}
+      {phase === "asks" && creditLine}
       {reviewDetails ? (
         <SchedulePublish
           details={reviewDetails}
@@ -722,6 +729,33 @@ export function TripRouteStep({
               onPendingChange={onPendingChange}
               autoSearch
               variant="planner"
+              back={(
+                <Button
+                  type="button"
+                  emphasis="ghost"
+                  intent="neutral"
+                  className="live-matches-back"
+                  aria-label="Back to ride setup"
+                  disabled={busy || created || commandPending}
+                  onClick={handleBack}
+                >
+                  <Icon name="arrowLeft" size="md" />
+                </Button>
+              )}
+              actions={draftActions}
+              context={(
+                <div className="match-trip-strip">
+                  <p className="match-route-summary">
+                    <span><span>From</span>{stopLabel("pickup")}</span>
+                    <span><span>To</span>{stopLabel("drop")}</span>
+                  </p>
+                  <p className="match-trip-facts">
+                    {summary.map(([, , value]) => value).join(" · ")}
+                  </p>
+                  {creditLine}
+                </div>
+              )}
+              onChangeTime={handleChangeTime}
               onOpenRides={onOpenRides}
               onCreateRide={createRideFromTrip}
               onCreated={onConfirmed}
@@ -734,24 +768,25 @@ export function TripRouteStep({
             </>
           ) : null}
           {phase === "matches" && !matchTrip ? (
-            <Status error>
-              Confirm both pins and a leave time, then go back to continue.
-            </Status>
+            <>
+              <Button
+                type="button"
+                emphasis="ghost"
+                intent="neutral"
+                className="live-matches-back"
+                aria-label="Back to ride setup"
+                onClick={handleBack}
+              >
+                <Icon name="arrowLeft" size="md" />
+              </Button>
+              <Status error>
+                Confirm both pins and a leave time, then go back to continue.
+              </Status>
+            </>
           ) : null}
           {phase === "matches" && message ? (
             <Status error={!created}>{message}</Status>
           ) : null}
-        </div>
-        <div className="ride-ask-footer" role="group" aria-label="Ride setup">
-          <Button
-            type="button"
-            emphasis="outline"
-            disabled={busy || created || commandPending}
-            onClick={handleBack}
-          >
-            Back
-          </Button>
-          <span className="ride-ask-footer-spacer" aria-hidden="true" />
         </div>
       </div>
       )}

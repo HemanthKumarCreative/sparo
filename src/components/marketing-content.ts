@@ -41,24 +41,6 @@ export const trustPoints: readonly FeatureCard[] = [  {
   },
 ]
 
-export const heroBeats = [
-  {
-    caption: "Set your route",
-    image: "/previews/hero-plan.webp",
-    alt: "Savari demo showing the route planner and destination map",
-  },
-  {
-    caption: "Compare pickup times",
-    image: "/previews/hero-matches.webp",
-    alt: "Savari demo showing a matching ride with pickup time, seats free, and a request to join",
-  },
-  {
-    caption: "Coordinate with co-riders",
-    image: "/previews/hero-ride.webp",
-    alt: "Savari demo showing the shared ride, join requests, and cab booking",
-  },
-] as const
-
 export const questions = [
   [
     "Can I upload a travel ticket?",

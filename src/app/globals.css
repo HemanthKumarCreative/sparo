@@ -3877,11 +3877,6 @@ button.ride-card:focus-visible {
 .review-stop p {
   margin-bottom: 0.6rem;
 }
-.draft-actions {
-  border-top: 1px solid var(--color-border);
-  padding-top: 1rem;
-  margin-top: 1.5rem;
-}
 .trip-details,
 .route-review {
   border-top: 1px solid var(--color-border);
@@ -3927,9 +3922,11 @@ input[type="checkbox"]:not(:disabled) {
   gap: 0.85rem;
 }
 .live-matches-head {
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
 }
+.live-matches-head h2,
 .live-matches-head h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -4009,6 +4006,7 @@ input[type="checkbox"]:not(:disabled) {
   font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .match-result-rank {
   color: var(--color-muted);
@@ -4016,10 +4014,21 @@ input[type="checkbox"]:not(:disabled) {
   font-weight: 650;
 }
 .match-result-when {
+  display: grid;
+  gap: 0.15rem;
   margin: 0;
-  font-size: 0.88rem;
-  font-weight: 650;
+  min-width: 0;
   line-height: 1.35;
+}
+.match-result-when strong {
+  font: 650 1.35rem/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.match-result-when span {
+  color: var(--color-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 .match-result-stats {
   display: grid;
@@ -4064,11 +4073,13 @@ input[type="checkbox"]:not(:disabled) {
   background: var(--color-surface);
   box-shadow: inset 3px 0 0 var(--color-primary);
 }
+.match-review-sheet h2,
 .match-review-sheet h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 .match-review-sheet p {
   margin: 0;

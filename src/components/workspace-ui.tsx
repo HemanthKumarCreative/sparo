@@ -51,6 +51,9 @@ export function Disclosure({
   className?: string
 }) {
   const [expanded, setExpanded] = useState(open)
+  // Browsers fire `toggle` for a section that mounts open. Only a rider's
+  // own toggle should move the page.
+  const mountedOpen = useRef(open)
   useEffect(() => {
     if (open) setExpanded(true)
   }, [open])
@@ -61,6 +64,10 @@ export function Disclosure({
       onToggle={(event) => {
         const details = event.currentTarget
         setExpanded(details.open)
+        if (mountedOpen.current) {
+          mountedOpen.current = false
+          if (details.open) return
+        }
         if (!details.open || details.closest("dialog")) return
         const viewport = details.closest(".ride-workspace-panels, .rider-app-main")
         const summary = details.querySelector("summary")

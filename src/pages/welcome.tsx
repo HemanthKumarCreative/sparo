@@ -5,7 +5,7 @@ import { PublicHead } from "../components/public-head"
 import { MarketingLanding } from "../components/marketing-landing"
 import { ServiceWorkerRegister } from "../components/service-worker-register"
 
-// A static document with ordinary links, native FAQs, a looping hero, install, and the update banner.
+// A static document with ordinary links, native FAQs, the hero visual, install, and the update banner.
 // Limit the Pages Router's runtime opt-out to this standalone public URL.
 export const config: PageConfig = { unstable_runtimeJS: false }
 

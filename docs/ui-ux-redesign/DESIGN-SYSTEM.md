@@ -23,7 +23,7 @@
 | `departure-picker` | Every date and time choice for departures, using the ride choice tiles and shared selects |
 | `workspace-ui` | Icons, disclosure and empty states |
 | `route-illustration` | Original route graphic on public and desktop sign-in surfaces |
-| `marketing-landing`, `hero-visual` | Server rendered public content and the looping hero demo |
+| `marketing-landing`, `hero-visual` | Server rendered public content and the shared-travel hero scene |
 | `rider-shell`, `rider-app` | Responsive workspace and navigation |
 | `live-matches`, `ride-dashboard` | Match review and role dependent ride coordination |
 | `pwa-install-provider`, `pwa-install-hint`, `pwa-install.js` | Installation capability, in-place prompt and short browser sheet |

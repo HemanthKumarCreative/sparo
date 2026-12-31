@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ApiError } from "./api/errors"
 import { isPinProblem, scheduleFixSubject, scheduleRecovery } from "./schedule-labels"
-import { companyLabel, luggageLabel, scheduleTooSoon, scheduleWindow, seatsLabel } from "./schedule-review"
+import { companyLabel, luggageLabel, pickupMoment, scheduleTooSoon, scheduleWindow, seatsLabel, zoneLabel } from "./schedule-review"
 
 const now = Date.parse("2026-12-30T16:30:00Z") // 10 pm in India
 
@@ -17,6 +17,7 @@ describe("schedule review window", () => {
 
   it("names both days across midnight", () => {
     const parts = scheduleWindow("2026-12-30T18:20:00Z", "2026-12-30T18:35:00Z", "Asia/Kolkata", now)
+    expect(parts.time).toMatch(/^11:50\s?pm – 12:05\s?am$/)
     expect(parts.date).toMatch(/^Today, .*30 Dec – Tomorrow, .*31 Dec$/)
     expect(parts.expiresAt).toMatch(/12:05\s?am, Tomorrow/)
   })
@@ -36,6 +37,14 @@ describe("schedule review window", () => {
     expect(scheduleWindow("2027-01-05T02:00:00Z", "2027-01-05T02:15:00Z", "Asia/Kolkata", now).date).toMatch(/5 Jan 2027$/)
   })
 
+  it("names a single pickup moment", () => {
+    const soon = pickupMoment("2026-12-30T16:45:00Z", "Asia/Kolkata", now)
+    expect(soon.time).toMatch(/^10:15\s?pm$/)
+    expect(soon.day).toBe("Today")
+    expect(pickupMoment("2027-01-05T02:00:00Z", "Asia/Kolkata", now).day).toMatch(/5 Jan 2027$/)
+    expect(zoneLabel("Asia/Calcutta")).toBe("Asia/Kolkata")
+  })
+
   it("matches the 30 minute publishing limit", () => {
     const start = new Date(now + 30 * 60_000).toISOString()
     expect(scheduleTooSoon(start, now)).toBe(false)
@@ -49,6 +58,7 @@ it("uses the same words as the setup questions", () => {
   expect(luggageLabel("0")).toBe("No bags")
   expect(luggageLabel(0)).toBe("No bags")
   expect(luggageLabel("")).toBe("Not set")
+  expect(luggageLabel(6)).toBe("6 luggage units")
   expect(companyLabel({ womenOnly: true })).toBe("Women only")
   expect(companyLabel({ womenOnly: false })).toBe("Anyone")
 })
